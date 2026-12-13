@@ -7,16 +7,49 @@ namespace UI {
 // The public HUD keeps the original button bindings but ships flat placeholder sprites.
 // Add captions to those controls without replacing the buttons or their click handlers.
 internal static class PlaceholderHud {
-    private static readonly Color32 Idle = new Color32(31, 68, 109, 255);
-    private static readonly Color32 Highlight = new Color32(0, 115, 123, 255);
+    private static readonly Color32 Idle = new Color32(42, 91, 96, 255);
+    private static readonly Color32 Highlight = new Color32(10, 136, 128, 255);
     private const string Caption = "Control caption";
 
     internal static void Install(HUDController hud) {
+        foreach (var panel in hud.GetComponentsInChildren<Image>(true)) {
+            if (panel.name.StartsWith("Panel_") || panel.name == "Menu") {
+                panel.sprite = null;
+                panel.color = new Color32(23, 58, 65, 249);
+            }
+            if (panel.name == "CalendarSymbol") panel.enabled = false;
+            if (panel.name == "Icon" && panel.transform.parent.name == "Mood") {
+                panel.sprite = null;
+                panel.color = new Color32(23, 58, 65, 228);
+                Label(panel, "Mood");
+            }
+        }
+        foreach (var text in hud.GetComponentsInChildren<Text>(true)) {
+            if (text.name == "FriendCount") text.enabled = false; // Static mock value in the public prefab.
+        }
+        var stats = HouseholdController.Instance.playableCharactersView.statsPane;
+        var tips = new GameObject("Getting started", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+        tips.transform.SetParent(stats, false);
+        tips.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        tips.fontSize = 21;
+        tips.lineSpacing = 1.24f;
+        tips.color = new Color32(241, 238, 212, 255);
+        tips.raycastTarget = false;
+        tips.alignment = TextAnchor.MiddleLeft;
+        tips.text = "Click the ground to walk or choose an action from an object.\n" +
+            "Click a queued action to cancel it.\n\n" +
+            "Try the radio for a dance or the fridge for pancakes.";
+        var area = tips.rectTransform;
+        area.anchorMin = Vector2.zero;
+        area.anchorMax = Vector2.one;
+        area.offsetMin = new Vector2(464, 10);
+        area.offsetMax = new Vector2(-30, -10);
         hud.fundsText.color = new Color32(143, 251, 193, 255);
         foreach (var button in hud.GetComponentsInChildren<Button>(true)) {
             var title = Title(button.name);
             if (title == null) continue;
             Style(button);
+            if (button.name == "opt_audio") button.onClick.AddListener(GameController.ToggleSound);
             if (button.name.StartsWith("cat_") || button.name.StartsWith("opt_")) {
                 button.image.rectTransform.sizeDelta -= new Vector2(4, 4);
             }
@@ -46,6 +79,11 @@ internal static class PlaceholderHud {
             case "Btn_Walls": return WallTitle(WallVisibilityController.Instance.wallVisibility);
             case "PreviousButton": return "<";
             case "NextButton": return ">";
+            case "opt_audio": return "Mute";
+            case "cat_flora": return "Garden";
+            case "cat_electronics": return "Audio";
+            case "cat_appliances": return "Kitchen";
+            case "cat_fireplaces": return "Hearth";
             case "opt_nhood": return "Lots";
             case "opt_miscoptions": return "Other";
             case "cat_misc": return "Misc.";

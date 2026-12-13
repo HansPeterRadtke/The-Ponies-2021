@@ -1,8 +1,11 @@
 # The Ponies - 2021 version
 This repository contains the source code for the 2021 version of the pony life simulator game The Ponies, one of the latest versions before the project rewrite.
 
-Since not everything could be released, this game repository is unfortunately incomplete.
-The following things are missing:
+This fork adds Briar Cottage, an original starter home and household, with 3D models, animation, interface art and music created in code. The built-in catalog works without a content download. See [Playing Briar Cottage](#playing-briar-cottage).
+
+## Original public release
+
+The upstream project describes the following omissions from the public release.
 
 - **UI assets:** The creator of the UI assets did not grant permission to release them as open source, so they're replaced with placeholders.
 - **Sounds:** The game had no sounds yet and used sounds from The Sims as placeholders, which can not be released. New sounds can be added to the Sound Controller component.
@@ -12,7 +15,7 @@ The following things are missing:
 # Building
 Use **Unity 6.7 LTS (6000.7.0f1)** with Windows x86-64 build support. Keep the built-in render pipeline and the project's existing input settings.
 
-Open `Assets/_Scenes/LoadScreen.unity` and press Play. Select **Starter household (0)** to enter the test lot with two household members. Other empty lots have no household. If a save already exists, the menu shows the saved property name instead.
+Open `Assets/_Scenes/LoadScreen.unity` and press Play. Select **Play Briar Cottage** to enter lot zero with Sorrel and Clover. Other empty lots have no household. If a save already exists, the menu shows the saved property name instead.
 
 For a Windows development build, choose **Build > Build Windows64**. For a standalone release build, run this from the project root in PowerShell with the editor closed.
 
@@ -23,13 +26,18 @@ $editor = 'C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe'
 
 The player creates its content, mods and save directories on first launch. Discord integration is optional and disabled by default.
 
-## Playing the public build
+## Playing Briar Cottage
 
-The starter lot begins empty. Place walls in Build mode to see them. The public release lacks the full and lowered wall models, so this fork uses the built-in Unity cube from revision `756bee5`. It adapts the cube to both heights and keeps separate material slots for each side and the edges. The household members still use the upstream cube placeholders.
+A new lot zero opens in Live mode with a kitchen, dining table, sitting area and garden. The four other lots are empty building plots. Existing saves take priority, so a saved lot keeps its layout. The starter generator runs only when creating lot zero.
 
-The HUD restores active mode highlighting from `e2c06f6`. New text captions identify the placeholder controls, wall view and household members. To use your own button art, turn off **Label Placeholder Controls** on the GameCanvas HUD Controller. If the terrain material has no main texture, the game generates a shared green surface when loading the lot. Assigning a texture to the material takes precedence.
+- Select a pony by name. Click the ground to walk or click an object to choose an action. Try preparing pancakes at the mint icebox, sitting at the table, or turning on the radio and dancing. Click the action at the top to cancel it.
+- In **Buy**, pick a category and a thumbnail. Rotate with Q or E. Hold left Shift to place more than one. Select an existing item to move it or use Delete to sell it. Beds are under Seating. Baths and toilets are under Plumbing.
+- In **Build**, select **Walls**, then **Wall $20**. Drag across the ground to place a wall. Hold left Shift while dragging to enclose a room or left Ctrl to remove walls. The wall view cycles through **Cut**, **Full** and **Low**. Use **Full** to place a door or window with one clear tile on each side of the wall.
+- Press M to toggle sound. The game synthesizes music for Buy, Build and the radio when those music collections are empty.
 
-To use the wall tool, select **Build**, **Walls**, then **Wall $20**. Drag across the ground to place a wall. Hold left Shift while dragging to enclose a room or left Ctrl to remove walls. The wall view button cycles through **Cut**, **Full** and **Low**. Other catalog categories may be empty without content packs.
+The 26 catalog objects, six floor finishes and six wall finishes are defined under `Assets/Scripts/Briar`. Additional cooking and spill models use the IDs expected by the existing behavior scripts. The built-in shader is `Assets/Resources/BriarTint.shader`. Keep the preset IDs stable for save compatibility. Furniture and music loaded from external content retain priority.
+
+The wall base uses the built-in Unity cube from revision `756bee5` with separate material slots for each side and the edges. The terrain fallback supplies grass when the assigned material has no texture. To use custom control art, turn off **Label Placeholder Controls** on the GameCanvas HUD Controller. Stairs, roofs, water and terrain editing have no new tools or content in this version.
 
 ## Play Mode tests
 
@@ -38,6 +46,8 @@ In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.
 - `LoadFirstLotAndWalk` loads the startup scene, clicks the first lot, checks the household, queues a move and verifies that the clock and character advance.
 - `WallBlocksFollowVisibilityAndDirection` places walls in both directions, checks their dimensions and material slots in both views, and removes them.
 - `PublicControlsOpenTheWallTool` verifies the ground texture, clicks through the wall controls, cycles visibility and switches household members.
+- `CottageContentAndLayoutSurviveSerialization` checks the models, occupied tiles, catalog, rotation, wall opening and JSON save data.
+- `DiningChairAndKitchenAreReachable` seats a pony at the table and follows the trip to the icebox and stove until the pancakes are ready.
 
 # License
 Upon agreement of all the former programmers who could be contacted, the project's codebase is provided under the GNU General Public License v3.0.

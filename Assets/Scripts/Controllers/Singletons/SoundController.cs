@@ -41,6 +41,10 @@ namespace Controllers.Singletons {
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
 
+        private void OnDisable() {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+        }
+
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode) {
             InitAudioSources();
         }
@@ -56,27 +60,24 @@ namespace Controllers.Singletons {
         }
 
         public void PlaySound(SoundType type) {
-            if (clips.Count == 0 || type == SoundType.Undefined)
-                return;
-            SoundValuePair[] pairs = clips.Where(c => c.type == type).ToArray();
-            if (pairs.Length == 0)
-                return;
-            SoundValuePair pair = pairs[UnityEngine.Random.Range(0, pairs.Length)];
-            PlaySound(pair.clip);
+            if (type == SoundType.Undefined) return;
+            var pairs = clips.Where(c => c.type == type && c.clip != null).ToArray();
+            PlaySound(pairs.Length == 0 ? Briar.VillageSound.Cue(type)
+                : pairs[UnityEngine.Random.Range(0, pairs.Length)].clip);
         }
 
         public void PlaySound(string name) {
-            if (clips.Count == 0)
-                return;
             SoundValuePair[] pairs = clips.Where(c => c.clip != null && c.clip.name == name).ToArray();
-            if (pairs.Length == 0)
+            if (pairs.Length == 0) {
+                if (name.StartsWith("UI_SPEED_")) PlaySound(SoundType.Click);
                 return;
+            }
             SoundValuePair pair = pairs[UnityEngine.Random.Range(0, pairs.Length)];
             PlaySound(pair.clip);
         }
 
         public void PlaySound(AudioClip clip) {
-            if (clip == null)
+            if (clip == null || sources == null || !sources[currentSource])
                 return;
             sources[currentSource].PlayOneShot(clip);
             currentSource = (currentSource + 1) % channelCount;

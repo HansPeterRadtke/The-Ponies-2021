@@ -15,6 +15,7 @@ public class WallCoverPresets {
 		foreach (WallCover wallCover in PoneCrafterImporter.Instance.loadedWallCovers) {
 			presetDictionary.Add(wallCover.uuid, new WallCoverPreset(wallCover));
 		}
+		Briar.Finishes.Walls(presetDictionary);
 	}
 
 	public static WallCoverPresets Instance => instance ?? (instance = new WallCoverPresets());

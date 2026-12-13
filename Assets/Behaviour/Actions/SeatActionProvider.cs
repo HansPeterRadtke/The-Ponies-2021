@@ -74,7 +74,10 @@ public class SeatActionProvider : IObjectActionProvider {
             }
 
             // Walk to the seat.
-            ActionResult walkResult = this.WalkNextTo(targetSeat.Value, target.Rotation);
+            // A dining chair can face a table. Let the pony approach from a free side.
+            ActionResult walkResult = target.Type == ChairType
+                ? this.WalkNextTo(targetSeat.Value)
+                : this.WalkNextTo(targetSeat.Value, target.Rotation);
             if (walkResult == ActionResult.Busy)
                 return false;
             if (walkResult == ActionResult.Failed)
@@ -129,20 +132,21 @@ public class SeatActionProvider : IObjectActionProvider {
         /// <returns>True when the action was finished.</returns>
         private bool HandleSitting() {
             Vector2Int seatPosition = pony.TilePosition;
-            Vector2Int cancelPosition = seatPosition.GetNeighbourTile(target.Rotation);
-            if (canceled && PropertyController.Property.CanPassBorder(pony.TilePosition, cancelPosition)) {
-                target.users.Remove(pony);
-                pony.TilePosition = cancelPosition;
-                return true;
+            if (canceled || pony.GetActionAfter(this) != null) {
+                var lot = PropertyController.Property;
+                for (int i = 0; i < 4; i++) {
+                    var exit = seatPosition.GetNeighbourTile(target.Rotation.Add(i));
+                    if (exit.x < 0 || exit.y < 0 || exit.x >= lot.TerrainWidth || exit.y >= lot.TerrainHeight)
+                        continue;
+                    if (!lot.CanPassBorder(seatPosition, exit)) continue;
+                    target.users.Remove(pony);
+                    pony.TilePosition = exit;
+                    return true;
+                }
             }
             // Hourly comfort gain is 10% * comfort score.
             pony.needs.Comfort += 0.1f * target.preset.needStats.comfort / 60f;
 
-            // Anything on the queue is more important than sitting.
-            if (pony.GetActionAfter(this) != null) {
-                return true;
-            }
-            
             return false;
         }
 

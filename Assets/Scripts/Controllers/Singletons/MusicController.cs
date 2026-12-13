@@ -34,6 +34,10 @@ public class MusicController : SingletonMonoBehaviour<MusicController> {
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
+    private void OnDisable() {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+    }
+
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode) {
         audioSource = Camera.main.gameObject.AddComponent<AudioSource>();
     }

@@ -18,6 +18,7 @@ public class ContentController : SingletonMonoBehaviour<ContentController> {
     public IEnumerator LoadContent() {
         ContentLoader contentLoader = new ContentLoader();
         yield return contentLoader.LoadAudioClips(clips => {
+            Briar.VillageSound.AddMusic(clips);
             loadedAudioClips = clips;
         });
     }

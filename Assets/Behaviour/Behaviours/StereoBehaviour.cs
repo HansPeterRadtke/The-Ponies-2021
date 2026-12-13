@@ -61,8 +61,9 @@ public class StereoBehaviour : MonoBehaviour {
     private void ShufflePlaylist() {
         string channel = propertyObject.data.GetString(RadioChannel, "");
         if (string.IsNullOrEmpty(channel)) {
-            propertyObject.data.Put(RadioChannel, StartupChannel);
-            channel = StartupChannel;
+            var channels = ContentController.Instance.GetTopLevelAudioFolders("Music/Radio/").ToArray();
+            channel = channels.Contains(StartupChannel) ? StartupChannel : channels.FirstOrDefault() ?? StartupChannel;
+            propertyObject.data.Put(RadioChannel, channel);
         }
         
         IEnumerable<AudioClip> clips = ContentController.Instance.GetAudioClips($"Music/Radio/{channel}");

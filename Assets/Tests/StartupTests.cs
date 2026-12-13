@@ -56,6 +56,7 @@ namespace ThePonies.Tests {
             Object.FindAnyObjectByType<PropertyMenuController>().lotButtons[0].onClick.Invoke();
             yield return WaitForScene("GameSceneTest");
             var lot = PropertyController.Property;
+            int initialWallCount = lot.walls.Count;
             var east = lot.PlaceWall(6, 6, WallDirection.NorthEast, false);
             var west = lot.PlaceWall(6, 6, WallDirection.NorthWest, true);
             yield return null;
@@ -72,7 +73,7 @@ namespace ThePonies.Tests {
             lot.RemoveWall(east, false);
             lot.RemoveWall(west, true);
             yield return null;
-            Assert.IsEmpty(lot.walls);
+            Assert.AreEqual(initialWallCount, lot.walls.Count);
         }
 
         [UnityTest]
@@ -130,6 +131,112 @@ namespace ThePonies.Tests {
             Assert.AreNotSame(before, household.selectedPony);
             Assert.AreEqual(household.selectedPony.ponyName,
                 pane.selectedCharacterPortrait.GetComponentInChildren<Text>().text);
+        }
+
+        [UnityTest]
+        public IEnumerator CottageContentAndLayoutSurviveSerialization() {
+            if (new PropertyLoader().PropertyExists(0)) {
+                Assert.Ignore("The starter lot already has a save. Run in a clean checkout.");
+            }
+
+            yield return SceneManager.LoadSceneAsync("LoadScreen");
+            yield return WaitForScene("PropertyScene");
+            Object.FindAnyObjectByType<PropertyMenuController>().lotButtons[0].onClick.Invoke();
+            yield return WaitForScene("GameSceneTest");
+
+            var lot = PropertyController.Property;
+            Assert.AreEqual("Briar Cottage", lot.propertyName);
+            Assert.AreEqual(HudPanel.Live, ModeController.Instance.CurrentMode);
+            foreach (var pony in lot.ponies.Values) {
+                Assert.IsNotNull(pony.GetComponent<Briar.MeadowPony>());
+                Assert.IsTrue(pony.model.GetComponentsInChildren<MeshRenderer>().Any(r => r.enabled));
+                Assert.IsTrue(lot.IsTilePassable(pony.TilePosition));
+            }
+            var occupied = lot.propertyObjects.Values.SelectMany(o => o.GetOccupiedTiles()).ToArray();
+            Assert.AreEqual(occupied.Length, occupied.Distinct().Count());
+            var furniture = Enumerable.Range(1, 13)
+                .SelectMany(c => FurniturePresets.Instance.GetFurniturePresets((ObjectCategory)c))
+                .Where(p => p.BuiltIn).ToArray();
+            Assert.AreEqual(26, furniture.Select(p => p.guid).Distinct().Count());
+            Assert.GreaterOrEqual(CatalogItemProvider.GetCatalogItems(ObjectCategory.Floors).Count, 6);
+            Assert.GreaterOrEqual(CatalogItemProvider.GetCatalogItems(ObjectCategory.WallCover).Count, 6);
+            foreach (var obj in lot.propertyObjects.Values) {
+                var renderer = obj.Model.GetComponentInChildren<MeshRenderer>();
+                Assert.IsTrue(renderer.enabled && renderer.sharedMaterial.shader.isSupported);
+                Assert.IsNotNull(obj.Model.GetComponentInChildren<Collider>());
+            }
+
+            var chair = furniture.Single(p => p.Type == "chair");
+            var placed = lot.PlacePropertyObject(lot.GetTerrainTile(18, 18), ObjectRotation.NorthWest, chair);
+            placed.Rotation = placed.Rotation.RotateCounterClockwise();
+            Assert.AreEqual(ObjectRotation.SouthWest, placed.Rotation);
+            Assert.AreEqual(ObjectRotation.NorthWest, placed.Rotation.RotateClockwise());
+            var data = JsonUtility.FromJson<PropertyData>(JsonUtility.ToJson(lot.GetPropertyData()));
+            Assert.AreEqual(53, data.propertyObjectDatas.Length);
+            Assert.AreEqual(14, data.wallDatas.Length);
+            Assert.AreEqual(65, data.floorTileDatas.Length);
+            var saved = data.propertyObjectDatas.Single(o => o.id == placed.id);
+            Assert.AreEqual(chair.guid.ToString(), saved.furnitureGuid);
+            Assert.AreEqual(placed.Rotation, saved.GetObjectRotation());
+            lot.RemovePropertyObject(placed);
+            Assert.AreEqual(52, lot.propertyObjects.Count);
+
+            var door = lot.propertyObjects.Values.Single(o => o.Type == "door");
+            var border = door.GetRequiredWallBorders().Single();
+            Assert.IsTrue(lot.walls.ContainsKey(border));
+            Assert.IsTrue(lot.IsBorderPassable(border));
+            Assert.IsFalse(lot.GetImpassableBorders().Contains(border));
+            var span = lot.walls[border];
+            var view = WallVisibilityController.Instance;
+            view.SetWallVisibility(WallVisibility.Full);
+            yield return null;
+            Assert.IsFalse(span.meshRenderer.enabled);
+            view.SetWallVisibility(WallVisibility.Low);
+            yield return null;
+            Assert.IsTrue(span.meshRenderer.enabled);
+            view.SetWallVisibility(WallVisibility.Full);
+            lot.RemovePropertyObject(door);
+            yield return null;
+            Assert.IsTrue(span.meshRenderer.enabled);
+            Assert.IsFalse(lot.IsBorderPassable(border));
+        }
+
+        [UnityTest]
+        public IEnumerator DiningChairAndKitchenAreReachable() {
+            if (new PropertyLoader().PropertyExists(0)) {
+                Assert.Ignore("The starter lot already has a save. Run in a clean checkout.");
+            }
+
+            yield return SceneManager.LoadSceneAsync("LoadScreen");
+            yield return WaitForScene("PropertyScene");
+            Object.FindAnyObjectByType<PropertyMenuController>().lotButtons[0].onClick.Invoke();
+            yield return WaitForScene("GameSceneTest");
+
+            var lot = PropertyController.Property;
+            var pony = HouseholdController.Instance.selectedPony;
+            var chair = lot.propertyObjects.Values.First(o => o.Type == "chair");
+            var sit = chair.GetActions(pony, false).Single(a => a.identifier == "seatSit");
+            pony.QueueActionFirst(sit);
+            float deadline = Time.realtimeSinceStartup + 20;
+            while (!chair.users.Contains(pony) && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.AreEqual(chair.TilePosition, pony.TilePosition);
+            Assert.IsTrue(chair.users.Contains(pony));
+
+            var fridge = lot.propertyObjects.Values.First(o => o.Type == "fridge");
+            pony.QueueActionFirst(fridge.GetActions(pony, false).Single(a => a.identifier == "fridgePrepare"));
+            deadline = Time.realtimeSinceStartup + 30;
+            long minute = -1;
+            var trace = new System.Text.StringBuilder();
+            while (pony.HoofSlot.SlotObject?.Type != "food" && Time.realtimeSinceStartup < deadline) {
+                if (lot.GameTime != minute) {
+                    minute = lot.GameTime;
+                    trace.AppendLine($"{minute} {pony.TilePosition} {pony.currentAction?.identifier} " +
+                        $"to {pony.WalkTarget}, failed={pony.WalkingFailed}, holding={pony.HoofSlot.SlotObject?.Type}");
+                }
+                yield return null;
+            }
+            Assert.IsFalse(chair.users.Contains(pony));
+            Assert.AreEqual("food", pony.HoofSlot.SlotObject?.Type, trace.ToString());
         }
 
         private static void CheckWall(Wall wall, Vector3 size) {

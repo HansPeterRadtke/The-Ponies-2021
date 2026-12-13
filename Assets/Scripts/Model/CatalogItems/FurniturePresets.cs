@@ -16,6 +16,7 @@ public class FurniturePresets {
 		foreach (Furniture furniture in PoneCrafterImporter.Instance.loadedFurniture) {
 			presetDictionary.Add(furniture.uuid, new FurniturePreset(furniture));
 		}
+		Briar.CottageKit.Stock(presetDictionary);
 	}
 
 	public static FurniturePresets Instance {

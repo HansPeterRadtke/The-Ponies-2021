@@ -22,6 +22,10 @@ public class ActionQueue : MonoBehaviour {
             Button button = Instantiate(queueButtonPrefab, transform);
             button.image.color = GetActionButtonColor(action);
             RectTransform rectTransform = button.GetComponent<RectTransform>();
+            if (Controllers.Playmode.HUDController.Instance.labelPlaceholderControls) {
+                rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 132f);
+                UI.PlaceholderHud.Label(button, action.canceled ? "Canceling" : action.name);
+            }
             rectTransform.anchoredPosition = new Vector2(number * (rectTransform.sizeDelta.x + WidthBetweenButtons), 0);
             button.onClick.AddListener(() => { action.pony.CancelAction(action); });
             queueButtons.Add(button);

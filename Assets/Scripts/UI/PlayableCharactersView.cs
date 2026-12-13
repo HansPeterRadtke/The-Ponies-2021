@@ -47,7 +47,26 @@ public class PlayableCharactersView : MonoBehaviour {
         foreach (Pony pony in ponies) {
             if (pony.IsSelected) {
                 if (HUDController.Instance.labelPlaceholderControls) {
-                    PlaceholderHud.Label(selectedCharacterPortrait.GetComponent<Button>(), pony.ponyName);
+                    var button = selectedCharacterPortrait.GetComponent<Button>();
+                    PlaceholderHud.Label(button, pony.ponyName);
+                    if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null &&
+                        pony.TryGetComponent<Briar.MeadowPony>(out var rig)) {
+                        var portraitImage = button.GetComponentInChildren<RawImage>();
+                        if (!portraitImage) {
+                            portraitImage = new GameObject("Portrait", typeof(RectTransform), typeof(RawImage))
+                                .GetComponent<RawImage>();
+                            portraitImage.raycastTarget = false;
+                            portraitImage.transform.SetParent(button.transform, false);
+                            var rect = portraitImage.rectTransform;
+                            rect.anchorMin = new Vector2(.134f, .24f);
+                            rect.anchorMax = new Vector2(.866f, .972f);
+                            rect.offsetMin = rect.offsetMax = Vector2.zero;
+                            button.GetComponentInChildren<Text>().rectTransform.anchorMax = new Vector2(1f, .27f);
+                            button.image.color = new Color32(38, 118, 116, 255);
+                            button.image.sprite = null;
+                        }
+                        portraitImage.texture = rig.Portrait();
+                    }
                 }
                 continue;
             }

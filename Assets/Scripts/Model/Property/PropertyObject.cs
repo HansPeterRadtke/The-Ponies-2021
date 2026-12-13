@@ -151,7 +151,8 @@ public class PropertyObject : MonoBehaviour, IActionTarget {
     /// </summary>
     public Vector2Int[] GetImpassableTiles() {
         string type = preset.tags.Get("type");
-        if (type == "door")
+        // A carried dish moves with its owner and must never block the next step.
+        if (IsChild || type == "door" || (type == "window" && preset.BuiltIn))
             return new Vector2Int[0];
         return preset.GetOccupiedTiles(TilePosition, Rotation);
     }
@@ -189,7 +190,7 @@ public class PropertyObject : MonoBehaviour, IActionTarget {
     }
 
     public bool IsPlayingSound() {
-        return audioSource.isPlaying;
+        return audioSource != null && audioSource.isPlaying;
     }
 
     public void StopSound() {

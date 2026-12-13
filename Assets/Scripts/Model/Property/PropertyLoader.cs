@@ -59,8 +59,10 @@ public class PropertyLoader {
             new GamePonyData(ponyUuids[1], 4, 3)
         };
         
-        return new PropertyData(id, "untitled", "", "untitled street " + id, 0, time, terrainTileDatas, floorTileDatas,
+        var lot = new PropertyData(id, "untitled", "", "untitled street " + id, 0, time, terrainTileDatas, floorTileDatas,
             wallDatas, roofDatas, propertyObjectDatas, ponyDatas, householdData);
+        if (id == 0) Briar.CottageKit.Furnish(lot);
+        return lot;
     }
 
     public PropertyData LoadProperty(int id) {

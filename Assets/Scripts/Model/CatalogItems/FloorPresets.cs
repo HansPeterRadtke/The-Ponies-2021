@@ -15,6 +15,7 @@ public class FloorPresets {
 		foreach (Floor floor in PoneCrafterImporter.Instance.loadedFloors) {
 			presetDictionary.Add(floor.uuid, new FloorPreset(floor));
 		}
+		Briar.Finishes.Floors(presetDictionary);
 	}
 
 	public static FloorPresets Instance {

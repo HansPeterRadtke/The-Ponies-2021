@@ -14,9 +14,10 @@ public class PropertyMenuController : MonoBehaviour {
 				lotButtons[i].GetComponentInChildren<Text>().text = i + ". " + propertyData.name + "\n(" + propertyData.streetName + ")";
 			} else {
 				lotButtons[i].GetComponentInChildren<Text>().text =
-					i == 0 ? "Starter household (0)" : "Empty lot (" + i + ")";
+					i == 0 ? "Play Briar Cottage\nSorrel and Clover" : "Empty lot " + i;
 			}
 		}
+		Briar.CottageMenu.Install(lotButtons);
 		DiscordController.Instance.UpdateActivity(DiscordController.DiscordState.Neighbourhood);
 	}
 

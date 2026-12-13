@@ -31,7 +31,10 @@ public class FurniturePreset : Preset {
     public bool IsSurface => Type.Let(it => it == "table" || it == "endTable" || it == "counter" || it == "desk");
 
     // TODO: Import missing fields
-    public FurniturePreset(Furniture furniture) :
+    private readonly Func<GameObject> create;
+    public bool BuiltIn => create != null;
+
+    public FurniturePreset(Furniture furniture, Func<GameObject> create = null) :
         base(furniture.uuid, furniture.name, furniture.description, furniture.price, furniture.category,
             furniture.needStats, furniture.skillStats, furniture.requiredAge) {
         pickupable = furniture.pickupable;
@@ -39,6 +42,7 @@ public class FurniturePreset : Preset {
         occupiedTiles = furniture.occupiedTiles;
         placementType = furniture.placementType;
         tags = furniture.tags;
+        this.create = create;
         prefab = furniture.prefab;
         cutoutTextures = furniture.cutoutTextures;
     }
@@ -64,7 +68,8 @@ public class FurniturePreset : Preset {
     /// Instantiate this preset's prefab into the given model container.
     /// </summary>
     public void ApplyToModel(ModelContainer modelContainer, int skin) {
-        modelContainer.InstantiateModel(prefab);
+        if (BuiltIn) modelContainer.ReplaceModel(create());
+        else modelContainer.InstantiateModel(prefab);
         // It's a bit dirty to do it here, but models from Blender and Max are rotated by 180 degrees.
         modelContainer.Model.transform.Rotate(new Vector3(0, 180, 0));
     }

@@ -57,8 +57,13 @@ public class GameController : SingletonMonoBehaviour<GameController> {
 		PropertyController.Instance.Initialize(lotId);
 	}
 
+    public static void ToggleSound() {
+        AudioListener.volume = AudioListener.volume > 0 ? 0 : 1;
+    }
+
     private void Update()
     {
+        if (Input.GetKeyDown(KeyCode.M)) ToggleSound();
 #if UNITY_EDITOR
         // Allow breaking (pausing) the game in edit mode.
         // Usefull when wanting to check something in the 

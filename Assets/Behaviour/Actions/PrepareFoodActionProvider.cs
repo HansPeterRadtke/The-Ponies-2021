@@ -47,8 +47,9 @@ public class PrepareFoodActionProvider : IObjectActionProvider {
     }
 
     public ObjectAction LoadAction(string identifier, Pony pony, PropertyObject target) {
-        if (identifier == FridgePrepareIdentifier)
-            return new PrepareAction(pony, target);
+        // The older fridge action used the preparation ID even before picking up a board.
+        if (identifier == FridgePrepareIdentifier || (identifier == PrepareIdentifier && target.Type == FridgeType))
+            return new FridgePrepareAction(pony, target);
         if (identifier == PrepareIdentifier)
             return new PrepareAction(pony, target);
         if (identifier == PutAwayIdentifier)
@@ -61,7 +62,7 @@ public class PrepareFoodActionProvider : IObjectActionProvider {
     private class FridgePrepareAction : ObjectAction {
         public override int AutonomyScore => 100 - Mathf.RoundToInt(pony.needs.Hunger * 150);
         
-        public FridgePrepareAction(Pony pony, PropertyObject target) : base(PrepareIdentifier, pony, target, "Prepare pancakes") { }
+        public FridgePrepareAction(Pony pony, PropertyObject target) : base(FridgePrepareIdentifier, pony, target, "Prepare pancakes") { }
 
         public override bool Tick() {
             ActionResult walkResult = this.WalkNextTo(target.TilePosition, target.Rotation, maxUsers: 1);

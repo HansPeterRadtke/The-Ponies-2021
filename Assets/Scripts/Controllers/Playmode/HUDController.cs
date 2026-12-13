@@ -30,6 +30,8 @@ public class HUDController : SingletonMonoBehaviour<HUDController>, IPointerEnte
         if (labelPlaceholderControls) PlaceholderHud.Install(this);
         UpdateSpeed();
         UpdateFunds();
+        if (PropertyController.Property?.household != null && ModeController.Instance.CurrentMode == HudPanel.None)
+            ModeController.Instance.SwitchMode(HudPanel.Live);
     }
 
     // Called from Unity GUI Button
@@ -94,6 +96,7 @@ public class HUDController : SingletonMonoBehaviour<HUDController>, IPointerEnte
     }
 
     public void OnModeUpdate(HudPanel mode) {
+        if (labelPlaceholderControls) return;
         if (mode == HudPanel.Live) {
             cpanel.sprite = liveModeCpanel;
         } else if (mode == HudPanel.Buy) {

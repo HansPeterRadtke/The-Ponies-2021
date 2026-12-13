@@ -29,6 +29,11 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
 
     private void Start() {
         camera = Camera.main;
+        var lot = PropertyController.Property;
+        if (lot != null && lot.id == 0 && lot.streetName == "7 Orchard Lane") {
+            holder.position = new Vector3(8, holder.position.y, 8);
+            camera.orthographicSize = 5.85f;
+        }
     }
 
     public void Update() {

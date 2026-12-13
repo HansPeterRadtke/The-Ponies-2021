@@ -22,11 +22,20 @@ public class PreviewGenerator : MonoBehaviour {
         Camera camera = GetComponent<Camera>();
         furniturePreset.ApplyToModel(previewObject, skin);
         RenderTexture renderTexture = new RenderTexture(180, 180, 24, RenderTextureFormat.ARGB32);
+        Vector3 position = camera.transform.position;
+        float size = camera.orthographicSize;
+        if (furniturePreset.BuiltIn) {
+            var bounds = previewObject.Model.GetComponentInChildren<Renderer>().bounds;
+            camera.transform.position = bounds.center - camera.transform.forward * 6;
+            camera.orthographicSize = Mathf.Max(.25f, bounds.extents.magnitude * 1.08f);
+        }
         camera.enabled = true;
         camera.targetTexture = renderTexture;
         camera.Render();
         camera.enabled = false;
         camera.targetTexture = null;
+        camera.transform.position = position;
+        camera.orthographicSize = size;
         return renderTexture;
     }
 }

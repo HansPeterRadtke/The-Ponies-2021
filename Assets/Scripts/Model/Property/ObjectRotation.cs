@@ -31,17 +31,11 @@ public static class ObjectRotationUtil {
     }
 
     public static ObjectRotation RotateClockwise(this ObjectRotation current) {
-        if (current < ObjectRotation.NorthEast) {
-            return current + 1;
-        }
-        return ObjectRotation.SouthEast;
+        return current.Add(1);
     }
 
     public static ObjectRotation RotateCounterClockwise(this ObjectRotation current) {
-        if (current > ObjectRotation.SouthEast) {
-            return current - 1;
-        }
-        return ObjectRotation.NorthEast;
+        return current.Add(3);
     }
 
     /// <summary>

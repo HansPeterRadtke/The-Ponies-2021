@@ -90,7 +90,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
         this.race = race;
         this.gender = gender;
         this.age = age;
-        indicator.GetComponent<Renderer>().material = new Material(indicatorMaterial);
+        Briar.MeadowPony.Fit(this);
     }
 
     public void InitGamePony(float x, float y, Needs needs, PonyActionData[] actionQueue, Property.Property property,
