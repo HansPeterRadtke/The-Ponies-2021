@@ -1,6 +1,5 @@
 ﻿using Assets.Scripts.Util;
 using Model.Property;
-using UI;
 using UnityEngine;
 
 namespace Controllers.Playmode {
@@ -12,8 +11,7 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
     public RectTransform dragOriginIcon;
     public float minSize = 1, maxSize = 32;
 
-    private bool clicked;
-    private Vector3 panStartMouse;
+    private Vector3 previousMouse;
     private bool _dragging;
     private Camera camera;
 
@@ -21,7 +19,7 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
         get { return _dragging; }
         set {
             _dragging = value; 
-            dragOriginIcon.gameObject.SetActive(value);
+            dragOriginIcon.gameObject.SetActive(false);
         }
     }
 
@@ -37,17 +35,12 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
     }
 
     public void Update() {
-        if (Input.GetButtonDown("Fire3")) {
-            clicked = !clicked;
-        }
-
-        if (Input.GetButtonDown("Fire2")) {
-            panStartMouse = Input.mousePosition;
-            dragOriginIcon.anchoredPosition = UiScaler.ScalePointToCanvas(panStartMouse);
+        if (Input.GetButtonDown("Fire2") && !HUDController.Instance.IsMouseOverGui()) {
+            previousMouse = Input.mousePosition;
             Dragging = true;
         }
 
-        if (Input.GetButtonUp("Fire2")) {
+        if (!Input.GetButton("Fire2") || !Application.isFocused) {
             Dragging = false;
         }
 
@@ -58,8 +51,10 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
 
         // Drag movement
         if (Dragging) {
-            cameraPosition += camForward * (Input.mousePosition - panStartMouse).y * orthographicSize / Screen.height +
-                              camRight * (Input.mousePosition - panStartMouse).x * orthographicSize / Screen.width;
+            // Translate a screen-space delta once, independent of frame rate or window aspect.
+            Vector3 pixels = Input.mousePosition - previousMouse;
+            previousMouse = Input.mousePosition;
+            cameraPosition -= (camForward * pixels.y + camRight * pixels.x) * (2 * orthographicSize / Screen.height);
         }
 
         // Keyboard movement
@@ -87,8 +82,8 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
         );
 
         // Scrolling
-        int scrollDir = (int) Mathf.Clamp(Input.mouseScrollDelta.y, -1, 1);
-        Zoom(scrollDir);
+        if (!HUDController.Instance.IsMouseOverGui() && Input.mouseScrollDelta.y != 0)
+            Zoom(Input.mouseScrollDelta.y > 0 ? 1 : -1);
     }
 
     public void Rotate(bool counterClockwise) {
@@ -99,9 +94,9 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
     public void Zoom(int zoomDir) {
         float zoom = 1;
         if (zoomDir > 0)
-            zoom = 0.5f;
+            zoom = .8f;
         if (zoomDir < 0)
-            zoom = 2;
+            zoom = 1.25f;
 
         camera.orthographicSize *= zoom;
         camera.orthographicSize = Mathf.Clamp(camera.orthographicSize, minSize, maxSize);

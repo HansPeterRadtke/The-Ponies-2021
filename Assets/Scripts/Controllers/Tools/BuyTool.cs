@@ -36,6 +36,14 @@ public class BuyTool : MonoBehaviour, ITool {
     // The screen position where the mouse started being held.
     private Vector2 startPressPosition;
     private bool canPlace;
+    internal CursorType Pointer {
+        get {
+            if (buildMarker == null) return hover ? CursorType.Hand : CursorType.Normal;
+            if (pressingTile) return CursorType.Rotate;
+            return canPlace && targetSlot != null ? CursorType.Terrain : CursorType.Unavailable;
+        }
+    }
+    private bool hover;
 
     private void Start() {
         terrainLayer = LayerMask.GetMask("Terrain");
@@ -282,6 +290,7 @@ public class BuyTool : MonoBehaviour, ITool {
 
     private void HandleHovering() {
         PropertyObject propertyObject = GetObjectUnderCursor();
+        hover = propertyObject && propertyObject.Pickupable;
         if (propertyObject == null)
             return;
         //TODO: Highlight object if it can be picked up.

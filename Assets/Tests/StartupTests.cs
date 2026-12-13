@@ -239,6 +239,29 @@ namespace ThePonies.Tests {
             Assert.AreEqual("food", pony.HoofSlot.SlotObject?.Type, trace.ToString());
         }
 
+        [UnityTest]
+        public IEnumerator PointerUsesSystemArrowAndTransparentActionIcons() {
+            if (new PropertyLoader().PropertyExists(0)) {
+                Assert.Ignore("The starter lot already has a save. Run in a clean checkout.");
+            }
+            yield return SceneManager.LoadSceneAsync("LoadScreen");
+            yield return WaitForScene("PropertyScene");
+            Object.FindAnyObjectByType<PropertyMenuController>().lotButtons[0].onClick.Invoke();
+            yield return WaitForScene("GameSceneTest");
+            var cursors = Controllers.CursorController.Instance;
+            Assert.IsNull(cursors.Resolve(Controllers.CursorType.Normal).texture);
+            foreach (Controllers.CursorType kind in System.Enum.GetValues(typeof(Controllers.CursorType))) {
+                if (kind == Controllers.CursorType.Normal) continue;
+                var icon = cursors.Resolve(kind);
+                var pixels = icon.texture.GetPixels32();
+                Assert.AreEqual(Vector2Int.one, icon.hotspot);
+                Assert.Greater(icon.texture.GetPixel(1, 30).a, .7f, kind.ToString());
+                Assert.Greater(pixels.Count(p => p.a == 0), pixels.Length / 2);
+                Assert.Greater(pixels.Count(p => p.a == 255), 100);
+                Assert.AreSame(icon.texture, cursors.Resolve(kind).texture);
+            }
+        }
+
         private static void CheckWall(Wall wall, Vector3 size) {
             var mesh = wall.meshFilter.sharedMesh;
             Assert.IsNotNull(mesh);
