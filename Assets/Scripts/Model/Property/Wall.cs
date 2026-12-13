@@ -77,6 +77,51 @@ public class Wall : MonoBehaviour {
         get => _coverBack;
     }
 
+    private static Mesh fullBlock;
+    private static Mesh lowBlock;
+
+    private void Awake() {
+        // The public project lacks the authored meshes. Keep explicit overrides when present.
+        if (fullWallMesh != null && shortWallMesh != null) return;
+        Mesh cube = meshFilter.sharedMesh;
+        if (fullBlock == null) fullBlock = MakeBlock(cube, 2.5f);
+        if (lowBlock == null) lowBlock = MakeBlock(cube, 0.3f);
+        if (fullWallMesh == null) fullWallMesh = fullBlock;
+        if (shortWallMesh == null) shortWallMesh = lowBlock;
+        meshFilter.sharedMesh = fullWallMesh;
+    }
+
+    private static Mesh MakeBlock(Mesh cube, float height) {
+        // Restore the unit cube used by the 2019 wall. The current model child rotates
+        // -90 degrees around X, so local Z is height and local +Y faces the front.
+        var block = Instantiate(cube);
+        block.name = "Wall block " + height;
+        Vector3[] vertices = cube.vertices;
+        for (int i = 0; i < vertices.Length; i++) {
+            Vector3 v = vertices[i];
+            vertices[i] = new Vector3(v.x, -v.z * 0.1f, (v.y + 0.5f) * height);
+        }
+        block.vertices = vertices;
+
+        // Wall covers address front, back and edges as separate material slots.
+        var groups = new[] {new List<int>(), new List<int>(), new List<int>()};
+        int[] indices = cube.triangles;
+        Vector3[] normals = cube.normals;
+        for (int i = 0; i < indices.Length; i += 3) {
+            float z = normals[indices[i]].z;
+            var group = groups[z < -0.5f ? 0 : z > 0.5f ? 1 : 2];
+            group.Add(indices[i]);
+            group.Add(indices[i + 1]);
+            group.Add(indices[i + 2]);
+        }
+        block.subMeshCount = groups.Length;
+        for (int i = 0; i < groups.Length; i++) block.SetTriangles(groups[i], i);
+        block.RecalculateNormals();
+        block.RecalculateTangents();
+        block.RecalculateBounds();
+        return block;
+    }
+
     private void Start() {
         UpdateVisibility();
     }

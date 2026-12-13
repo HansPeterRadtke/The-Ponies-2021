@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Linq;
+using Controllers.Playmode;
 using Model.Actions;
 using Model.Property;
 using NUnit.Framework;
@@ -41,6 +42,46 @@ namespace ThePonies.Tests {
             }
             Assert.Greater(lot.GameTime, start);
             Assert.AreEqual(target, pony.TilePosition);
+        }
+
+        [UnityTest]
+        public IEnumerator WallBlocksFollowVisibilityAndDirection() {
+            if (new PropertyLoader().PropertyExists(0)) {
+                Assert.Ignore("The starter lot already has a save. Run in a clean checkout.");
+            }
+
+            yield return SceneManager.LoadSceneAsync("LoadScreen");
+            yield return WaitForScene("PropertyScene");
+            Object.FindAnyObjectByType<PropertyMenuController>().lotButtons[0].onClick.Invoke();
+            yield return WaitForScene("GameSceneTest");
+            var lot = PropertyController.Property;
+            var east = lot.PlaceWall(6, 6, WallDirection.NorthEast, false);
+            var west = lot.PlaceWall(6, 6, WallDirection.NorthWest, true);
+            yield return null;
+            var view = WallVisibilityController.Instance;
+            view.SetWallVisibility(WallVisibility.Full);
+            CheckWall(east, new Vector3(1f, 2.5f, 0.1f));
+            CheckWall(west, new Vector3(0.1f, 2.5f, 1f));
+            Assert.AreSame(east.meshFilter.sharedMesh, west.meshFilter.sharedMesh);
+            view.SetWallVisibility(WallVisibility.Low);
+            CheckWall(east, new Vector3(1f, 0.3f, 0.1f));
+            CheckWall(west, new Vector3(0.1f, 0.3f, 1f));
+            view.SetWallVisibility(WallVisibility.Full);
+            CheckWall(east, new Vector3(1f, 2.5f, 0.1f));
+            lot.RemoveWall(east, false);
+            lot.RemoveWall(west, true);
+            yield return null;
+            Assert.IsEmpty(lot.walls);
+        }
+
+        private static void CheckWall(Wall wall, Vector3 size) {
+            var mesh = wall.meshFilter.sharedMesh;
+            Assert.IsNotNull(mesh);
+            Assert.AreEqual(3, mesh.subMeshCount);
+            for (int i = 0; i < 3; i++) Assert.Greater(mesh.GetIndexCount(i), 0u);
+            Bounds bounds = wall.meshRenderer.bounds;
+            Assert.Less(Vector3.Distance(size, bounds.size), 0.001f);
+            Assert.AreEqual(0f, bounds.min.y, 0.001f);
         }
 
         private static IEnumerator WaitForScene(string name) {
