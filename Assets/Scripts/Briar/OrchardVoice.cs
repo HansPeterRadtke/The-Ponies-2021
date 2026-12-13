@@ -149,7 +149,13 @@ namespace Briar {
                     if(!Talking) Say(Line.Rest,.38f);
                 }
                 if(action=="stereoDance" && !Talking) Say(Line.Glad,.48f);
-                if(action=="briar.read") { Play(Soundscape.Sound.Page,.46f); nextEffect=Time.unscaledTime+4; }
+                var lesson=actor.currentAction as Lessons.Lesson;
+                if(action=="briar.read" || (lesson!=null && action!=null && lesson.Mode==Session.Study)) {
+                    Play(Soundscape.Sound.Page,.46f);
+                    nextEffect=Time.unscaledTime+4;
+                }
+                if(action!=null && lesson!=null && lesson.Mode!=Session.Study && lesson.Subject==Skill.Charisma && !Talking)
+                    Say(Line.Hello,.53f);
                 if(action=="briar.apple" || action=="briar.harvest") Play(Soundscape.Sound.Rustle,.52f);
                 if(action=="singleBedSleep" && !Talking) Say(Line.Rest,.38f);
                 if(action=="briar.apple" && !Talking) Say(Line.Glad,.46f);

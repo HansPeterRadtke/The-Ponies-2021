@@ -40,7 +40,7 @@ A new lot zero opens in Live mode with a kitchen, dining table, sitting area and
 - Save with **F5** or the **Save** button. On subsequent saves the previous version is kept as a sibling file with a `.bak` suffix. The Windows player stores homes under `SaveData/Property` beside the executable.
 - Press M to toggle sound. The game synthesizes music for Buy, Build and the radio when those music collections are empty.
 
-The 26 catalog objects, six floor finishes and ten wall finishes are defined under `Assets/Scripts/Briar`. Additional cooking and spill models use the IDs expected by the existing behavior scripts. The built-in shader is `Assets/Resources/BriarTint.shader`. Keep the preset IDs stable for save compatibility. Furniture and music loaded from external content retain priority.
+The 32 catalog objects, six floor finishes and ten wall finishes are defined under `Assets/Scripts/Briar`. Additional cooking and spill models use the IDs expected by the existing behavior scripts. The built-in shader is `Assets/Resources/BriarTint.shader`. Keep the preset IDs stable for save compatibility. Furniture and music loaded from external content retain priority.
 
 The wall base uses the built-in Unity cube from revision `756bee5` with separate material slots for each side and the edges. The terrain fallback supplies grass when the assigned material has no texture. To use custom control art, turn off **Label Placeholder Controls** on the GameCanvas HUD Controller. The game supports one floor. Stairs and elevation changes are still unavailable.
 
@@ -63,6 +63,27 @@ Sorrel and Clover speak a made-up language. Each has 36 synthesized lines across
 The speech banks live in `Assets/Resources/BriarSpeech`. Their Unity import setting must remain **Decompress On Load** so the player can separate the takes and measure each one. Playback is offline. To rebuild both banks, run `python Tools/make_briar_voices.py` from the checkout root with NumPy, SciPy and FFmpeg with the Flite filter and libvorbis. The script starts from the Flite slt and awb synthesizers, reshapes pitch and timing for each phrase and adds breath and soft compression. Each mono bank has 36 slots of 1.6 seconds at 24 kHz. Environmental effects use procedural synthesis in `Soundscape.cs`.
 
 The meadow and stream shader uses world positions to carry grass variations and ripples across tile boundaries. Butterflies follow placed flower borders during the day. The trees, leaves, manes, tails and new interior details use shared meshes and keep existing furniture and save identifiers.
+
+### Briar Academy
+
+Select a pony in Live mode and press **K**. Choose a subject and queue **Study** (14 game minutes) and **Practice** (16 minutes). Resume time if paused. The school tab shows the remaining requirements for each subject. Study uses a reachable bookcase or a dining table. Each dedicated station under **Buy > Misc** gives an extra point of practice XP per minute. All six subjects are available in the starter cottage without purchases.
+
+| Subject | Practice at home | Optional station | Benefit |
+| --- | --- | --- | --- |
+| Cooking | Range | Baker's cart | More filling pancakes |
+| Mechanical | Radio | Clock bench | Faster orchard harvests |
+| Charisma | Bookcase | Rehearsal mirror | Larger friendship gains |
+| Body | Radio | Balance barre | Less training fatigue |
+| Logic | Dining table | Chess table | Faster learning |
+| Creativity | Dining table | Painter's easel | Higher project pay |
+
+Cooking breakfast, harvesting fruit, talking, dancing and reading also build skills. Levels run from 0 to 10. Cumulative XP for level n is n times (32 + 8n). Mood changes learning speed. Canceling keeps earned XP but gives no completion credit. When one pony is at least two levels ahead, select that subject and click the other pony to offer a lesson. A completed exchange gives the student 30 XP.
+
+**School** offers a question after one completed study session, one practice session and level 2. A correct answer earns a credit. The first attempt earns an A, the second a B, and later attempts a C. Six credits award the household $300 once per graduate. **Auto study** is optional for each pony. With full free will, an idle pony may finish up to two sessions on weekdays from 8 am to 3 pm. Urgent needs come first. Tests and paid work stay under player control.
+
+**Work** unlocks a 30-minute commission in each passed subject. A pony can finish one paid project per day. Specialist rank requires two projects in that subject, level 4 and a mutual friendship of 20. Master rank requires five projects, level 7, mutual friendship of 55 and graduation. Foals start in a school club with a smaller allowance. A commission keeps the agreed price even if the worker levels up while doing it.
+
+The academy uses the six fields in the public 2021 `SkillStats` class. Coursework, tests, rewards and promotion criteria are original to this fork. Lessons take place on the household lot. The save records each pony's progress, grades, preferences, work history and queued sessions. Older saves start with an empty transcript.
 
 ### Public design references
 
@@ -87,6 +108,12 @@ In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.
 - `BothSpeechBanksDecodeAndPreviewWithoutSpendingTime` checks both voice banks, different greeting takes, sample levels and paused time.
 - `ConversationVoicesFollowTurnsAndCancel` checks turn taking and cancellation in a live conversation.
 - `GardenAndSoundRespondToNight` checks ground and water materials, butterfly activity, crickets and fireplace levels.
+- `EveryCourseHasAReachableStationAndDeskControls` opens the journal and checks all six subjects in a fresh cottage.
+- `StudyAndPracticeSurviveQueueSaveAndCancellation` checks saved XP, queued progress, cancellation, legacy defaults, practice and a retake.
+- `WeekdayLessonsRespectNeedsPlayerOrdersAndDailyLimit` checks the schedule and free-will limits.
+- `CoachingRequiresAnExperiencedTeacherAndImprovesTheStudent` checks the level gap and both ponies' gains.
+- `GraduationAndPromotionsRequireRealCreditsAndMutualFriends` checks grades, the level cap, payments, daily limits and rank requirements.
+- `StudioToolsGiveFasterPracticeAndLowNeedsStopIt` exercises all six dedicated stations and resource release.
 
 # License
 Upon agreement of all the former programmers who could be contacted, the project's codebase is provided under the GNU General Public License v3.0.

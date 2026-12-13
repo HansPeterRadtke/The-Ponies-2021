@@ -107,6 +107,8 @@ namespace Briar {
             gameObject.AddComponent<Soundscape>();
             gameObject.AddComponent<GardenFlight>();
             Control("Voice  V",-518,PreviewVoice);
+            var journal=gameObject.AddComponent<SkillsDesk>();
+            journal.Initialize(Control("Skills  K",-686,journal.Toggle));
             Control("Save  F5",-14,QuickSave);
             var panel=new GameObject("Garden feedback",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
             panel.transform.SetParent(HUDController.Instance.transform,false);

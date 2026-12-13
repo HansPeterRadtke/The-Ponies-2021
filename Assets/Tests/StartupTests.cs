@@ -1,4 +1,5 @@
 using System.Collections;
+using Briar;
 using System.Linq;
 using Controllers.Playmode;
 using Model.Actions;
@@ -157,7 +158,7 @@ namespace ThePonies.Tests {
             var furniture = Enumerable.Range(1, 13)
                 .SelectMany(c => FurniturePresets.Instance.GetFurniturePresets((ObjectCategory)c))
                 .Where(p => p.BuiltIn).ToArray();
-            Assert.AreEqual(26, furniture.Select(p => p.guid).Distinct().Count());
+            Assert.AreEqual(32, furniture.Select(p => p.guid).Distinct().Count());
             Assert.GreaterOrEqual(CatalogItemProvider.GetCatalogItems(ObjectCategory.Floors).Count, 6);
             Assert.GreaterOrEqual(CatalogItemProvider.GetCatalogItems(ObjectCategory.WallCover).Count, 6);
             foreach (var obj in lot.propertyObjects.Values) {
@@ -237,6 +238,8 @@ namespace ThePonies.Tests {
             }
             Assert.IsFalse(chair.users.Contains(pony));
             Assert.AreEqual("food", pony.HoofSlot.SlotObject?.Type, trace.ToString());
+            Assert.GreaterOrEqual(pony.skills[Skill.Cooking].xp, 16);
+            Assert.GreaterOrEqual(pony.HoofSlot.SlotObject.data.GetFloat("nutrition", 0), .60f);
         }
 
         [UnityTest]
@@ -442,6 +445,7 @@ namespace ThePonies.Tests {
             pony.OnTick();
             Assert.AreEqual(start + price, wallet.Funds);
             Assert.AreEqual(1, pony.GetGamePonyData().basketsSold);
+            Assert.AreEqual(12, pony.skills[Skill.Mechanical].xp);
             Assert.IsFalse(Briar.OrchardWork.Ripe(tree));
             var saved = JsonUtility.FromJson<PropertyData>(JsonUtility.ToJson(lot.GetPropertyData()));
             Assert.IsTrue(saved.propertyObjectDatas.Single(o => o.id == tree.id).data.Any(d => d.key == "briar.lastHarvest"));
@@ -580,6 +584,209 @@ namespace ThePonies.Tests {
             Assert.Less(sound.NightLevel, dark * .5f);
             Assert.Greater(visitors.Visitors, 0);
             button.onClick.Invoke();
+        }
+
+        [UnityTest]
+        public IEnumerator EveryCourseHasAReachableStationAndDeskControls() {
+            yield return OpenFreshCottage();
+            var actor = HouseholdController.Instance.selectedPony;
+            Button Find(string name) => HUDController.Instance.GetComponentsInChildren<Button>().Single(b => b.name == name);
+            Find("Skills  K").onClick.Invoke();
+            for (int i = 0; i < Academy.Count; i++) {
+                var subject = (Skill)i;
+                Find("Course " + subject).onClick.Invoke();
+                Assert.AreEqual(subject, actor.skills.Focus);
+                var study = Lessons.Find(actor, subject, Session.Study);
+                Assert.NotNull(study, subject.ToString());
+                Assert.AreEqual("Library ladder", study.target.preset.name);
+                Assert.NotNull(Lessons.Find(actor, subject, Session.Practice), subject.ToString());
+                Assert.IsNull(Lessons.Find(actor, subject, Session.Job));
+            }
+            Find("Auto study").onClick.Invoke();
+            Assert.IsTrue(actor.skills.AutoStudy);
+            Find("Close journal").onClick.Invoke();
+            Assert.IsFalse(HUDController.Instance.GetComponentsInChildren<Button>().Any(b => b.name == "Tab School"));
+        }
+
+        [UnityTest]
+        public IEnumerator StudyAndPracticeSurviveQueueSaveAndCancellation() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var actor = HouseholdController.Instance.selectedPony;
+            var book = actor.skills;
+            actor.needs.SetAll(.82f);
+            actor.TilePosition = new Vector2Int(5, 9);
+            book.Focus = Skill.Logic;
+            Assert.IsTrue(Lessons.Queue(actor, Skill.Logic, Session.Study));
+            Assert.IsFalse(Lessons.Queue(actor, Skill.Logic, Session.Study));
+            for (int i = 0; i < 5; i++) actor.OnTick();
+            var save = JsonUtility.FromJson<PropertyData>(JsonUtility.ToJson(lot.GetPropertyData()));
+            var student = save.ponies.Single(p => p.uuid == actor.uuid.ToString());
+            var loaded = (Lessons.Lesson)ActionManager.LoadFromData(actor, student.actionQueue.Single(), lot);
+            Assert.AreEqual(Skill.Logic, loaded.Subject);
+            Assert.AreEqual(5, loaded.Minutes);
+            Assert.AreEqual(20, loaded.Gained);
+            actor.CancelAction(actor.currentAction);
+            actor.OnTick();
+            Assert.IsEmpty(loaded.target.users);
+            Assert.AreEqual(0, book[Skill.Logic].lessons);
+            Assert.AreEqual(20, book[Skill.Logic].xp);
+            book.Load(null);
+            Assert.AreEqual(0, book.Total);
+            Assert.AreEqual(0, book[Skill.Logic].xp);
+            book.Load(student.transcript);
+            Assert.AreEqual(Skill.Logic, book.Focus);
+            actor.QueueActionFirst(loaded);
+            for (int i = 5; i < loaded.Duration; i++) actor.OnTick();
+            Assert.AreEqual(1, book[Skill.Logic].lessons);
+            Assert.AreEqual(56, book[Skill.Logic].xp);
+            Assert.AreEqual(20, student.transcript.courses[(int)Skill.Logic].xp);
+            Assert.IsFalse(book.Answer(Skill.Logic, 1));
+            actor.TilePosition = new Vector2Int(5, 6);
+            Assert.IsTrue(Lessons.Queue(actor, Skill.Logic, Session.Practice));
+            for (int i = 0; i < 16; i++) actor.OnTick();
+            Assert.IsTrue(book[Skill.Logic].Ready);
+            Assert.IsFalse(book.Answer(Skill.Logic, 0));
+            Assert.IsTrue(book.Answer(Skill.Logic, 1));
+            Assert.AreEqual("B", book[Skill.Logic].Grade);
+            Assert.AreEqual(1, book.Credits);
+        }
+
+        [UnityTest]
+        public IEnumerator WeekdayLessonsRespectNeedsPlayerOrdersAndDailyLimit() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var actor = HouseholdController.Instance.selectedPony;
+            actor.needs.SetAll(.82f);
+            actor.TilePosition = new Vector2Int(5, 9);
+            var choices = new System.Collections.Generic.List<PonyAction>();
+            actor.skills.Focus = Skill.Charisma;
+            lot.GameTime = 480;
+            Lessons.Consider(actor, choices);
+            Assert.IsEmpty(choices);
+            actor.skills.AutoStudy = true;
+            lot.GameTime = 479;
+            Lessons.Consider(actor, choices);
+            lot.GameTime = 900;
+            Lessons.Consider(actor, choices);
+            lot.GameTime = 5 * 1440 + 480;
+            Lessons.Consider(actor, choices);
+            lot.GameTime = 7 * 1440 + 480;
+            actor.needs.Hunger = .14f;
+            Lessons.Consider(actor, choices);
+            Assert.IsEmpty(choices);
+            actor.needs.SetAll(.82f);
+            for (int i = 0; i < 2; i++) {
+                Lessons.Consider(actor, choices);
+                var lesson = (Lessons.Lesson)choices.Single();
+                Assert.AreEqual(i == 0 ? Session.Study : Session.Practice, lesson.Mode);
+                Assert.AreEqual(Skill.Charisma, lesson.Subject);
+                actor.QueueAction(lesson, PonyActionTrigger.FreeWill);
+                choices.Clear();
+                lot.GameTime += 20;
+                Lessons.Consider(actor, choices);
+                Assert.IsEmpty(choices);
+                for (int t = 0; t < lesson.Duration; t++) actor.OnTick();
+                Assert.IsTrue(lesson.finished);
+            }
+            Assert.AreEqual(2, actor.skills.Today);
+            Lessons.Consider(actor, choices);
+            Assert.IsEmpty(choices);
+            lot.GameTime += 1440;
+            Assert.AreEqual(0, actor.skills.Today);
+            Assert.IsTrue(Lessons.Queue(actor, Skill.Body, Session.Study));
+            Lessons.Consider(actor, choices);
+            Assert.IsEmpty(choices);
+        }
+
+        [UnityTest]
+        public IEnumerator CoachingRequiresAnExperiencedTeacherAndImprovesTheStudent() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var actor = HouseholdController.Instance.selectedPony;
+            var peer = lot.ponies.Values.First(p => p != actor);
+            actor.TilePosition = new Vector2Int(6, 6);
+            peer.TilePosition = new Vector2Int(8, 6);
+            actor.skills.Focus = Skill.Logic;
+            PonyAction Offer() => peer.GetActions(actor,false).SingleOrDefault(a => a.identifier == "briar.tutor4");
+            actor.skills.Learn(Skill.Logic, 95);
+            Assert.IsNull(Offer());
+            actor.skills.Learn(Skill.Logic, 1);
+            actor.QueueActionFirst(Offer());
+            for (int i = 0; i < 7; i++) actor.OnTick();
+            Assert.AreEqual(30, peer.skills[Skill.Logic].xp);
+            Assert.Greater(actor.skills[Skill.Charisma].xp, 0);
+            Assert.Greater(peer.friends.Score(actor), 0);
+            peer.skills.Learn(Skill.Logic, 10);
+            Assert.IsNull(Offer());
+        }
+
+        [UnityTest]
+        public IEnumerator GraduationAndPromotionsRequireRealCreditsAndMutualFriends() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var actor = HouseholdController.Instance.selectedPony;
+            var peer = lot.ponies.Values.First(p => p != actor);
+            var wallet = Controllers.Singletons.MoneyController.Instance;
+            var start = wallet.Funds;
+            var book = actor.skills;
+            var answers = new[] {1, 2, 0, 2, 1, 2};
+            for (int i = 0; i < Academy.Count; i++) {
+                var skill = (Skill)i;
+                book.Learn(skill, int.MaxValue);
+                Assert.AreEqual(10, book.Level(skill));
+                Assert.AreEqual(1f, book[skill].Progress);
+                Assert.IsFalse(book.Answer(skill, answers[i]));
+                book[skill].practice = book[skill].lessons = 1;
+                Assert.IsTrue(book.Answer(skill, answers[i]));
+                Assert.AreEqual("A", book[skill].Grade);
+                Assert.IsFalse(book.Answer(skill, answers[i]));
+                Assert.AreEqual(start + (i == 5 ? 300 : 0), wallet.Funds);
+            }
+            Assert.IsTrue(book.Graduated);
+            actor.TilePosition = new Vector2Int(5, 6);
+            actor.friends.Load(new[] {new Bond { other = peer.uuid.ToString(), affinity = 60 }});
+            for (int day = 0; day < 5; day++) {
+                if (day == 2) peer.friends.Load(new[] {new Bond { other = actor.uuid.ToString(), affinity = 56 }});
+                actor.needs.SetAll(.85f);
+                int pay = book.Pay(Skill.Logic);
+                int before = wallet.Funds;
+                Assert.IsTrue(Lessons.Queue(actor, Skill.Logic, Session.Job));
+                Assert.IsFalse(Lessons.Queue(actor, Skill.Body, Session.Job));
+                for (int i = 0; i < 30; i++) actor.OnTick();
+                Assert.AreEqual(before + pay, wallet.Funds);
+                Assert.AreEqual(day < 2 ? 0 : day < 4 ? 1 : 2, book[Skill.Logic].rank);
+                book.Load(JsonUtility.FromJson<Transcript>(JsonUtility.ToJson(book.Save())));
+                Assert.IsTrue(book.Worked);
+                Assert.IsFalse(Lessons.Queue(actor, Skill.Cooking, Session.Job));
+                lot.GameTime += 1440;
+            }
+            Assert.AreEqual(5, book[Skill.Logic].orders);
+            Assert.AreEqual(start + 300 + book.Earnings, wallet.Funds);
+        }
+
+        [UnityTest]
+        public IEnumerator StudioToolsGiveFasterPracticeAndLowNeedsStopIt() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var actor = HouseholdController.Instance.selectedPony;
+            var presets = FurniturePresets.Instance.GetFurniturePresets(ObjectCategory.Misc);
+            for (int i = 0; i < Academy.Count; i++) {
+                var station = presets.Single(p => p.name == Academy.Stations[i]);
+                lot.PlacePropertyObject(lot.GetTerrainTile(18 + i * 2, 18), ObjectRotation.SouthWest, station);
+                actor.TilePosition = new Vector2Int(18 + i * 2, 17);
+                actor.needs.SetAll(.82f);
+                var lesson = Lessons.Find(actor, (Skill)i, Session.Practice);
+                Assert.IsTrue(Lessons.Specialist(lesson.target, (Skill)i));
+                actor.QueueActionFirst(lesson);
+                actor.OnTick();
+                Assert.AreEqual(6, lesson.Gained);
+                actor.needs.Energy = .03f;
+                actor.OnTick();
+                Assert.IsTrue(lesson.finished);
+                Assert.IsEmpty(lesson.target.users);
+                Assert.AreEqual(0, actor.skills[(Skill)i].practice);
+            }
         }
 
         private static void CheckWall(Wall wall, Vector3 size) {

@@ -15,6 +15,7 @@ public static class PonyActions {
             new PrepareFoodActionProvider(),
             new StereoActionProvider(),
             new Briar.OrchardWork(),
+            new Briar.Lessons(),
         });
         ActionManager.AddTileActionProviders(new [] {
             new MoveActionProvider()

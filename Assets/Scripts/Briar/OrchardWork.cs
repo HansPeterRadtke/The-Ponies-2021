@@ -54,12 +54,7 @@ namespace Briar {
                 }
                 if(!target.users.Contains(pony)) {
                     if(target.users.Count>0) { pony.friends.Say("Someone is already here."); return true; }
-                    var tiles=new List<Vector2Int>();
-                    var lot=PropertyController.Property;
-                    for(int i=1;i<=4;i++) {
-                        var side=target.TilePosition.GetNeighbourTile((ObjectRotation)i);
-                        if(lot.CanPassBorder(target.TilePosition,side)) tiles.Add(side);
-                    }
+                    var tiles=new List<Vector2Int>(Lessons.Places(target));
                     if(tiles.Count==0 || tickCount>75) { pony.friends.Say("There is no clear approach."); return true; }
                     if(!pony.WalkToClosest(tiles)) {
                         if(pony.WalkingFailed) pony.friends.Say("There is no clear path.");
@@ -67,14 +62,15 @@ namespace Briar {
                     }
                     target.users.Add(pony);
                 }
-                pony.Rotation=pony.TilePosition.GetDirectionTo(target.TilePosition);
+                pony.Rotation=Lessons.Face(target,pony.TilePosition);
                 int progress=data.GetInt("minutes",0)+1;
                 data.Put("minutes",progress);
                 if(identifier==Book) {
+                    pony.skills.Learn(Skill.Logic,1);
                     pony.needs.Fun+=.015f;
                     return progress>=26 || pony.needs.Fun>=.99f;
                 }
-                if(progress<(identifier==Eat?4:12)) return false;
+                if(progress<(identifier==Eat?4:12-pony.skills.Level(Skill.Mechanical)/2)) return false;
                 target.data.Put(Picked,Day);
                 if(identifier==Eat) {
                     pony.needs.Hunger+=.24f;
@@ -84,6 +80,7 @@ namespace Briar {
                     int pay=Price(pony);
                     MoneyController.Instance.ChangeFunds(pay);
                     pony.basketsSold++;
+                    pony.skills.Learn(Skill.Mechanical,12);
                     pony.needs.Energy-=.025f;
                     pony.needs.Fun+=.073f;
                     pony.friends.Say("Sold a basket for $"+pay+"     /     Grower level "+Level(pony));

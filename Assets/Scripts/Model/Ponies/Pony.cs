@@ -37,6 +37,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
     public PonyAge age;
     [NonSerialized] public Needs needs;
     [NonSerialized] public int basketsSold;
+    [NonSerialized] public Briar.Academy skills;
     [NonSerialized] public readonly Briar.Friendship friends = new Briar.Friendship();
 
     [CanBeNull] private Path walkPath;
@@ -92,6 +93,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
         this.race = race;
         this.gender = gender;
         this.age = age;
+        skills = new Briar.Academy(this);
         Briar.MeadowPony.Fit(this);
     }
 
@@ -201,6 +203,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
             PropertyController.Property.propertyObjects.Values.SelectMany(it => it.GetActions(this, true)));
 
         friends.ConsiderVisits(this, actions);
+        Briar.Lessons.Consider(this, actions);
         // Create a list of all actions with the highest autonomy score.
         int maxScore = 0;
         List<PonyAction> bestActions = new List<PonyAction>();
@@ -227,7 +230,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
         PonyActionData[] queueData = queuedActions.Select(action => action.GetData()).ToArray();
         ChildObjectData hoofObject = HoofSlot.SlotObject != null ? HoofSlot.SlotObject.GetChildObjectData() : null;
         return new GamePonyData(uuid.ToString(), transform.position.x, transform.position.z, needs.GetNeedsData(),
-            queueData, hoofObject) { relationships = friends.Save(), basketsSold = this.basketsSold };
+            queueData, hoofObject) { relationships = friends.Save(), basketsSold = this.basketsSold, transcript = skills.Save() };
     }
 
     public PonyInfoData GetPonyInfoData() {
@@ -415,6 +418,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
             }
         }
 
+        if (suitableTiles.Count == 0) return null;
         Path path = Pathfinding.PathToNearest(TilePosition, suitableTiles.Keys, maxDistance);
         return path != null ? suitableTiles[path.Destination] : null;
     }

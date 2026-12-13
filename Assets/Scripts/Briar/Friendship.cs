@@ -78,6 +78,9 @@ namespace Briar {
             yield return new Conversation("briar.joke",pony,target);
             yield return new Conversation("briar.praise",pony,target);
             yield return new Conversation("briar.argue",pony,target);
+            var chosen=pony.skills.Focus;
+            if(pony.skills.Level(chosen)>=target.skills.Level(chosen)+2)
+                yield return new Conversation("briar.tutor"+(int)chosen,pony,target);
             if(target.friends.Score(pony)<0 || pony.friends.Score(target)<0)
                 yield return new Conversation("briar.amends",pony,target);
             else if(Math.Min(target.friends.Score(pony),pony.friends.Score(target))>=20)
@@ -92,6 +95,10 @@ namespace Briar {
             {"briar.chat","Chat"}, {"briar.joke","Tell a joke"}, {"briar.praise","Compliment"},
             {"briar.argue","Disagree"}, {"briar.amends","Apologize"}, {"briar.trust","Confide"}
         };
+
+        static Conversation() {
+            for(int i=0;i<Academy.Count;i++) Titles.Add("briar.tutor"+i,"Teach "+Academy.Titles[i]);
+        }
 
         internal Conversation(string id,Pony from,Pony to) : base(id,from,to,Titles[id]) {}
         public override int AutonomyScore => identifier=="briar.chat" ?
@@ -142,12 +149,25 @@ namespace Briar {
             bool trust=identifier=="briar.trust";
             int first=disagreement?-7:trust?14:identifier=="briar.amends"?10:6;
             int second=disagreement?-14:identifier=="briar.praise"?12:trust?16:identifier=="briar.amends"?15:8;
+            if(!disagreement) second+=pony.skills.Level(Skill.Charisma)/2;
             pony.friends.Remember(target,first);
             listener.Remember(pony,second);
             pony.needs.Social+=disagreement?.035f:trust?.26f:.16f;
             target.needs.Social+=disagreement?-.09f:trust?.25f:.14f;
             if(identifier=="briar.joke") { pony.needs.Fun+=.11f; target.needs.Fun+=.14f; }
             if(disagreement) target.needs.Fun-=.06f;
+            else {
+                pony.skills.Learn(Skill.Charisma,9);
+                target.skills.Learn(Skill.Charisma,4);
+                if(identifier.StartsWith("briar.tutor",StringComparison.Ordinal)) {
+                    var course=(Skill)(identifier[identifier.Length-1]-'0');
+                    if(pony.skills.Level(course)>=target.skills.Level(course)+2) {
+                        target.skills.Learn(course,30);
+                        pony.skills.Report("Taught "+target.ponyName+"   /   +30 "+course+" XP");
+                        target.skills.Report("Learned from "+pony.ponyName+"   /   +30 "+course+" XP");
+                    }
+                }
+            }
             return true;
         }
 

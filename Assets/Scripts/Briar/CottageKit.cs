@@ -14,7 +14,8 @@ namespace Briar {
             Chair=1, Loveseat=2, OakTable=3, EndTable=4, Cupboard=5, Pot=6, Clock=7, Lamp=8,
             Books=9, BerryTree=10, Border=11, Spruce=12, Fence=13, Hearth=14, Bath=15, Bed=16,
             Fridge=17, Range=18, Bin=19, Stereo=20, Toilet=21, Mug=22, AppleCrate=23, Lantern=24,
-            Passage=25, Casement=26, Board=81, Breakfast=82, Puddle=83
+            Passage=25, Casement=26, Cart=27, Workshop=28, Mirror=29, Barre=30, Chess=31, Easel=32,
+            Board=81, Breakfast=82, Puddle=83
         }
 
         // Match the existing cooking and needs action identifiers, with mod assets taking precedence.
@@ -41,7 +42,7 @@ namespace Briar {
                     pickupable=true, sellable=true, occupiedTiles=tiles,
                     placementType=opening ? PlacementType.ThroughWall :
                         tabletop ? PlacementType.GroundOrSurface : PlacementType.Ground,
-                    needStats=needs ?? new NeedStats(), skillStats=new SkillStats(), requiredAge=RequiredAge.Any
+                    needStats=needs ?? new NeedStats(), skillStats=Lessons.Stats(id), requiredAge=RequiredAge.Any
                 };
                 var furniture = new Furniture(spec,null,Array.Empty<Texture2D>());
                 stock.Add(key,new FurniturePreset(furniture, () => {
@@ -64,7 +65,7 @@ namespace Briar {
             Add(Item.Pot,"Fern in clay",ObjectCategory.Decoration,26,"A spray of glossy leaves in a glazed pot.",tabletop:true);
             Add(Item.Clock,"Copper clock",ObjectCategory.Decoration,75,"A miniature mantelpiece clock.",tabletop:true);
             Add(Item.Lamp,"Honey lamp",ObjectCategory.Lighting,94,"Pleated gold shade on a dark spindle.");
-            Add(Item.Books,"Library ladder",ObjectCategory.Decoration,185,"Choose a story to read for fun.");
+            Add(Item.Books,"Library ladder",ObjectCategory.Decoration,185,"Read for fun, study any course or rehearse a speech.");
             Add(Item.BerryTree,"Orchard apple",ObjectCategory.Gardening,110,"Eat an apple or sell the harvest. Fruit returns at 6 AM.");
             Add(Item.Border,"Cottage flowers",ObjectCategory.Gardening,18,"A border of daisies and pink blossoms.");
             Add(Item.Spruce,"Blue spruce",ObjectCategory.Gardening,72,"A layered evergreen with a copper trunk.");
@@ -82,6 +83,10 @@ namespace Briar {
             Add(Item.Lantern,"Path lantern",ObjectCategory.Lighting,56,"A warm light for the garden gate.");
             Add(Item.Passage,"Orchard doorway",ObjectCategory.Doors,115,"An open passage. Straddle a wall with two clear tiles. Rotate with Q or E.","door",1,2);
             Add(Item.Casement,"Sage casement",ObjectCategory.Windows,95,"A framed window. Straddle a wall with two clear tiles. Rotate with Q or E.","window",1,2);
+            for(int i=0;i<Academy.Count;i++) {
+                Add((Item)((int)Item.Cart+i),Academy.Stations[i],ObjectCategory.Misc,165+20*i,
+                    Academy.Activities[i]+". Earn one extra "+Academy.Titles[i]+" XP per practice minute.");
+            }
             Add(Item.Board,"Mixing board",ObjectCategory.None,0,"Ingredients for pancakes.","board",tabletop:true);
             Add(Item.Breakfast,"Berry pancakes",ObjectCategory.None,0,"A warm stack of pancakes.","food",tabletop:true);
             Add(Item.Puddle,"Puddle",ObjectCategory.None,0,"A little spill.","puddle");

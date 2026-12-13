@@ -306,6 +306,19 @@ namespace Briar {
         }
 
         private Transform blanket, suds, pages;
+        private readonly Transform[] implements=new Transform[Academy.Count];
+        private void Train(Lessons.Lesson session) {
+            for(int i=0;i<implements.Length;i++) {
+                bool active=session!=null && session.Mode!=Session.Study && (int)session.Subject==i &&
+                    session.Subject!=Skill.Charisma && session.Subject!=Skill.Body;
+                if(active && !implements[i]) implements[i]=Part(head,"Practice "+session.Subject,
+                    V(0,-.211f,.423f),b=>Studio.DrawTool(b,session.Subject));
+                var tool=implements[i];
+                if(!tool) continue;
+                if(tool.gameObject.activeSelf!=active) tool.gameObject.SetActive(active);
+                if(active) tool.localRotation=Quaternion.Euler(12*Mathf.Cos(clock*4),18*Mathf.Sin(clock*4),0);
+            }
+        }
         private void Read(bool reading) {
             if(reading && !pages) {
                 pages=Part(root,"Open book",V(0,.847f,.928f),b=>{
@@ -381,13 +394,16 @@ namespace Briar {
             bool engaged=use!=null && use.target && !pony.IsWalking && use.target.users.Contains(pony);
             string action=engaged?use.identifier:null;
             bool sleeping=action=="singleBedSleep";
-            bool reading=action=="briar.read";
+            var training=engaged?use as Lessons.Lesson:null;
+            Train(training);
+            bool reading=action=="briar.read" || training?.Mode==Session.Study;
             Read(reading);
             bool bathing=action=="bathUse";
             bool sitting=action=="seatSit" || action=="toiletUse";
             sleep=Mathf.MoveTowards(sleep,sleeping?1:0,dt*2);
             soak=Mathf.MoveTowards(soak,bathing?1:0,dt*2);
-            float dance=action=="stereoDance" ? Mathf.Sin(clock*9.6f) : 0;
+            float dance=action=="stereoDance" ? Mathf.Sin(clock*9.6f) :
+                training?.Subject==Skill.Body ? Mathf.Sin(clock*5.2f) : 0;
             crouch=Mathf.MoveTowards(crouch,sitting?.19f:sleeping?.31f:0,dt*1.6f);
             float fold=Mathf.Clamp01(crouch*10+soak);
             var talk=pony ? pony.friends.speaking : null;
@@ -418,6 +434,7 @@ namespace Briar {
             root.rotation=heading;
             root.position=root.parent.position+offset;
             float nod=(.42f*Mathf.Sin(7.7f*clock)+mouth*.83f)*chat;
+            if(training!=null && !reading) nod+=.61f+.56f*Mathf.Sin(4.2f*clock);
             float bob=.013f*Mathf.Sin(2.7f*clock)+.039f*moving*Mathf.Abs(Mathf.Cos(stride*Mathf.PI*2));
             body.localPosition=V(.045f*dance,crouch+bob+.067f*Mathf.Abs(dance)-.056f*moving-.04f*soak,.387f*soak);
             body.localRotation=Quaternion.Euler(sleep*5-34*soak,0,dance*9+sleep*5);
