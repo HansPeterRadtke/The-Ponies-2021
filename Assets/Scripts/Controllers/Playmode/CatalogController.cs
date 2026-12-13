@@ -1,6 +1,8 @@
 ﻿using System.Collections.Generic;
 using Assets.Scripts.Util;
 using Controllers.Singletons;
+using Model.CatalogItems;
+using UI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -66,6 +68,8 @@ public class CatalogController : SingletonMonoBehaviour<CatalogController> {
         if (this.category == category) {
             CloseCatalog();
         } else {
+            objectInfoPanel.SetVisible(false);
+            pressedButton = null;
             toolController.SetToolForCategory(category);
             this.category = category;
             tab = 0;
@@ -80,6 +84,8 @@ public class CatalogController : SingletonMonoBehaviour<CatalogController> {
     /// </summary>
     public void CloseCatalog() {
         category = ObjectCategory.None;
+        objectInfoPanel.SetVisible(false);
+        pressedButton = null;
         catalogBar.gameObject.SetActive(false);
         catalogBar.localScale = new Vector3(0, 0, 0);
     }
@@ -116,7 +122,14 @@ public class CatalogController : SingletonMonoBehaviour<CatalogController> {
             }
 
             rectTransform.anchoredPosition = pos;
-            button.GetComponentInChildren<RawImage>().texture = catalogItem.GetPreviewTextures()[0];
+            var preview = button.GetComponentInChildren<RawImage>();
+            if (catalogItem is WallPreset && HUDController.Instance.labelPlaceholderControls) {
+                preview.enabled = false;
+                PlaceholderHud.Style(button);
+                PlaceholderHud.Label(button, catalogItem.name + "\n$" + catalogItem.price);
+            } else {
+                preview.texture = catalogItem.GetPreviewTextures()[0];
+            }
             button.onClick.AddListener(delegate { OnCatalogItemClicked(button, catalogItem); });
             catalogItemButtons.Add(button);
         }

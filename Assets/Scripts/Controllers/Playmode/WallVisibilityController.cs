@@ -3,6 +3,7 @@ using System.Linq;
 using Assets.Scripts.Util;
 using Controllers.Singletons;
 using Model.Property;
+using UI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -54,7 +55,11 @@ public class WallVisibilityController : SingletonMonoBehaviour<WallVisibilityCon
 
     public void SetWallVisibility(WallVisibility visibility) {
         wallVisibility = visibility;
-        wallVisibilityButton.image.sprite = wallVisibilityIcons[(int) visibility];
+        if (HUDController.Instance.labelPlaceholderControls) {
+            PlaceholderHud.Label(wallVisibilityButton, PlaceholderHud.WallTitle(visibility));
+        } else {
+            wallVisibilityButton.image.sprite = wallVisibilityIcons[(int) visibility];
+        }
         UpdateWallVisibility();
     }
 

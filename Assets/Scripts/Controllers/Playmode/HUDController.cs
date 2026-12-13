@@ -3,6 +3,7 @@ using Assets.Scripts.Controllers;
 using Assets.Scripts.Util;
 using Controllers.Singletons;
 using Model.Property;
+using UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -10,6 +11,8 @@ using UnityEngine.UI;
 namespace Controllers.Playmode {
 
 public class HUDController : SingletonMonoBehaviour<HUDController>, IPointerEnterHandler, IPointerExitHandler {
+    [Tooltip("Label the public release's blank control sprites. Disable when using a custom HUD.")]
+    public bool labelPlaceholderControls = true;
     public List<GameObject> speedButtons;
     
     public Sprite noModeCpanel;
@@ -24,6 +27,7 @@ public class HUDController : SingletonMonoBehaviour<HUDController>, IPointerEnte
     private bool touchingGui;
 
     private void Start() {
+        if (labelPlaceholderControls) PlaceholderHud.Install(this);
         UpdateSpeed();
         UpdateFunds();
     }
@@ -66,7 +70,7 @@ public class HUDController : SingletonMonoBehaviour<HUDController>, IPointerEnte
 
     public void UpdateFunds() {
         if (MoneyController.Instance.UseFunds) {
-            fundsText.text = MoneyController.Instance.Funds.ToString();
+            fundsText.text = "$" + MoneyController.Instance.Funds;
         } else {
             fundsText.text = "";
         }

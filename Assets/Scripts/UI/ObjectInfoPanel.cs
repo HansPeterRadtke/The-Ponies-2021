@@ -1,4 +1,6 @@
 ﻿using Controllers.Playmode;
+using Model.CatalogItems;
+using UI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -23,6 +25,12 @@ public class ObjectInfoPanel : MonoBehaviour {
         this.catalogItem = catalogItem;
         titleText.text = catalogItem.name;
         descriptionText.text = catalogItem.description;
+        if (HUDController.Instance.labelPlaceholderControls) {
+            // The public wall thumbnail is a solid square. Use its space for the tool controls.
+            bool wall = catalogItem is WallPreset;
+            PlaceholderHud.Label(previewImage, wall ? "Drag\nBuild wall\n\nShift + drag\nBuild room\n\nCtrl + drag\nRemove" : "");
+            if (wall) descriptionText.text = "Drag across the ground to place walls. The price is per section.";
+        }
         priceText.text = "$" + catalogItem.price;
         UpdateNotes();
         PlaceSkinButtons();

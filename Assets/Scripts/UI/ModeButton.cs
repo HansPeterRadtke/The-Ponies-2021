@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using Controllers.Playmode;
+using UnityEngine;
 using UnityEngine.UI;
 
 namespace UI {
@@ -18,6 +19,7 @@ public class ModeButton : MonoBehaviour {
     }
 
     public void SetModeActive(bool active) {
+        if (HUDController.Instance.labelPlaceholderControls) PlaceholderHud.SetMode(button, active);
         if (active) {
             OnModeActivated();
         } else {

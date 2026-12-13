@@ -1,0 +1,114 @@
+using Controllers.Playmode;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace UI {
+
+// The public HUD keeps the original button bindings but ships flat placeholder sprites.
+// Add captions to those controls without replacing the buttons or their click handlers.
+internal static class PlaceholderHud {
+    private static readonly Color32 Idle = new Color32(31, 68, 109, 255);
+    private static readonly Color32 Highlight = new Color32(0, 115, 123, 255);
+    private const string Caption = "Control caption";
+
+    internal static void Install(HUDController hud) {
+        hud.fundsText.color = new Color32(143, 251, 193, 255);
+        foreach (var button in hud.GetComponentsInChildren<Button>(true)) {
+            var title = Title(button.name);
+            if (title == null) continue;
+            Style(button);
+            if (button.name.StartsWith("cat_") || button.name.StartsWith("opt_")) {
+                button.image.rectTransform.sizeDelta -= new Vector2(4, 4);
+            }
+            if (button.name.StartsWith("opt_")) {
+                // Leave room for the overlapping left edge of the mode panel.
+                button.image.rectTransform.anchoredPosition += new Vector2(26, 10);
+            }
+            Label(button, title);
+        }
+    }
+
+    private static string Title(string control) {
+        switch (control) {
+            case "Btn_LiveMode": return "Live";
+            case "Btn_BuyMode": return "Buy";
+            case "Btn_BuildMode": return "Build";
+            case "Btn_CamMode": return "Cam";
+            case "Btn_OptMode": return "Opt";
+            case "Btn_RotClockwise": return "<";
+            case "Btn_RotCounterC": return ">";
+            case "Btn_ZoomIn": return "+";
+            case "Btn_ZoomOut": return "-";
+            case "Btn_Speedx0": return "II";
+            case "Btn_Speedx1": return "1x";
+            case "Btn_Speedx3": return "3x";
+            case "Btn_Speedx10": return "10x";
+            case "Btn_Walls": return WallTitle(WallVisibilityController.Instance.wallVisibility);
+            case "PreviousButton": return "<";
+            case "NextButton": return ">";
+            case "opt_nhood": return "Lots";
+            case "opt_miscoptions": return "Other";
+            case "cat_misc": return "Misc.";
+        }
+        // Build, buy and settings controls use the category as their prefab name.
+        if (control.Length > 4 && (control.StartsWith("cat_") || control.StartsWith("opt_"))) {
+            return char.ToUpperInvariant(control[4]) + control.Substring(5);
+        }
+        return null;
+    }
+
+    internal static string WallTitle(WallVisibility view) {
+        return view == WallVisibility.Full ? "Full" : view == WallVisibility.Low ? "Low" : "Cut";
+    }
+
+    internal static void Style(Button button) {
+        button.transition = Selectable.Transition.ColorTint;
+        button.image.sprite = null;
+        button.image.color = Color.white;
+        var colors = button.colors;
+        colors.normalColor = Idle;
+        colors.highlightedColor = Highlight;
+        colors.selectedColor = Highlight;
+        colors.pressedColor = new Color32(8, 41, 72, 255);
+        colors.disabledColor = button.name.StartsWith("Btn_Speed") ? Highlight : new Color32(64, 77, 97, 255);
+        colors.fadeDuration = 0.06f;
+        button.colors = colors;
+    }
+
+    // Adapted from the pre-sprite HUD controller (e2c06f6). Keep the active mode
+    // highlighted when the pointer leaves it, including keyboard mode changes.
+    internal static void SetMode(Button button, bool active) {
+        ColorBlock block = button.colors;
+        block.normalColor = active ? block.highlightedColor : Idle;
+        button.colors = block;
+    }
+
+    internal static void Label(Component control, string value) {
+        var existing = control.transform.Find(Caption);
+        if (existing != null) {
+            existing.GetComponent<Text>().text = value;
+            return;
+        }
+
+        if (string.IsNullOrEmpty(value)) return;
+        var label = new GameObject(Caption, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+        label.transform.SetParent(control.transform, false);
+        label.raycastTarget = false;
+        label.supportRichText = false;
+        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.fontStyle = FontStyle.Bold;
+        label.color = Color.white;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.resizeTextForBestFit = true;
+        label.resizeTextMinSize = 9;
+        label.resizeTextMaxSize = 21;
+        label.text = value;
+        var rect = label.rectTransform;
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = new Vector2(2, 1);
+        rect.offsetMax = new Vector2(-2, -1);
+    }
+}
+
+}

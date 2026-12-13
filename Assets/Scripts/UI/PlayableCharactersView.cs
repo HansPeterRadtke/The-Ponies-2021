@@ -11,6 +11,8 @@ namespace UI {
 public class PlayableCharactersView : MonoBehaviour {
     private const int PortraitsMargin = 10;
     private const int SpaceBetweenPortraits = 35;
+    private const float NameWidth = 108f;
+    private float PortraitSpacing => HUDController.Instance.labelPlaceholderControls ? NameWidth + 4f : SpaceBetweenPortraits;
     private const int MinPaneWidth = 180;
 
     public Button portraitPrefab;
@@ -43,10 +45,19 @@ public class PlayableCharactersView : MonoBehaviour {
         portraits = new GameObject[numberOfPortraits];
         int index = 0;
         foreach (Pony pony in ponies) {
-            if (pony.IsSelected)
+            if (pony.IsSelected) {
+                if (HUDController.Instance.labelPlaceholderControls) {
+                    PlaceholderHud.Label(selectedCharacterPortrait.GetComponent<Button>(), pony.ponyName);
+                }
                 continue;
+            }
             Button portrait = Instantiate(portraitPrefab, charactersButtonsPane);
-            portrait.GetComponent<RectTransform>().anchoredPosition = new Vector2(index * SpaceBetweenPortraits, 0);
+            portrait.GetComponent<RectTransform>().anchoredPosition = new Vector2(index * PortraitSpacing, 0);
+            if (HUDController.Instance.labelPlaceholderControls) {
+                portrait.GetComponent<RectTransform>().SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, NameWidth);
+                PlaceholderHud.Style(portrait);
+                PlaceholderHud.Label(portrait, pony.ponyName);
+            }
             portrait.onClick.AddListener(() => HouseholdController.Instance.SetSelectedPony(pony));
             portraits[index] = portrait.gameObject;
             index++;
@@ -55,8 +66,9 @@ public class PlayableCharactersView : MonoBehaviour {
 
     private void UpdatePaneSize() {
         RectTransform charactersPane = GetComponent<RectTransform>();
-        float buttonWidth = portraitPrefab.GetComponent<RectTransform>().sizeDelta.x;
-        float totalButtonWidth = (portraits.Length - 1) * SpaceBetweenPortraits + buttonWidth;
+        float buttonWidth = HUDController.Instance.labelPlaceholderControls
+            ? NameWidth : portraitPrefab.GetComponent<RectTransform>().sizeDelta.x;
+        float totalButtonWidth = (portraits.Length - 1) * PortraitSpacing + buttonWidth;
         charactersButtonsPane.sizeDelta = new Vector2(totalButtonWidth, charactersButtonsPane.sizeDelta.y);
         float paneWidth = Mathf.Max(totalButtonWidth + PortraitsMargin * 2, MinPaneWidth);
         charactersPane.sizeDelta = new Vector2(paneWidth, charactersPane.sizeDelta.y);

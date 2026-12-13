@@ -159,6 +159,38 @@ public class Property : MonoBehaviour {
         propertyObjects.Remove(propertyObject.id);
     }
 
+    // The public Grass_02 material references a missing main texture. Share one
+    // generated substitute per lot without modifying the project material or saves.
+    private Material groundFallback;
+
+    private void ApplyGroundFallback(TerrainTile tile) {
+        var surface = tile.model.GetComponent<MeshRenderer>();
+        var source = surface.sharedMaterial;
+        if (source == null || source.mainTexture != null) return;
+        if (groundFallback == null) {
+            const int size = 64;
+            var grass = new Texture2D(size, size, TextureFormat.RGB24, true) {
+                name = "Generated turf", wrapMode = TextureWrapMode.Repeat
+            };
+            var pixels = new Color32[size * size];
+            var random = new System.Random(147);
+            for (int i = 0; i < pixels.Length; i++) {
+                int shade = random.Next(-16, 17);
+                pixels[i] = new Color32((byte)(122 + shade), (byte)(192 + shade), (byte)(113 + shade), 255);
+            }
+            grass.SetPixels32(pixels);
+            grass.Apply(true, true);
+            groundFallback = new Material(source) {mainTexture = grass};
+        }
+        surface.sharedMaterial = groundFallback;
+    }
+
+    private void OnDestroy() {
+        if (groundFallback == null) return;
+        Destroy(groundFallback.mainTexture);
+        Destroy(groundFallback);
+    }
+
     private void LoadTerrainTiles(TerrainTileData[] terrainTileDatas) {
         int width = 0;
         int height = 0;
@@ -175,6 +207,7 @@ public class Property : MonoBehaviour {
             if (terrainTiles[ttd.y, ttd.x] == null) {
                 TerrainTile terrainTile = Instantiate(Prefabs.Instance.terrainTilePrefab, transform);
                 terrainTile.Init(ttd.x, ttd.y, ttd.height, ttd.type);
+                ApplyGroundFallback(terrainTile);
                 terrainTiles[ttd.y, ttd.x] = terrainTile;
             } else {
                 Debug.LogWarning("There is already a terrain tile for (" + ttd.x + ", " + ttd.y +

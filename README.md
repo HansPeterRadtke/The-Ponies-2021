@@ -23,16 +23,21 @@ $editor = 'C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe'
 
 The player creates its content, mods and save directories on first launch. Discord integration is optional and disabled by default.
 
-## Walls in this fork
+## Playing the public build
 
 The starter lot begins empty. Place walls in Build mode to see them. The public release lacks the full and lowered wall models, so this fork uses the built-in Unity cube from revision `756bee5`. It adapts the cube to both heights and keeps separate material slots for each side and the edges. The household members still use the upstream cube placeholders.
 
+The HUD restores active mode highlighting from `e2c06f6`. New text captions identify the placeholder controls, wall view and household members. To use your own button art, turn off **Label Placeholder Controls** on the GameCanvas HUD Controller. If the terrain material has no main texture, the game generates a shared green surface when loading the lot. Assigning a texture to the material takes precedence.
+
+To use the wall tool, select **Build**, **Walls**, then **Wall $20**. Drag across the ground to place a wall. Hold left Shift while dragging to enclose a room or left Ctrl to remove walls. The wall view button cycles through **Cut**, **Full** and **Low**. Other catalog categories may be empty without content packs.
+
 ## Play Mode tests
 
-In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.Tests.StartupTests` in Play Mode. Both tests skip if lot zero already has a save.
+In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.Tests.StartupTests` in Play Mode. The tests skip if lot zero already has a save.
 
 - `LoadFirstLotAndWalk` loads the startup scene, clicks the first lot, checks the household, queues a move and verifies that the clock and character advance.
 - `WallBlocksFollowVisibilityAndDirection` places walls in both directions, checks their dimensions and material slots in both views, and removes them.
+- `PublicControlsOpenTheWallTool` verifies the ground texture, clicks through the wall controls, cycles visibility and switches household members.
 
 # License
 Upon agreement of all the former programmers who could be contacted, the project's codebase is provided under the GNU General Public License v3.0.
