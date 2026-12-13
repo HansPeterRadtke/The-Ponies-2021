@@ -104,6 +104,9 @@ namespace Briar {
             lightButton=Control("Clock  L",-350,CycleLight);
             gameObject.AddComponent<Firelight>();
             gameObject.AddComponent<Atmosphere>();
+            gameObject.AddComponent<Soundscape>();
+            gameObject.AddComponent<GardenFlight>();
+            Control("Voice  V",-518,PreviewVoice);
             Control("Save  F5",-14,QuickSave);
             var panel=new GameObject("Garden feedback",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
             panel.transform.SetParent(HUDController.Instance.transform,false);
@@ -135,16 +138,21 @@ namespace Briar {
 
         private void Update() {
             if (notice && Time.unscaledTime>=hideAt) notice.transform.parent.gameObject.SetActive(false);
-            if (materials.TryGetValue(Pool,out var water)) {
-                float phase=Time.time*.37f;
-                water.mainTextureOffset=new Vector2(.034f*Mathf.Sin(phase),.051f*Mathf.Sin(phase*.56f));
-            }
             if (!Application.isFocused) { Cancel(); return; }
             var focus=EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
             if (focus && focus.GetComponent<InputField>()) return;
+            if (Input.GetKeyDown(KeyCode.V)) PreviewVoice();
             if (Input.GetKeyDown(KeyCode.L)) CycleLight();
             if (Input.GetKeyDown(KeyCode.R)) Toggle();
             if (Input.GetKeyDown(KeyCode.F5)) QuickSave();
+        }
+
+        private void PreviewVoice() {
+            if(AudioListener.volume<=0) { Say("Press M to turn the sound back on."); return; }
+            var actor=HouseholdController.Instance.selectedPony;
+            if(!actor) { Say("Select a pony in Live mode first."); return; }
+            if(actor.TryGetComponent<OrchardVoice>(out var voice) && !voice.Greet())
+                Say(actor.ponyName+" is busy. Try a greeting in a moment.");
         }
 
         private void CycleLight() {
@@ -199,7 +207,8 @@ namespace Briar {
             }
             int key=IsWater(id)?Pool:id;
             if(!materials.TryGetValue(key,out var mat)) {
-                mat=new Material(originals[tile]) {mainTexture=Sample(key)};
+                mat=new Material(Resources.Load<Shader>("BriarMeadow")) {mainTexture=Sample(key)};
+                mat.SetFloat("_Brook",IsWater(id)?1:-1);
                 materials.Add(key,mat);
             }
             renderer.sharedMaterial=mat;

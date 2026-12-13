@@ -78,6 +78,24 @@ namespace Briar {
             }
         }
 
+        // Tapered hair and foliage follow a cubic curve. Parallel transport keeps
+        // the oval cross-section oriented consistently through each bend.
+        internal void Sweep(int tint,Vector3 start,Vector3 a,Vector3 b,Vector3 end,
+            Vector3 across,float width,float depth,int rows=14,int sides=10) {
+            for(int i=0;i<=rows;i++) {
+                float t=(float)i/rows,s=1-t;
+                var center=start*(s*s*s)+a*(3*s*s*t)+b*(3*s*t*t)+end*(t*t*t);
+                var along=((a-start)*(s*s)+(b-a)*(2*s*t)+(end-b)*(t*t)).normalized;
+                var normal=Vector3.Cross(along,across).normalized;
+                across=Vector3.Cross(normal,along);
+                float r=i==0 || i==rows ? 0 : Mathf.Pow(Mathf.Sin(Mathf.PI*t),.59f)*(1.26f-.55f*t);
+                Ring(sides,j=>{
+                    float angle=2*Mathf.PI*j/sides;
+                    return center+r*(width*Mathf.Cos(angle)*across-depth*Mathf.Sin(angle)*normal);
+                },tint,i==0);
+            }
+        }
+
         internal void Box(int tint, Vector3 center, Vector3 size, float bevel=.025f, float yaw=0, float pitch=0, float roll=0) {
             Vector3 h = size * .5f;
             float b = Mathf.Min(bevel,.96f*Mathf.Min(h.x,Mathf.Min(h.y,h.z)));

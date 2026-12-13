@@ -29,13 +29,19 @@ namespace Briar {
                     break;
                 case Item.Loveseat:
                     Legs(b,.81f,.348f,.201f);
+                    for(int j=-3;j<=3;j++) {
+                        b.Oval(0x216171,V(.21f*j,.864f,-.163f),V(.028f,.028f,.025f),sides:9);
+                        b.Oval(0x85d4b8,V(.21f*j,.868f,-.15f),V(.016f,.016f,.016f),sides:8);
+                    }
+                    b.Box(0x7acad0,V(0,.99f,-.174f),V(1.69f,.023f,.031f),.009f);
+                    b.Box(0xe7a857,V(0,.304f,.458f),V(1.63f,.033f,.027f),.009f);
                     b.Box(Pine,V(0,.253f,0),V(1.893f,.29f,.899f),.122f);
                     b.Box(Ocean,V(0,.648f,-.326f),V(1.89f,.809f,.263f),.13f,pitch:-8);
                     for(int i=-1;i<=1;i+=2) {
                         b.Box(0x54b1ae,V(i*.393f,.456f,.07f),V(.775f,.226f,.76f),.102f);
                         b.Box(Ocean,V(i*.864f,.531f,.013f),V(.218f,.48f,.91f),.106f);
-                        b.Box(i<0 ? 0xf99067 : Brass,V(i*.58f,.742f,-.048f),V(.36f,.378f,.211f),.1f,14*i,-14,12*i);
-                        b.Oval(Porcelain,V(.58f*i,.765f,.059f),V(.039f,.039f,.017f),sides:8);
+                        b.Box(i<0 ? 0xf99067 : Brass,V(i*.58f,.73f,-.09f),V(.36f,.378f,.211f),.1f,14*i,-14,12*i);
+                        b.Oval(Porcelain,V(.58f*i,.736f,.025f),V(.039f,.039f,.017f),sides:8);
                     }
                     break;
                 case Item.OakTable:
@@ -46,6 +52,8 @@ namespace Briar {
                 case Item.EndTable:
                     b.Post(Oak,V(0,0,0),V(0,.095f,0),.288f,.283f);
                     b.Post(Bark,V(0,.07f,0),V(0,.602f,0),.131f,.088f);
+                    b.Oval(Oak,V(0,.312f,0),V(.166f,.139f,.166f));
+                    b.Post(Honey,V(0,.43f,0),V(0,.47f,0),.131f,.131f);
                     b.Post(Honey,V(0,.587f,0),V(0,.694f,0),.431f,.44f,24);
                     break;
                 case Item.Cupboard:
@@ -84,6 +92,10 @@ namespace Briar {
                     b.Post(Light,V(0,h,0),V(0,h+.407f,0),tall?.373f:.155f,tall?.247f:.185f,16);
                     b.Post(tall?Honey:Pine,V(0,h+.402f,0),V(0,h+(tall?.445f:.589f),0),.251f,tall?.244f:.024f,16);
                     b.Post(tall?Honey:Pine,V(0,h,0),V(0,h+.037f,0),tall?.382f:.2f,tall?.377f:.193f,16);
+                    if(tall) for(int j=0;j<16;j++) {
+                        var dir=Quaternion.Euler(0,22.5f*j,0)*Vector3.forward;
+                        b.Post(0x1ffc068,dir*.372f+V(0,h,0),dir*.249f+V(0,h+.407f,0),.009f,.006f,6);
+                    }
                     if(!tall) for(int j=0;j<4;j++) {
                         var dir=Quaternion.Euler(0,j*90,0)*V(.154f,0,0);
                         b.Post(Ink,dir+V(0,h,0),dir*1.17f+V(0,h+.43f,0),.017f,.017f,6);
@@ -106,17 +118,7 @@ namespace Briar {
                     break;
                 case Item.BerryTree:
                 case Item.Spruce:
-                    b.Post(Bark,V(0,0,0),V(0,1.93f,0),.175f,.084f,9);
-                    for(int i=0;i<5;i++) {
-                        var v=Quaternion.Euler(0,i*72,0)*Vector3.forward;
-                        b.Post(Bark,v*.36f,V(0,.252f,0),.025f,.106f,7);
-                        if(item==Item.Spruce) continue;
-                        b.Post(Bark,V(0,.907f,0),v*.563f+V(0,1.703f,0),.094f,.055f,8);
-                        b.Oval(i%2==0?0x609a47:0x81b742,v*.521f+V(0,1.746f+i*.049f,0),V(.661f,.689f,.657f),sides:12);
-                    }
-                    if(item==Item.BerryTree) b.Oval(Lime,V(0,2.327f,0),V(.812f,.721f,.761f),sides:16);
-                    else for(int i=0;i<4;i++) b.Post(i==0?0x25584f:i==1?0x287562:i==2?0x39916f:0x67ab75,
-                        V(0,.617f+i*.515f,0),V(0,1.86f+i*.462f,0),.994f-i*.145f,.022f,11);
+                    Canopy.Grow(b,item==Item.BerryTree);
                     break;
                 case Item.Border:
                     for(int i=0;i<9;i++) {
@@ -141,6 +143,20 @@ namespace Briar {
                         for(int j=0;j<5;j++) b.Box(j%2==0?0xb8674b:0xc9865b,V(.39f*i,.131f+j*.225f,.109f),V(.181f,.218f,.31f));
                     b.Box(0x664241,V(0,.084f,.064f),V(.988f,.153f,.729f));
                     b.Box(Oak,V(0,1.264f,0),V(.985f,.171f,.564f));
+                    b.Box(Honey,V(0,1.327f,0),V(.999f,.035f,.584f));
+                    for(int j=0;j<3;j++) {
+                        var p=V(.25f-.109f*j,1.356f,.106f);
+                        float h0=.119f+.057f*j;
+                        b.Post(0xffecd4,p,p+Vector3.up*h0,.049f,.048f,10);
+                        b.Oval(Light,p+Vector3.up*(h0+.05f),V(.027f,.062f,.027f),roll:j*8,sides:9);
+                    }
+                    b.Post(0x398383,V(-.256f,1.35f,.078f),V(-.256f,1.489f,.078f),.119f,.145f);
+                    for(int j=0;j<6;j++) {
+                        var p=V(-.256f,1.487f,.078f);
+                        var dir=Quaternion.Euler(0,j*60,0)*Vector3.forward;
+                        b.Sweep(j%2==0?Leaf:Lime,p,p+dir*.132f+Vector3.up*.157f,
+                            p+dir*.218f+Vector3.up*.087f,p+dir*.24f-Vector3.up*.055f,Vector3.up,.025f,.061f,8,7);
+                    }
                     for(int j=-1;j<=1;j++) {
                         b.Oval(0x1ff7f29,V(.138f*j,.377f,.18f),V(.112f,j==0?.312f:.202f,.097f),0,0,-12*j);
                         b.Oval(Light,V(.111f*j,.291f,.244f),V(.081f,.142f,.063f));

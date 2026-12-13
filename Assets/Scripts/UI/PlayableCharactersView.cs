@@ -63,7 +63,7 @@ public class PlayableCharactersView : MonoBehaviour {
                             rect.offsetMin = rect.offsetMax = Vector2.zero;
                             button.GetComponentInChildren<Text>().rectTransform.anchorMax = new Vector2(1f, .27f);
                             button.image.color = new Color32(38, 118, 116, 255);
-                            button.image.sprite = null;
+                            Briar.OrchardUI.Round(button.image);
                         }
                         portraitImage.texture = rig.Portrait();
                     }
@@ -76,6 +76,18 @@ public class PlayableCharactersView : MonoBehaviour {
                 portrait.GetComponent<RectTransform>().SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, NameWidth);
                 PlaceholderHud.Style(portrait);
                 PlaceholderHud.Label(portrait, pony.ponyName);
+                if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null &&
+                    pony.TryGetComponent<Briar.MeadowPony>(out var otherRig)) {
+                    var small = new GameObject("Companion portrait", typeof(RectTransform), typeof(RawImage))
+                        .GetComponent<RawImage>();
+                    small.raycastTarget = false;
+                    small.transform.SetParent(portrait.transform,false);
+                    small.rectTransform.anchorMin = new Vector2(.04f, .09f);
+                    small.rectTransform.anchorMax = new Vector2(.39f, .91f);
+                    small.rectTransform.offsetMin = small.rectTransform.offsetMax = Vector2.zero;
+                    small.texture = otherRig.Portrait();
+                    portrait.GetComponentInChildren<Text>().rectTransform.anchorMin = new Vector2(.38f, 0);
+                }
             }
             portrait.onClick.AddListener(() => HouseholdController.Instance.SetSelectedPony(pony));
             portraits[index] = portrait.gameObject;

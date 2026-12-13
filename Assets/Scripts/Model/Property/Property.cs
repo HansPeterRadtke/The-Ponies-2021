@@ -181,7 +181,7 @@ public class Property : MonoBehaviour {
             }
             grass.SetPixels32(pixels);
             grass.Apply(true, true);
-            groundFallback = new Material(source) {mainTexture = grass};
+            groundFallback = new Material(Resources.Load<Shader>("BriarMeadow")) {mainTexture = grass};
         }
         surface.sharedMaterial = groundFallback;
     }

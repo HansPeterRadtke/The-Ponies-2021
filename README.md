@@ -54,6 +54,16 @@ The pictures in `Assets/Resources/OrchardArt` were generated locally with SD-Tur
 - Press **L** or click the light button next to the roof controls to preview sunset, night and noon, then return to the clock. The preview leaves the simulation clock alone. Try placing a floor lamp beside the bed or lanterns along a path to see their reach.
 - Existing saves can be opened directly. A pony without a recorded friendship or harvest history starts at neutral familiarity and grower level one. Press **F5** to save changes.
 
+### Voices and the garden
+
+Press **V** or choose **Voice** for a greeting from the selected pony. Switch with **Tab** to hear the other voice. The greeting also works while paused. A sleeping pony or one in a conversation will finish first. **M** toggles the game's master sound. To hear a full exchange, use normal speed and choose **Tell a joke** on the other pony. Faster speeds use shorter reactions so voices stay at a natural pitch.
+
+Sorrel and Clover speak a made-up language. Each has 36 synthesized lines across twelve types of expression, with three readings of each. The mouth follows the sound level of the current syllable, and speech bubbles highlight the active speaker. Hooves sound different on flooring and grass. Listen for paper, rustling leaves, bath splashes and a crackling fire. **L** previews the change from daytime birds to crickets at night.
+
+The speech banks live in `Assets/Resources/BriarSpeech`. Their Unity import setting must remain **Decompress On Load** so the player can separate the takes and measure each one. Playback is offline. To rebuild both banks, run `python Tools/make_briar_voices.py` from the checkout root with NumPy, SciPy and FFmpeg with the Flite filter and libvorbis. The script starts from the Flite slt and awb synthesizers, reshapes pitch and timing for each phrase and adds breath and soft compression. Each mono bank has 36 slots of 1.6 seconds at 24 kHz. Environmental effects use procedural synthesis in `Soundscape.cs`.
+
+The meadow and stream shader uses world positions to carry grass variations and ripples across tile boundaries. Butterflies follow placed flower borders during the day. The trees, leaves, manes, tails and new interior details use shared meshes and keep existing furniture and save identifiers.
+
 ### Public design references
 
 Briar Cottage builds on the public 2021 code. The team described the [later rewrite](https://theponies.org/3d-modeling-positions-open-june-2024-progress-update/) separately. These additions use original characters, models and tuning. The [gameplay overview](https://theponies.org/category/development/) informed household controls and needs. The team's notes on [changing light](https://theponies.org/a-teaser/), [relationships and skills](https://theponies.org/2025/10/) and [autonomous choices](https://theponies.org/a-small-update-for-spring-2026/) guided this pass. The conversation choices, orchard rewards and lighting previews are specific to this fork.
@@ -74,6 +84,9 @@ In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.
 - `OrchardPaysOnceAndRegrowsAtSix` checks cancellation, payment, harvest records, the daily reset and eating an apple.
 - `LightPreviewLeavesHouseholdTimeAlone` cycles the light control, checks local lights and confirms the clock stays paused.
 - `NeedsGuideFreeWillAndMood` checks hygiene, radio use and room comfort.
+- `BothSpeechBanksDecodeAndPreviewWithoutSpendingTime` checks both voice banks, different greeting takes, sample levels and paused time.
+- `ConversationVoicesFollowTurnsAndCancel` checks turn taking and cancellation in a live conversation.
+- `GardenAndSoundRespondToNight` checks ground and water materials, butterfly activity, crickets and fireplace levels.
 
 # License
 Upon agreement of all the former programmers who could be contacted, the project's codebase is provided under the GNU General Public License v3.0.

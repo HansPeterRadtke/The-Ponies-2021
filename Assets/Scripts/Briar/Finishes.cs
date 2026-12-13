@@ -61,7 +61,12 @@ namespace Briar {
             switch(n) {
                 case 2:
                     int r=Mathf.Abs(x-64)+Mathf.Abs(y-64);
-                    if (Mathf.Abs(r-54)<3 || r<10) return 0xf1b967;
+                    if (Mathf.Abs(r-54)<3 || r<10) return 0xe9a64e;
+                    if (Mathf.Abs(r-41)<2 || (Mathf.Abs(x-64)<3 || Mathf.Abs(y-64)<3) && r<36) return 0x7ab5ac;
+                    if (Mathf.Abs(r-87)<2 || r>105 && r<111) return 0xbe7953;
+                    int a=Mathf.Abs(x-64)-13, b=Mathf.Abs(y-64)-13;
+                    if(a*a+b*b<41) return 0xffc478;
+                    if((x%64-32)*(x%64-32)+(y%64-32)*(y%64-32)<57) return 0x7ab5ac;
                     if (Mathf.Abs(r-30)<2 || r>116) return 0xf7debb;
                     return r<30 ? 0x417c96 : 0x345870;
                 case 3:
@@ -88,12 +93,22 @@ namespace Briar {
             if (y<76) return (x%32<3 || y<17 || y>70)?0xac694a:0xcf9266;
             if (n==15 && y>94 && y<231 && x>7 && x<120) {
                 if (x<15 || x>112 || y<104 || y>222) return 0x945636;
+                int edge=Mathf.Min(x-14,113-x);
+                if(y>106 && y<222 && edge<9+Mathf.Abs(y-147)*.23f)
+                    return Mathf.Abs(y-147)<4 ? 0xf8c653 : edge%7<3 ? 0xc85947 : 0xf08763;
+                if(y>206+7*Mathf.Cos((x-64)*.16f)) return 0xffbe83;
                 if (x<19 || x>108 || y<108 || y>218 || Mathf.Abs(x-64)<3 || Mathf.Abs(y-162)<3) return 0xffefcb;
                 if (y<132+11*Mathf.Sin(x*.07f)) return 0x8bc175;
                 if (y<154+10*Mathf.Sin(x*.07f+3)) return 0x639c83;
                 return (x-81)*(x-81)+(y-191)*(y-191)<196 ? 0xffe79d:0x9edce4;
             }
-            if (n==12) return 0x91cebb;
+            if (n==12 || n==11) {
+                int row=y/32;
+                int u=(x+16*(row%2))%32-16, v=y%32-16;
+                bool sprig=Mathf.Abs(u-v)<2 && Mathf.Abs(v)<8 || (u+4)*(u+4)+(v-3)*(v-3)<14 ||
+                    (u-4)*(u-4)+(v+3)*(v+3)<14;
+                return n==12 ? (sprig ? 0x71b79f:0x91cebb) : (sprig ? 0xeaba80:0xffdfa1);
+            }
             if (n==13) return (x/16)%2==0 ? 0xce9869 : 0xffce8f;
             if (n==14) return 0xe9a39c;
             if (n==16) return 0x466481;
@@ -109,7 +124,11 @@ namespace Briar {
                 for (int x=0;x<128;x++) {
                     int c=n>10 ? WallColor(n,x,y) : FloorColor(n,x,y);
                     int d=rand.Next(-4,5);
-                    if(n==1 || n==6) d+=(int)(4*Mathf.Sin(y*1.6f+Mathf.Sin(x*.09f)));
+                    if(n==1 || n==6) {
+                        float grain=y*1.54f+Mathf.Sin(x*.098175f+y*.19f)+.67f*Mathf.Sin(.049087f*x+1.23f*y);
+                        d+=(int)(7*Mathf.Sin(grain)+3*Mathf.Cos(grain*2.7f)+3*Mathf.Cos(grain*.31f));
+                    }
+                    if(n==2) d+=((x+y)%3==0?6:-4);
                     pixels[128*y+x]=new Color32((byte)Mathf.Clamp((c>>16)+d,0,255),
                         (byte)Mathf.Clamp(((c>>8)&255)+d,0,255),(byte)Mathf.Clamp((c&255)+d,0,255),255);
                 }

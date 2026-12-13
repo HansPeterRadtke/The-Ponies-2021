@@ -498,6 +498,90 @@ namespace ThePonies.Tests {
             Assert.Less(Briar.RoomComfort.At(pony), .5f);
         }
 
+        [UnityTest]
+        public IEnumerator BothSpeechBanksDecodeAndPreviewWithoutSpendingTime() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var button = HUDController.Instance.GetComponentsInChildren<Button>().Single(b => b.name == "Voice  V");
+            long before = lot.GameTime;
+            Assert.AreEqual(36, Briar.OrchardVoice.Available(0));
+            Assert.AreEqual(36, Briar.OrchardVoice.Available(1));
+            var selected = HouseholdController.Instance.selectedPony;
+            foreach (var actor in lot.ponies.Values) {
+                HouseholdController.Instance.SetSelectedPony(actor);
+                var voice = actor.GetComponent<Briar.OrchardVoice>();
+                Assert.NotNull(voice);
+                button.onClick.Invoke();
+                var first = actor.GetComponents<AudioSource>().Single(s => s.clip != null);
+                Assert.IsTrue(first.clip.name.StartsWith(actor.ponyName));
+                Assert.Greater(first.clip.length, .45f);
+                var samples = new float[first.clip.samples];
+                Assert.IsTrue(first.clip.GetData(samples, 0));
+                Assert.Greater(samples.Max(), .1f);
+                Assert.Less(samples.Max(v => Mathf.Abs(v)), 1f);
+                string name = first.clip.name;
+                button.onClick.Invoke();
+                Assert.AreNotEqual(name, first.clip.name);
+                Assert.AreEqual(2, voice.LinesSpoken);
+            }
+            HouseholdController.Instance.SetSelectedPony(selected);
+            Assert.AreEqual(before, lot.GameTime);
+        }
+
+        [UnityTest]
+        public IEnumerator ConversationVoicesFollowTurnsAndCancel() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var actor = HouseholdController.Instance.selectedPony;
+            var peer = lot.ponies.Values.First(p => p != actor);
+            actor.TilePosition = new Vector2Int(6, 6);
+            peer.TilePosition = new Vector2Int(8, 6);
+            var first = actor.GetComponent<Briar.OrchardVoice>();
+            var second = peer.GetComponent<Briar.OrchardVoice>();
+            var joke = peer.GetActions(actor,false).Single(a => a.identifier == "briar.joke");
+            actor.QueueActionFirst(joke);
+            var clock = Assets.Scripts.Controllers.TimeController.Instance;
+            clock.SetSpeed(1);
+            float limit = Time.realtimeSinceStartup+9f;
+            while (Time.realtimeSinceStartup < limit && second.LinesSpoken == 0) yield return null;
+            Assert.AreEqual(1, first.LinesSpoken);
+            Assert.AreEqual(1, second.LinesSpoken);
+            actor.CancelAction(joke);
+            actor.OnTick();
+            yield return null;
+            yield return null;
+            Assert.AreEqual("", second.CurrentLine);
+            Assert.AreEqual(0, actor.friends.Score(peer));
+            clock.SetSpeed(0);
+        }
+
+        [UnityTest]
+        public IEnumerator GardenAndSoundRespondToNight() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var ground = lot.GetTerrainTile(6,1).model.GetComponent<MeshRenderer>().sharedMaterial;
+            var pond = lot.GetTerrainTile(2,4).model.GetComponent<MeshRenderer>().sharedMaterial;
+            Assert.AreEqual("Briar/Meadow", ground.shader.name);
+            Assert.IsTrue(ground.shader.isSupported);
+            Assert.AreEqual(0f, ground.GetFloat("_Brook"));
+            Assert.AreEqual(1f, pond.GetFloat("_Brook"));
+            var sound = lot.GetComponent<Briar.Soundscape>();
+            var button = HUDController.Instance.GetComponentsInChildren<Button>().Single(b => b.name == "Clock  L");
+            button.onClick.Invoke();
+            button.onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.8f);
+            var visitors = lot.GetComponent<Briar.GardenFlight>();
+            Assert.AreEqual(0, visitors.Visitors);
+            float dark = sound.NightLevel;
+            Assert.Greater(dark, .005f);
+            Assert.Greater(sound.HearthLevel, 0f);
+            button.onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.8f);
+            Assert.Less(sound.NightLevel, dark * .5f);
+            Assert.Greater(visitors.Visitors, 0);
+            button.onClick.Invoke();
+        }
+
         private static void CheckWall(Wall wall, Vector3 size) {
             var mesh = wall.meshFilter.sharedMesh;
             Assert.IsNotNull(mesh);

@@ -28,6 +28,27 @@ internal static class PlaceholderHud {
         foreach (var text in hud.GetComponentsInChildren<Text>(true)) {
             if (text.name == "FriendCount") text.enabled = false; // Static mock value in the public prefab.
         }
+        var needs = HouseholdController.Instance.needsPanel;
+        needs.positiveColor = new Color32(112,222,165,255);
+        needs.neutralColor = new Color32(255,196,98,255);
+        needs.negativeColor = new Color32(255,109,102,255);
+        foreach (var bar in new[] { needs.hungerFill, needs.energyFill, needs.funFill, needs.roomFill,
+                                   needs.socialFill, needs.comfortFill, needs.hygieneFill, needs.bladderFill }) {
+            Briar.OrchardUI.Round(bar);
+            var well = bar.transform.parent.GetComponent<Image>();
+            if (well && well.rectTransform.rect.height < 30) {
+                Briar.OrchardUI.Round(well);
+                well.color = new Color32(12, 39, 51, 255);
+            }
+        }
+        foreach (var title in needs.GetComponentsInChildren<Text>(true)) {
+            title.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            title.fontStyle = FontStyle.Bold;
+            title.color = new Color32(242, 242, 219, 255);
+            title.resizeTextForBestFit = true;
+            title.resizeTextMinSize = 10;
+            title.resizeTextMaxSize = 18;
+        }
         var stats = HouseholdController.Instance.playableCharactersView.statsPane;
         var tips = new GameObject("Getting started", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
         tips.transform.SetParent(stats, false);

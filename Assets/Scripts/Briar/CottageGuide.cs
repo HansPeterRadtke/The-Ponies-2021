@@ -63,7 +63,7 @@ namespace Briar {
             string bond=peer ? peer.ponyName+"    "+pony.friends.Status(peer)+"    "+pony.friends.Score(peer) : "";
             string hint=pony.friends.Feedback ?? (conversation!=null ? "Sharing a moment" : Advice(pony));
             tips.text=pony.ponyName+"   /   "+caption+"          "+bond+"\n"+hint+
-                "\n\nTab  Switch     Home  Find     P  Pause     L  Lighting";
+                "\n\nTab  Switch     Home  Find     P  Pause     M  Mute";
         }
 
         private static string Advice(Pony pony) {

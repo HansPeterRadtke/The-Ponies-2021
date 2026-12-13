@@ -1,0 +1,194 @@
+using System;
+using Assets.Scripts.Controllers;
+using Model.Ponies;
+using UnityEngine;
+
+namespace Briar {
+    // Banks are baked offline. The animation reads the envelope of the actual take,
+    // so mouth motion follows vowels even when the playback pitch varies.
+    public sealed class OrchardVoice : MonoBehaviour {
+        internal enum Line { Hello, Answer, Tease, Laugh, Admire, Glad, Protest, Grumble, Sorry, Quiet, Curious, Rest }
+        public const int Takes = 36;
+        private sealed class Take {
+            internal AudioClip clip;
+            internal float[] mouth;
+        }
+        private static readonly Take[][] Banks = new Take[2][];
+        private Take[] bank;
+        private readonly int[] last = new int[Takes/3];
+        private readonly System.Random random = new System.Random(Guid.NewGuid().GetHashCode());
+        private AudioSource speech, effect;
+        private Pony actor;
+        private Conversation conversation;
+        private Take take;
+        private int turn;
+        private float voiceLevel;
+        private float nextFoot, nextEffect;
+        private string current;
+        private bool held, audition;
+        internal Line Tone { get; private set; }
+        internal bool Talking => speech && (speech.isPlaying || held);
+        public string CurrentLine => Talking && take!=null ? take.clip.name : "";
+        public float Mouth { get; private set; }
+        public int LinesSpoken { get; private set; }
+        public int Footfalls { get; private set; }
+        public static int Available(int voice) => Load(voice)?.Length ?? 0;
+
+        private static Take[] Load(int index) {
+            if(Banks[index]!=null && Banks[index][0].clip) return Banks[index];
+            string id=index==0?"Sorrel":"Clover";
+            var src=Resources.Load<AudioClip>("BriarSpeech/"+id);
+            if(!src || src.channels!=1 || Mathf.Abs(src.length-Takes*1.6f)>.04f) {
+                Debug.LogError("Missing or short speech bank for "+id);
+                return null;
+            }
+            int rate=src.frequency;
+            int samples=Mathf.RoundToInt(rate*1.6f);
+            var results=new Take[Takes];
+            var data=new float[samples];
+            for(int i=0;i<Takes;i++) {
+                if(!src.GetData(data,i*samples)) {
+                    Debug.LogError("Cannot decode speech bank for "+id);
+                    return null;
+                }
+                int end=samples-1;
+                while(end>0 && Mathf.Abs(data[end])<.003f) end--;
+                int length=Mathf.Min(end+rate/38,samples);
+                if(length<rate/8) { Debug.LogError("Silent take "+id+" "+i); return null; }
+                var sound=AudioClip.Create(id+" "+(Line)(i/3)+" "+(i%3+1),length,1,rate,false);
+                var pcm=new float[length];
+                Array.Copy(data,pcm,length);
+                sound.SetData(pcm,0);
+                int step=Mathf.Max(1,rate/60);
+                var env=new float[length/step+1];
+                for(int j=0;j<length;j++) env[j/step]+=Mathf.Abs(pcm[j]);
+                for(int j=0;j<env.Length;j++) env[j]=Mathf.Clamp01(env[j]*7.6f/step);
+                results[i]=new Take {clip=sound,mouth=env};
+            }
+            // The smaller trimmed takes are now independent of the full bank.
+            Resources.UnloadAsset(src);
+            Banks[index]=results;
+            return results;
+        }
+
+        internal void Init(Pony pony) {
+            actor=pony;
+            speech=Soundscape.Channel(gameObject,32);
+            effect=Soundscape.Channel(gameObject,96);
+            bank=Load(pony.race==PonyRace.Pegasus?0:1);
+            for(int i=0;i<last.Length;i++) last[i]=-1;
+        }
+
+        private void Say(Line kind,float level,bool preview=false) {
+            if(bank==null) return;
+            int group=(int)kind;
+            int variant=(last[group]+1+random.Next(last[group]<0?3:2))%3;
+            last[group]=variant;
+            take=bank[group*3+variant];
+            Tone=kind;
+            audition=preview;
+            held=false;
+            speech.clip=take.clip;
+            voiceLevel=speech.volume=level;
+            speech.mute=false;
+            speech.pitch=(.978f+.044f*(float)random.NextDouble())*(!preview && Time.timeScale>1?1.06f:1);
+            speech.Play();
+            LinesSpoken++;
+        }
+
+        public bool Greet() {
+            if(!actor || actor.friends.speaking!=null || current=="singleBedSleep" || bank==null) return false;
+            Say(Line.Hello,.81f,true);
+            return true;
+        }
+
+        // At normal speed two longer lines are followed by two short reactions.
+        // Faster clocks skip beats instead of speeding up the recording.
+        private void Exchange(Conversation talk,int stage) {
+            bool me=talk.pony==actor;
+            bool fast=Time.timeScale>1.1f;
+            bool shortTurn=Time.timeScale>4;
+            if(shortTurn) {
+                if(me && stage<=2 && !Talking) Say(Line.Curious,.71f);
+                return;
+            }
+            bool joke=talk.identifier=="briar.joke";
+            bool tense=talk.identifier=="briar.argue";
+            bool soft=talk.identifier=="briar.trust" || talk.identifier=="briar.amends";
+            if(fast) {
+                if(me && stage==1) Say(tense?Line.Grumble:soft?Line.Rest:Line.Curious,.72f);
+                if(!me && stage==4) Say(tense?Line.Grumble:joke?Line.Laugh:Line.Glad,.72f);
+                return;
+            }
+            if(me && stage==1) Say(tense?Line.Protest:joke?Line.Tease:talk.identifier=="briar.praise"?
+                Line.Admire:talk.identifier=="briar.amends"?Line.Sorry:soft?Line.Quiet:Line.Hello,.8f);
+            if(!me && stage==3) Say(tense?Line.Protest:joke?Line.Curious:soft?Line.Quiet:Line.Answer,.77f);
+            if(me && stage==5) Say(tense?Line.Grumble:soft?Line.Rest:Line.Glad,.72f);
+            if(!me && stage==6) Say(tense?Line.Grumble:joke?Line.Laugh:Line.Glad,.75f);
+        }
+
+        internal void Perform(string action,bool contact) {
+            var talk=actor.friends.speaking;
+            bool paused=Time.timeScale<=0;
+            if(talk!=conversation) {
+                if(conversation!=null && conversation.canceled && !audition) { speech.Stop(); held=false; }
+                conversation=talk;
+                turn=0;
+            }
+            if(!audition && paused && !held && speech.isPlaying) { speech.Pause();held=true; }
+            if(!paused && held) { speech.UnPause();held=false; }
+            if(talk!=null && !paused) {
+                int stage=talk.data.GetInt("exchange",0);
+                if(stage!=turn) { turn=stage; Exchange(talk,stage); }
+            }
+            if(!paused && action!=current) {
+                current=action;
+                if(action=="bathUse") {
+                    Play(Soundscape.Sound.Splash,.39f);
+                    nextEffect=Time.unscaledTime+3;
+                    if(!Talking) Say(Line.Rest,.38f);
+                }
+                if(action=="stereoDance" && !Talking) Say(Line.Glad,.48f);
+                if(action=="briar.read") { Play(Soundscape.Sound.Page,.46f); nextEffect=Time.unscaledTime+4; }
+                if(action=="briar.apple" || action=="briar.harvest") Play(Soundscape.Sound.Rustle,.52f);
+                if(action=="singleBedSleep" && !Talking) Say(Line.Rest,.38f);
+                if(action=="briar.apple" && !Talking) Say(Line.Glad,.46f);
+            }
+            if(!paused && Time.unscaledTime>=nextEffect && (action=="briar.read" || action=="bathUse")) {
+                Play(action=="bathUse"?Soundscape.Sound.Drip:Soundscape.Sound.Page,.27f);
+                nextEffect=Time.unscaledTime+3.1f+random.Next(4);
+            }
+            if(!paused && contact && Time.unscaledTime>=nextFoot) {
+                var at=actor.TilePosition;
+                bool hard=PropertyController.Property.GetFloorTile(at.x,at.y);
+                Play(hard?Soundscape.Sound.Clip:Soundscape.Sound.Pat,hard?.29f:.23f);
+                nextFoot=Time.unscaledTime+.112f;
+                Footfalls++;
+            }
+            var cam=Camera.main;
+            if(cam) {
+                var pos=cam.WorldToViewportPoint(actor.model.position+Vector3.up*.71f);
+                float pan=Mathf.Clamp((pos.x-.5f)*1.5f,-.76f,.76f);
+                speech.panStereo=pan;
+                effect.panStereo=pan;
+                float distance=Mathf.Max(Mathf.Abs(pos.x-.5f),Mathf.Abs(pos.y-.5f));
+                float fade=Mathf.InverseLerp(.98f,.39f,distance);
+                effect.volume=fade;
+                speech.mute=!audition && fade<.01f;
+                if(Talking && !audition) speech.volume=voiceLevel*fade;
+            }
+            float target=0;
+            if(speech.isPlaying && take!=null) {
+                int frame=Mathf.Clamp((int)(speech.time*60f),0,take.mouth.Length-1);
+                target=take.mouth[frame];
+            }
+            if(!held) Mouth=Mathf.MoveTowards(Mouth,target,Time.unscaledDeltaTime*17f);
+        }
+
+
+        private void Play(Soundscape.Sound kind,float volume) {
+            effect.pitch=.88f+(float)random.NextDouble()*.22f;
+            effect.PlayOneShot(Soundscape.Get(kind),volume);
+        }
+    }
+}
