@@ -30,25 +30,44 @@ public class DiscordController : SingletonMonoBehaviour<DiscordController> {
     }
 
     private void Start() {
-        // This throws a ResultException that says "InternalError" when Discord is not running (on Linux editor).
-        // Currently doesn't break anything. Probably a bug in the SDK?
-        if (Application.platform != RuntimePlatform.LinuxEditor) {
+        SetIntegrationEnabled(SettingsController.Instance.discordIntegration.Value);
+    }
+
+    public void SetIntegrationEnabled(bool enable) {
+        if (!enable) {
+            Disconnect();
+            return;
+        }
+        if (discord != null || Application.platform == RuntimePlatform.LinuxEditor)
+            return;
+
+        try {
             discord = new Discord.Discord(ClientId, (ulong) CreateFlags.NoRequireDiscord);
-        }
-        if (SettingsController.Instance.discordIntegration.Value) {
             UpdateActivity(DiscordState.None);
-        } else {
-            InitWithoutActivity();
+        } catch (Exception ex) when (ex is ResultException || ex is DllNotFoundException ||
+                                    ex is EntryPointNotFoundException || ex is BadImageFormatException) {
+            Disconnect();
+            Debug.LogWarning("Discord is unavailable. Continuing offline. " + ex.Message);
         }
+    }
+
+    private void Disconnect() {
+        discord?.Dispose();
+        discord = null;
     }
 
     private void OnDestroy() {
-        // End the play session on Discord.
-        discord?.Dispose();
+        Disconnect();
     }
 
     private void Update() {
-        discord?.RunCallbacks();
+        if (discord == null) return;
+        try {
+            discord.RunCallbacks();
+        } catch (ResultException ex) {
+            Disconnect();
+            Debug.LogWarning("Discord disconnected. " + ex.Message);
+        }
     }
 
     /// <summary>
@@ -73,30 +92,6 @@ public class DiscordController : SingletonMonoBehaviour<DiscordController> {
             if (result != Result.Ok) {
                 Debug.LogWarning("Failed to update Discord activity: " + result);
             }
-        });
-    }
-
-    /// <summary>
-    /// Clear the player's activity, to replace the rich presence view by the default game title and icon.
-    /// </summary>
-    public void ClearActivity() {
-        discord.GetActivityManager().ClearActivity(result => {
-            if (result != Result.Ok) {
-                Debug.LogWarning("Failed to clear Discord activity: " + result);
-            }
-        });
-    }
-
-    /// <summary>
-    /// Add an empty activity and then clear it.
-    /// This will make Discord display that the user is playing the game, without enabling Rich Presence.
-    /// </summary>
-    private void InitWithoutActivity() {
-        discord.GetActivityManager().UpdateActivity(new Activity(), result => {
-            if (result != Result.Ok) {
-                Debug.LogWarning("Failed to create empty Discord activity: " + result);
-            }
-            ClearActivity();
         });
     }
 

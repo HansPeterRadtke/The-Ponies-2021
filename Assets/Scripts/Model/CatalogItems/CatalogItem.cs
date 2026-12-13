@@ -5,6 +5,7 @@ using UnityEngine;
 /// <summary>
 /// Abstract class for items that can be displayed in the catalog.
 /// </summary>
+[System.Serializable]
 public abstract class CatalogItem {
     public readonly string name;
     public readonly string description;

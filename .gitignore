@@ -23,6 +23,8 @@ ExportedObj/
 *.booproj
 
 *.sln
+*.slnx
+.vscode/
 *.csproj
 
 # ===== #

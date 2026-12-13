@@ -27,9 +27,7 @@ public class SettingsPanel : MonoBehaviour {
         
         discordIntegrationToggle.onValueChanged.AddListener(value => {
             Settings.discordIntegration.Value = value;
-            if (!value) {
-                DiscordController.Instance.ClearActivity();
-            }
+            DiscordController.Instance.SetIntegrationEnabled(value);
         });
         
         freeWillSelectedPonyGroup.onSelectionChanged.AddListener(option => {

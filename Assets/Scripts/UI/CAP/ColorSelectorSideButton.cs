@@ -18,6 +18,6 @@ namespace UI.CAP
         /// The image used to display the selected color.
         /// </summary>
         [SerializeField]
-        private Image _colorDisplayer = null;
+        private Image _colorDisplayer;
     }
 }

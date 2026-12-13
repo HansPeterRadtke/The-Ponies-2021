@@ -13,7 +13,8 @@ public class PropertyMenuController : MonoBehaviour {
 				PropertyData propertyData = propertyLoader.LoadProperty(i);
 				lotButtons[i].GetComponentInChildren<Text>().text = i + ". " + propertyData.name + "\n(" + propertyData.streetName + ")";
 			} else {
-				lotButtons[i].GetComponentInChildren<Text>().text = "Empty lot (" + i + ")";
+				lotButtons[i].GetComponentInChildren<Text>().text =
+					i == 0 ? "Starter household (0)" : "Empty lot (" + i + ")";
 			}
 		}
 		DiscordController.Instance.UpdateActivity(DiscordController.DiscordState.Neighbourhood);

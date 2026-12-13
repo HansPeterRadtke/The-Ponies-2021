@@ -10,7 +10,22 @@ The following things are missing:
 - **Content:** Furniture, floors, etc. are also reserved for the original release. New content can be created using [PoneCrafter](https://github.com/ThePonies/PoneCrafter) and loaded by adding it to the Mods folder.
 
 # Building
-The project can be opened in Unity and should build and run as long as it's started from the LoadScreen scene.
+Use **Unity 6.7 LTS (6000.7.0f1)** with Windows x86-64 build support. Keep the built-in render pipeline and the project's existing input settings.
+
+Open `Assets/_Scenes/LoadScreen.unity` and press Play. Select **Starter household (0)** to enter the test lot with two household members. Other empty lots have no household. If a save already exists, the menu shows the saved property name instead.
+
+For a Windows development build, choose **Build > Build Windows64**. For a standalone release build, run this from the project root in PowerShell with the editor closed.
+
+```powershell
+$editor = 'C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe'
+& $editor -batchmode -quit -projectPath "$PWD" -buildTarget Win64 -buildWindows64Player "$PWD\Build\Windows64\The Ponies\The Ponies.exe" -logFile - | Out-Host
+```
+
+The player creates its content, mods and save directories on first launch. Discord integration is optional and disabled by default.
+
+## Startup test
+
+In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.Tests.StartupTests.LoadFirstLotAndWalk` in Play Mode. It loads the startup scene, clicks the first lot, checks the household, queues a move and verifies that the clock and character advance. It skips if lot zero already has a save.
 
 # License
 Upon agreement of all the former programmers who could be contacted, the project's codebase is provided under the GNU General Public License v3.0.

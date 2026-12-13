@@ -15,7 +15,7 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
     private bool clicked;
     private Vector3 panStartMouse;
     private bool _dragging;
-    private new Camera camera;
+    private Camera camera;
 
     private bool Dragging {
         get { return _dragging; }

@@ -27,15 +27,15 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
     public Material indicatorMaterial;
     public HoofSlot HoofSlot;
     public Transform model;
-    public List<PonyAction> queuedActions = new List<PonyAction>();
-    [CanBeNull] public PonyAction currentAction;
+    [NonSerialized] public List<PonyAction> queuedActions = new List<PonyAction>();
+    [CanBeNull] [NonSerialized] public PonyAction currentAction;
 
-    public Guid uuid;
+    [NonSerialized] public Guid uuid;
     public string ponyName;
     public PonyRace race;
     public Gender gender;
     public PonyAge age;
-    public Needs needs;
+    [NonSerialized] public Needs needs;
 
     [CanBeNull] private Path walkPath;
     private Vector2Int? nextWalkTile;

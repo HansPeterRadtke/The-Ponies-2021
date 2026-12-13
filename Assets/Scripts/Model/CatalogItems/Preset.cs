@@ -5,6 +5,7 @@ using UnityEngine;
 /// <summary>
 /// Abstract class for catalog items that can be loaded with a preset loader.
 /// </summary>
+[System.Serializable]
 public abstract class Preset : CatalogItem {
     public readonly Guid guid;
 

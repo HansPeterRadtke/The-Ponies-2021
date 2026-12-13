@@ -18,14 +18,14 @@ public class Property : MonoBehaviour {
     public string streetName;
     private long time;
     public PropertyType propertyType;
-    public TerrainTile[,] terrainTiles;
-    public FloorTile[,,] floorTiles;
-    public Dictionary<TileBorder, Wall> walls;
-    public List<Roof> roofs;
-    public Dictionary<int, PropertyObject> propertyObjects;
-    public Dictionary<Guid, Pony> ponies = new Dictionary<Guid, Pony>();
+    [NonSerialized] public TerrainTile[,] terrainTiles;
+    [NonSerialized] public FloorTile[,,] floorTiles;
+    [NonSerialized] public Dictionary<TileBorder, Wall> walls;
+    [NonSerialized] public List<Roof> roofs;
+    [NonSerialized] public Dictionary<int, PropertyObject> propertyObjects;
+    [NonSerialized] public Dictionary<Guid, Pony> ponies = new Dictionary<Guid, Pony>();
     public Room[] Rooms { get; private set; } = new Room[0];
-    [CanBeNull] public Household household;
+    [CanBeNull] [NonSerialized] public Household household;
     private int nextObjectId = 1;
 
     public int TerrainWidth => terrainTiles.GetLength(1);

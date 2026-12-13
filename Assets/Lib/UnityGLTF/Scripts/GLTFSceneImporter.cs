@@ -1246,7 +1246,7 @@ namespace UnityGLTF
 
 				if (ex is OutOfMemoryException)
 				{
-					Resources.UnloadUnusedAssets();
+					_ = Resources.UnloadUnusedAssets();
 				}
 
 				throw;
@@ -1293,7 +1293,7 @@ namespace UnityGLTF
 
 				if (ex is OutOfMemoryException)
 				{
-					Resources.UnloadUnusedAssets();
+					_ = Resources.UnloadUnusedAssets();
 				}
 
 				throw;
@@ -1876,24 +1876,6 @@ namespace UnityGLTF
 			IUniformMap mapper;
 			const string specGlossExtName = KHR_materials_pbrSpecularGlossinessExtensionFactory.EXTENSION_NAME;
 			
-            // TODO: Fix. Consider a solution outside GLTF.
-            string ShaderName;
-            /*if (def.Name.Contains("TVShader") )
-            {
-                ShaderName = TVShaderName;
-            }
-            else if (def.Name.Contains ("WaterShader"))
-            {
-                ShaderName = WaterShaderName;
-            }
-            else if (def.Name.Contains("MaskShader"))
-            {
-                ShaderName = MaskShaderName;
-            }
-            else
-            {
-                ShaderName = CustomShaderName;
-            }*/
 			if (_gltfRoot.ExtensionsUsed != null && _gltfRoot.ExtensionsUsed.Contains(specGlossExtName)
 				&& def.Extensions != null && def.Extensions.ContainsKey(specGlossExtName))
 			{

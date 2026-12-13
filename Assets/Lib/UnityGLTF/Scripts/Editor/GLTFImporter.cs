@@ -153,11 +153,11 @@ namespace UnityGLTF
                         if (!shader) return Enumerable.Empty<Texture2D>();
 
                         var matTextures = new List<Texture2D>();
-                        for (var i = 0; i < ShaderUtil.GetPropertyCount(shader); ++i)
+                        for (var i = 0; i < shader.GetPropertyCount(); ++i)
                         {
-                            if (ShaderUtil.GetPropertyType(shader, i) == ShaderUtil.ShaderPropertyType.TexEnv)
+                            if (shader.GetPropertyType(i) == UnityEngine.Rendering.ShaderPropertyType.Texture)
                             {
-                                var propertyName = ShaderUtil.GetPropertyName(shader, i);
+                                var propertyName = shader.GetPropertyName(i);
                                 var tex = mat.GetTexture(propertyName) as Texture2D;
                                 if (tex)
                                 {
