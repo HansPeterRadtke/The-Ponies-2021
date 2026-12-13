@@ -200,6 +200,25 @@ namespace Briar {
             clock = sunny ? 0 : 1.7f;
         }
 
+        private MeshFilter[] pieces;
+        private Mesh[] originals;
+        private readonly Transform[] hats=new Transform[Outfits.Hats.Length];
+        private bool dirtyPortrait;
+        internal void Dress() {
+            if(pieces==null) {
+                pieces=root.GetComponentsInChildren<MeshFilter>(true);
+                originals=System.Array.ConvertAll(pieces,p=>p.sharedMesh);
+            }
+            for(int i=0;i<pieces.Length;i++)
+                if(pieces[i]) pieces[i].sharedMesh=Outfits.Tint(originals[i],pony.life.Palette);
+            int kind=pony.life.Accessory;
+            for(int i=1;i<hats.Length;i++) {
+                if(i==kind && !hats[i]) hats[i]=Part(head,"Wear "+Outfits.Hats[i],Vector3.zero,b=>Outfits.Draw(b,kind));
+                if(hats[i]) hats[i].gameObject.SetActive(i==kind);
+            }
+            dirtyPortrait=true;
+        }
+
         private void AddMarker() {
             var marker = pony.indicator;
             marker.GetComponent<Renderer>().enabled = false;
@@ -250,21 +269,25 @@ namespace Briar {
         }
 
         internal RenderTexture Portrait() {
-            if (portrait && portrait.IsCreated()) return portrait;
-            if (!portrait) portrait = new RenderTexture(160,160,24) { name="Household portrait",antiAliasing=2 };
+            if (!dirtyPortrait && portrait && portrait.IsCreated()) return portrait;
+            dirtyPortrait=false;
+            if (!portrait) portrait = new RenderTexture(288,288,24) { name="Household portrait",antiAliasing=2 };
             var bust = Instantiate(head, V(-32,0,-32), Quaternion.Euler(0,151,0));
             bust.GetChild(0).localScale = Vector3.one;
+            var eyeLids=bust.Find(blink.name);
+            if(eyeLids) eyeLids.gameObject.SetActive(false);
             int layer = LayerMask.NameToLayer("Preview");
             foreach (Transform piece in bust.GetComponentsInChildren<Transform>()) piece.gameObject.layer = layer;
             var lens = new GameObject("Portrait camera").AddComponent<Camera>();
             lens.enabled=false;
             lens.cullingMask=1<<layer;
             lens.orthographic=true;
-            lens.orthographicSize=.485f;
+            bool tall=pony && (pony.life.Accessory==2 || pony.life.Accessory==3 || pony.life.Accessory==5);
+            lens.orthographicSize=tall?.61f:.523f;
             lens.clearFlags=CameraClearFlags.SolidColor;
             lens.backgroundColor=new Color(0,0,0,0);
             lens.transform.rotation=Quaternion.Euler(8,0,0);
-            lens.transform.position=bust.position+Vector3.up*.053f-lens.transform.forward*3;
+            lens.transform.position=bust.position+Vector3.up*(tall?.128f:.073f)-lens.transform.forward*3;
             lens.farClipPlane=5;
             lens.targetTexture=portrait;
             lens.Render();
@@ -305,7 +328,30 @@ namespace Briar {
             hooves[i].localRotation=Quaternion.Euler(-(turn+knee)*(1-fold),0,0);
         }
 
-        private Transform blanket, suds, pages;
+        private Transform blanket, suds, pages,can,spout;
+        private void Water(bool active) {
+            if(active && !can) {
+                can=Part(head,"Copper watering can",V(0,-.213f,.441f),b=>{
+                    b.Post(0x488579,V(0,-.24f,.071f),V(0,-.096f,.071f),.116f,.098f);
+                    b.Post(0xf0af5c,V(0,-.115f,.071f),V(0,-.091f,.071f),.109f,.106f);
+                    b.Sweep(0xd48547,V(0,-.144f,.161f),V(0,.085f,.168f),V(0,.073f,-.062f),V(0,-.122f,-.018f),
+                        Vector3.right,.024f,.018f);
+                    b.Post(0x478179,V(0,-.207f,.14f),V(0,-.109f,.336f),.043f,.019f);
+                    b.Post(0xf9bd68,V(0,-.11f,.334f),V(0,-.093f,.376f),.019f,.051f);
+                });
+                spout=Part(can,"Water drops",V(0,-.107f,.374f),b=>{
+                    for(int i=0;i<8;i++) {
+                        float f=i/8f;
+                        b.Oval(0x182dbe9,V(.024f*Mathf.Sin(i*2.7f),-.043f*f,.274f*f),V(.012f,.014f,.024f),sides:8);
+                    }
+                });
+            }
+            if(!can) return;
+            can.gameObject.SetActive(active);
+            if(!active) return;
+            can.localRotation=Quaternion.Euler(34+8*Mathf.Sin(clock*3f),6*Mathf.Cos(clock*4),0);
+            spout.localPosition=V(0,-.106f,.374f+.04f*Mathf.Repeat(clock*6,1));
+        }
         private readonly Transform[] implements=new Transform[Academy.Count];
         private void Train(Lessons.Lesson session) {
             for(int i=0;i<implements.Length;i++) {
@@ -396,6 +442,7 @@ namespace Briar {
             bool sleeping=action=="singleBedSleep";
             var training=engaged?use as Lessons.Lesson:null;
             Train(training);
+            Water(action=="briar.garden.water");
             bool reading=action=="briar.read" || training?.Mode==Session.Study;
             Read(reading);
             bool bathing=action=="bathUse";
@@ -434,6 +481,8 @@ namespace Briar {
             root.rotation=heading;
             root.position=root.parent.position+offset;
             float nod=(.42f*Mathf.Sin(7.7f*clock)+mouth*.83f)*chat;
+            if(action!=null && action.StartsWith("briar.garden.")) nod+=1.74f+1.12f*Mathf.Sin(3.9f*clock);
+            if(action=="briar.pause") nod-=.82f+.34f*Mathf.Sin(clock*2);
             if(training!=null && !reading) nod+=.61f+.56f*Mathf.Sin(4.2f*clock);
             float bob=.013f*Mathf.Sin(2.7f*clock)+.039f*moving*Mathf.Abs(Mathf.Cos(stride*Mathf.PI*2));
             body.localPosition=V(.045f*dance,crouch+bob+.067f*Mathf.Abs(dance)-.056f*moving-.04f*soak,.387f*soak);

@@ -16,7 +16,9 @@ public abstract class ObjectAction : PonyAction {
     }
 
     protected internal override bool TargetExists() {
-        return target != null;
+        // Recheck at execution time too. A queued or restored order can lose the race for a dish.
+        if (target == null || !PropertyController.Property.propertyObjects.ContainsKey(target.id)) return false;
+        return !(target.ParentSlot is HoofSlot carrier) || carrier == pony.HoofSlot;
     }
 }
 }

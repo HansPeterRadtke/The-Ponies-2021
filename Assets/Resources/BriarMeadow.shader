@@ -24,6 +24,7 @@ Shader "Briar/Meadow" {
             };
             sampler2D _MainTex;
             half _Brook;
+            half _BriarRain;
             half4 _OrchardAir;
             Data vert(App v) {
                 Data o;
@@ -71,6 +72,13 @@ Shader "Briar/Meadow" {
                     float blade=(1-smoothstep(.025,.16,abs(q.y)))*(1-smoothstep(.07,.34,abs(q.x)));
                     col+=half3(.115,.111,.028)*blade*step(.85,seed);
                 }
+                float drift=cloud(p*.135+t*float2(.021,.012))+.36*cloud(p*.24-t*.008);
+                col*=lerp(1.055,.861,smoothstep(.43,1.1,drift));
+                float2 drops=p*1.9;
+                float age=frac(t*1.6+hash(floor(drops)));
+                float band=abs(length(frac(drops)-.5)-age*.4);
+                half ripple=(1-smoothstep(.003,.051,band))*(1-age)*step(.68,hash(floor(drops)+7));
+                col=lerp(col,col*half3(.72,.86,1.06)+half3(.23,.36,.38)*ripple,_BriarRain);
                 half3 air=lerp(1,_OrchardAir.rgb,_OrchardAir.a);
                 return fixed4(col*(.64*air+.31*min(_LightColor0.rgb,1.26)*shade),1);
             }

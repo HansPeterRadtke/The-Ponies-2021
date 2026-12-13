@@ -19,9 +19,14 @@ public class CleanUpAction : ObjectAction {
 
     private const int MaxAttempts = 3;
     
-    // TODO: This should be based on the neat personality.
-    // Should maybe also consider whether the item is in the same room?
-    public override int AutonomyScore => 100 - Mathf.RoundToInt(pony.needs.Room * 150);
+    // Keep fresh portions for hungry residents. Deliberate cleanup orders are still available.
+    public override int AutonomyScore {
+        get {
+            if (target.users.Count > 0 || target.ParentSlot is HoofSlot) return 0;
+            if (target.Type == "food" && target.data.GetFloat("foodLeft", 1f) > 0) return 0;
+            return Mathf.Clamp(100 - Mathf.RoundToInt(pony.needs.Room * 150), 0, 42);
+        }
+    }
 
     public CleanUpAction(string identifier, Pony pony, PropertyObject target, string name = "Clean up") :
         base(identifier, pony, target, name) { }
@@ -47,7 +52,7 @@ public class CleanUpAction : ObjectAction {
 
         // Get a target object, if we have none.
         if (destination == null) {
-            destination = FindToilet();
+            destination = FindBin();
             if (destination == null || attempt >= MaxAttempts) {
                 pony.DropHoofItem();
                 return true;
@@ -65,12 +70,13 @@ public class CleanUpAction : ObjectAction {
             return false;
         }
 
+        target.ClearParent();
         PropertyController.Property.RemovePropertyObject(target);
         return true;
     }
 
     [CanBeNull]
-    private PropertyObject FindToilet() {
+    private PropertyObject FindBin() {
         Property property = PropertyController.Property;
         return pony.GetClosestObjectWhere(
             obj => obj.Type == TrashBin && !property.WallExists(obj.TilePosition, obj.Rotation),

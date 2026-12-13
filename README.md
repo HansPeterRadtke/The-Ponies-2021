@@ -40,7 +40,7 @@ A new lot zero opens in Live mode with a kitchen, dining table, sitting area and
 - Save with **F5** or the **Save** button. On subsequent saves the previous version is kept as a sibling file with a `.bak` suffix. The Windows player stores homes under `SaveData/Property` beside the executable.
 - Press M to toggle sound. The game synthesizes music for Buy, Build and the radio when those music collections are empty.
 
-The 32 catalog objects, six floor finishes and ten wall finishes are defined under `Assets/Scripts/Briar`. Additional cooking and spill models use the IDs expected by the existing behavior scripts. The built-in shader is `Assets/Resources/BriarTint.shader`. Keep the preset IDs stable for save compatibility. Furniture and music loaded from external content retain priority.
+The 35 catalog objects, six floor finishes and ten wall finishes are defined under `Assets/Scripts/Briar`. Additional cooking and spill models use the IDs expected by the existing behavior scripts. The built-in shader is `Assets/Resources/BriarTint.shader`. Keep the preset IDs stable for save compatibility. Furniture and music loaded from external content retain priority.
 
 The wall base uses the built-in Unity cube from revision `756bee5` with separate material slots for each side and the edges. The terrain fallback supplies grass when the assigned material has no texture. To use custom control art, turn off **Label Placeholder Controls** on the GameCanvas HUD Controller. The game supports one floor. Stairs and elevation changes are still unavailable.
 
@@ -85,6 +85,20 @@ Cooking breakfast, harvesting fruit, talking, dancing and reading also build ski
 
 The academy uses the six fields in the public 2021 `SkillStats` class. Coursework, tests, rewards and promotion criteria are original to this fork. Lessons take place on the household lot. The save records each pony's progress, grades, preferences, work history and queued sessions. Older saves start with an empty transcript.
 
+### Living at Orchard Lane
+
+In Live mode, click one of the eight needs to queue an appropriate activity. The pony looks for a reachable object or a free housemate. Hunger first considers available food and ripe fruit. If those are unavailable a trip to the icebox costs $10. Missing furniture prompts a suggestion. The camera controls stay on the left. Click the selected portrait to centre it, or use **F** to follow the selected pony. Manual camera movement stops following.
+
+**J** opens My day. Each pony earns one star per daily wish for a friendly conversation, a completed study or practice session, and tending a crop or harvesting fruit. Click an unfinished wish to queue an activity. Collect the reward before midnight. The first day pays $70 and consecutive days add $5 up to $90. Friday and weekend play use the same rules.
+
+**Style** changes coat and mane colours, accessories and temperament. Easygoing ponies get extra comfort while reading or resting. Gardeners earn more for produce, scholars learn faster from books, outgoing ponies make friends faster and creative ponies gain more from creative practice. Appearance, preferences, harvests and progress are saved separately for each pony with **F5**. Existing saves use their original colours and start as Easygoing.
+
+Choose **Buy > Garden** from the opening view or **Build > Garden**. Place a Kitchen box with a free space next to it. Sow berries, tomatoes or squash, water the soil and watch for flowers and fruit. Crops take 65, 90 or 125 game minutes after watering. A ripe crop can be eaten or sold once. With full free will, **Auto tend** lets a pony sow berries in empty boxes and water dry ones during the day. Harvesting remains a player choice. Rest beside a Song fountain, apple tree or hearth to improve comfort and fun.
+
+Rain waters exposed planters. Rooms, flooring and roof footprints shelter them. **F6** cycles the rain preview, sunny preview and live forecast. A preview has no effect on crops or household time. **F8** hides the controls for photo mode. **F9** saves a PNG in Pictures / Briar Cottage. Press **Esc** or **F8** to return. Use **P** separately to freeze the action.
+
+Carried dishes and mixing boards belong to the carrier. When an older save has two ponies assigned to the same plate, the second order ends on its next tick and the carrier can finish. No save edit is necessary. A pony with several urgent needs prioritises the bathroom, food and rest before leisure. Autonomous orders skip occupied objects and briefly defer failed approaches. Player orders and the free will settings retain priority.
+
 ### Public design references
 
 Briar Cottage builds on the public 2021 code. The team described the [later rewrite](https://theponies.org/3d-modeling-positions-open-june-2024-progress-update/) separately. These additions use original characters, models and tuning. The [gameplay overview](https://theponies.org/category/development/) informed household controls and needs. The team's notes on [changing light](https://theponies.org/a-teaser/), [relationships and skills](https://theponies.org/2025/10/) and [autonomous choices](https://theponies.org/a-small-update-for-spring-2026/) guided this pass. The conversation choices, orchard rewards and lighting previews are specific to this fork.
@@ -114,6 +128,13 @@ In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.
 - `CoachingRequiresAnExperiencedTeacherAndImprovesTheStudent` checks the level gap and both ponies' gains.
 - `GraduationAndPromotionsRequireRealCreditsAndMutualFriends` checks grades, the level cap, payments, daily limits and rank requirements.
 - `StudioToolsGiveFasterPracticeAndLowNeedsStopIt` exercises all six dedicated stations and resource release.
+- `LiveDashboardDrivesRealNeedsAndPhotoMode` exercises the new controls and action queue.
+- `NewLooksAndWishesAreIndividualAndPersisted` checks personality bonuses, appearance, streaks and save independence.
+- `PlantWaterHarvestAndSellOnlyOnce` covers growth stages, cancellation, save restoration and consumption.
+- `OnlyRealRainWatersExposedPlanters` checks rain timing, shelter and previews.
+- `NewGardenCatalogAndRestImproveComfort` checks garden access and a fountain visit.
+- `SavedCleanupRaceReleasesOnePonyAndDisposesThePlateOnce` recreates two cleanup orders for a single carried dish.
+- `BreakfastCannotTakeTheLastCoinsTwice` checks the icebox against an insufficient household balance.
 
 # License
 Upon agreement of all the former programmers who could be contacted, the project's codebase is provided under the GNU General Public License v3.0.

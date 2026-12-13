@@ -30,7 +30,7 @@ namespace Briar {
         private Pony Actor => HouseholdController.Instance.selectedPony;
         public bool IsOpen => root && root.gameObject.activeSelf;
 
-        private static RectTransform Box(Transform parent,string name,float x,float y,float w,float h) {
+        internal static RectTransform Box(Transform parent,string name,float x,float y,float w,float h) {
             var r=new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();
             r.SetParent(parent,false);
             r.anchorMin=r.anchorMax=r.pivot=new Vector2(0,1);
@@ -39,7 +39,7 @@ namespace Briar {
             return r;
         }
 
-        private static Image Paper(Transform parent,string name,float x,float y,float w,float h,Color color) {
+        internal static Image Paper(Transform parent,string name,float x,float y,float w,float h,Color color) {
             var img=Box(parent,name,x,y,w,h).gameObject.AddComponent<Image>();
             img.color=color;
             img.raycastTarget=false;
@@ -47,7 +47,7 @@ namespace Briar {
             return img;
         }
 
-        private Text Label(Transform parent,string caption,float x,float y,float w,float h,int size,Color color,
+        internal Text Label(Transform parent,string caption,float x,float y,float w,float h,int size,Color color,
             bool bold=false,TextAnchor anchor=TextAnchor.MiddleLeft) {
             var text=Box(parent,"Label",x,y,w,h).gameObject.AddComponent<Text>();
             text.font=face;
@@ -63,7 +63,7 @@ namespace Briar {
             return text;
         }
 
-        private Button Action(Transform parent,string name,string caption,float x,float y,float w,float h,
+        internal Button Action(Transform parent,string name,string caption,float x,float y,float w,float h,
             UnityEngine.Events.UnityAction click) {
             var surface=Paper(parent,name,x,y,w,h,Color.white);
             var b=surface.gameObject.AddComponent<Button>();
@@ -76,7 +76,7 @@ namespace Briar {
             return b;
         }
 
-        private static void Tint(Button button,Color color) {
+        internal static void Tint(Button button,Color color) {
             var colors=button.colors;
             colors.normalColor=colors.selectedColor=color;
             colors.highlightedColor=Color.Lerp(color,Color.white,.14f);
@@ -86,7 +86,7 @@ namespace Briar {
             button.colors=colors;
         }
 
-        private static void Set(Button b,string caption,Color background,Color foreground,bool enabled=true) {
+        internal static void Set(Button b,string caption,Color background,Color foreground,bool enabled=true) {
             var label=b.GetComponentInChildren<Text>(true);
             label.text=caption;
             label.color=enabled?foreground:Dim;
@@ -256,7 +256,7 @@ namespace Briar {
         public void Toggle() {
             if(!root || !Actor || ModeController.Instance.CurrentMode!=HudPanel.Live) return;
             if(IsOpen) Close();
-            else { page=0; root.gameObject.SetActive(true); Refresh(); Fit(); }
+            else { GetComponent<HearthHud>()?.CloseBook(); page=0; root.gameObject.SetActive(true); Refresh(); Fit(); }
         }
         public void Close() { if(root) root.gameObject.SetActive(false); }
 
@@ -303,7 +303,7 @@ namespace Briar {
             if(!live) { Close(); return; }
             var focus=EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
             if(Application.isFocused && !(focus && focus.GetComponent<InputField>())) {
-                if(Input.GetKeyDown(KeyCode.K)) Toggle();
+                if(Input.GetKeyDown(KeyCode.K) && GetComponent<HearthHud>()?.Photo!=true) Toggle();
                 if(Input.GetKeyDown(KeyCode.Escape)) Close();
             }
             if(!IsOpen) return;

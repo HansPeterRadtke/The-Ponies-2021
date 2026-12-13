@@ -6,12 +6,13 @@ using UnityEngine;
 namespace Briar {
     // All environmental sounds are built locally from filtered noise, resonances and chirps.
     public sealed class Soundscape : MonoBehaviour {
-        internal enum Sound { Clip, Pat, Page, Rustle, Splash, Drip, Finch, Robin, Breeze, Cricket, Fire }
+        internal enum Sound { Clip, Pat, Page, Rustle, Splash, Drip, Finch, Robin, Breeze, Cricket, Fire, Rain }
         private const int Rate=24000;
         private static readonly Dictionary<Sound,AudioClip> Clips=new Dictionary<Sound,AudioClip>();
         private static readonly System.Guid Hearth=CottageKit.Key(CottageKit.Item.Hearth);
         private readonly System.Random random=new System.Random();
-        private AudioSource wind,night,hearth,bird;
+        private AudioSource wind,night,hearth,bird,rain;
+        private Skies skies;
         private float call,refresh,heat,pan;
         private bool robin;
         public float NightLevel => night ? night.volume : 0;
@@ -28,7 +29,7 @@ namespace Briar {
 
         internal static AudioClip Get(Sound id) {
             if(Clips.TryGetValue(id,out var clip) && clip) return clip;
-            bool loop=id==Sound.Fire || id==Sound.Breeze || id==Sound.Cricket;
+            bool loop=id==Sound.Rain || id==Sound.Fire || id==Sound.Breeze || id==Sound.Cricket;
             bool song=id==Sound.Finch || id==Sound.Robin;
             var data=new float[loop?Rate*7:song?Rate*2:id==Sound.Splash?Rate:Rate/2];
             var rng=new System.Random(879+(int)id*19);
@@ -98,6 +99,16 @@ namespace Briar {
                     for(int j=0;j<5;j++) Tone(start+j*.051f,.042f,hz,hz-84,(.15f+.22f*Rand()),.61f);
                 }
                 break;
+            case Sound.Rain:
+                Dust(0,7,.35f,.07f,.53f,0);
+                Dust(0,7,.56f,.004f,.041f,0);
+                for(int i=0;i<370;i++) {
+                    float at=Rand()*6.97f;
+                    Dust(at,.043f+Rand()*.057f,.079f+.24f*Rand(),.1f,.88f,5);
+                    float hz=403+Rand()*1183;
+                    Tone(at,.056f,hz,1.31f*hz,.022f*Rand(),6);
+                }
+                break;
             case Sound.Fire:
                 Dust(0,7,.44f,.005f,.135f,0);
                 for(int i=0;i<73;i++) {
@@ -128,6 +139,8 @@ namespace Briar {
 
         void Start() {
             wind=Loop(Sound.Breeze);
+            skies=GetComponent<Skies>();
+            rain=Loop(Sound.Rain);
             night=Loop(Sound.Cricket);
             hearth=Loop(Sound.Fire);
             bird=Channel(gameObject,144);
@@ -159,7 +172,9 @@ namespace Briar {
             night.volume=Mathf.Lerp(night.volume,(1-light)*.064f*air,dt);
             hearth.volume=Mathf.Lerp(hearth.volume,heat*live*.169f,dt);
             hearth.panStereo=pan;
-            bird.volume=air*light*.132f;
+            float wet=skies?skies.Rain:0;
+            rain.volume=Mathf.Lerp(rain.volume,live*wet*.245f,dt);
+            bird.volume=air*light*.132f*(1-wet);
             if(light>.45f && Time.unscaledTime>=call) {
                 call=Time.unscaledTime+7.6f+random.Next(10);
                 robin=!robin;

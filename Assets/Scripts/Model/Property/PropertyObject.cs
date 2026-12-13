@@ -170,6 +170,9 @@ public class PropertyObject : MonoBehaviour, IActionTarget {
     /// If showInvisible is true, invisible actions that are normally not invokable by the player are also included.
     /// </summary>
     public ICollection<PonyAction> GetActions(Pony pony, bool showInvisible) {
+        // A carried plate or chopping board travels with its owner. It is not a shared surface.
+        if (ParentSlot is HoofSlot carrier && carrier != pony.HoofSlot)
+            return System.Array.Empty<PonyAction>();
         ICollection<PonyAction> actions = ActionManager.GetActionsForObject(pony, this);
         return showInvisible ? actions : actions.Where(action => action.Visible).ToList();
     }

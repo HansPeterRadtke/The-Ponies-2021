@@ -142,6 +142,8 @@ public class DayCycleController:SingletonMonoBehaviour<DayCycleController> {
         Daylight=morning*(1-evening);
         var air=Color.Lerp(new Color(.43f,.48f,.73f),new Color(.97f,1f,1.04f),Daylight);
         air=Color.Lerp(air,new Color(.89f,.68f,.78f),sunset*.77f+dawn*.43f);
+        float rain=Shader.GetGlobalFloat("_BriarRain");
+        air=Color.Lerp(air,new Color(air.r*.78f,air.g*.91f,air.b*1.04f),rain);
         Shader.SetGlobalVector("_OrchardAir",new Vector4(air.r,air.g,air.b,1));
         RenderSettings.ambientLight=Color.Lerp(new Color(.14f,.155f,.29f),new Color(.33f,.336f,.376f),Daylight);
         float arc=Mathf.InverseLerp(s.startingSunrise,s.startingNight,h);
@@ -156,7 +158,8 @@ public class DayCycleController:SingletonMonoBehaviour<DayCycleController> {
         dirLight.color=Color.Lerp(dirLight.color,s.sunriseLightColor,dawn);
         dirLight.color=Color.Lerp(dirLight.color,new Color(1f,.49f,.24f),sunset);
         dirLight.intensity=Mathf.Lerp(.49f,s.dayLightIntensity,Daylight)+.18f*(sunset+dawn);
-        dirLight.shadowStrength=Mathf.Lerp(.37f,.58f,Daylight);
+        dirLight.intensity*=1-.4f*rain;
+        dirLight.shadowStrength=Mathf.Lerp(.37f,.58f,Daylight)*(1-.69f*rain);
         dirLight.shadowNormalBias=.28f;
         dirLight.shadowBias=.032f;
         var sky=Color.Lerp(s.nightSkyTintColor,s.daySkyTintColor,Daylight);

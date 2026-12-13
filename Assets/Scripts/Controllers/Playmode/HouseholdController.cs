@@ -61,6 +61,10 @@ public class HouseholdController : SingletonMonoBehaviour<HouseholdController> {
 
     private void HandlePlayerInteraction() {
         CursorController cursorController = CursorController.Instance;
+        if (PropertyController.Property.TryGetComponent<Briar.HearthHud>(out var hud) && hud.Photo) {
+            cursorController.SetCursor(CursorType.Normal);
+            return;
+        }
         bool showHiddenActions = CheatsController.Instance.showHiddenActions;
         
         Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);

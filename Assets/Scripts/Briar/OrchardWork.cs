@@ -15,7 +15,7 @@ namespace Briar {
         private static int Day => (int)((PropertyController.Property.GameTime+1080)/1440);
         public static bool Ripe(PropertyObject tree) => tree.data.GetInt(Picked,-1)<Day;
         public static int Level(Pony pony) => Mathf.Clamp(1+pony.basketsSold/3,1,5);
-        public static int Price(Pony pony) => 22+8*Level(pony);
+        public static int Price(Pony pony) => 22+8*Level(pony)+(pony.life.Nature==Temperament.Gardener?12:0);
 
         public IEnumerable<ObjectAction> GetActions(Pony pony,PropertyObject target) {
             if(!target.preset.BuiltIn) yield break;
@@ -67,11 +67,13 @@ namespace Briar {
                 data.Put("minutes",progress);
                 if(identifier==Book) {
                     pony.skills.Learn(Skill.Logic,1);
+                    if(pony.life.Nature==Temperament.Easygoing) pony.needs.Comfort+=.009f;
                     pony.needs.Fun+=.015f;
                     return progress>=26 || pony.needs.Fun>=.99f;
                 }
                 if(progress<(identifier==Eat?4:12-pony.skills.Level(Skill.Mechanical)/2)) return false;
                 target.data.Put(Picked,Day);
+                pony.life.Harvest();
                 if(identifier==Eat) {
                     pony.needs.Hunger+=.24f;
                     pony.needs.Fun+=.042f;

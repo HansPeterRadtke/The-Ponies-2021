@@ -135,6 +135,7 @@ namespace Briar {
 
         public int Rate(bool study,bool specialist) {
             int speed=(study?3:4)+(specialist?1:0);
+            if(study && owner.life.Nature==Temperament.Scholar) speed++;
             float mood=owner.needs.GetMood();
             if(mood>=.68f) speed++;
             if(mood<.3f) speed--;
@@ -143,6 +144,7 @@ namespace Briar {
         internal void Finish(Skill skill,bool study,bool automatic) {
             var entry=this[skill];
             if(study) entry.lessons++; else entry.practice++;
+            owner.life.Finish(HomeLife.Learn);
             if(automatic) {
                 record.autoCount=Today+1;
                 record.autoDay=Day;

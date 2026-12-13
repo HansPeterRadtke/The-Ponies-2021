@@ -104,12 +104,14 @@ namespace Briar {
             lightButton=Control("Clock  L",-350,CycleLight);
             gameObject.AddComponent<Firelight>();
             gameObject.AddComponent<Atmosphere>();
+            gameObject.AddComponent<Skies>();
             gameObject.AddComponent<Soundscape>();
             gameObject.AddComponent<GardenFlight>();
             Control("Voice  V",-518,PreviewVoice);
             var journal=gameObject.AddComponent<SkillsDesk>();
             journal.Initialize(Control("Skills  K",-686,journal.Toggle));
             Control("Save  F5",-14,QuickSave);
+            gameObject.AddComponent<HearthHud>();
             var panel=new GameObject("Garden feedback",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
             panel.transform.SetParent(HUDController.Instance.transform,false);
             panel.color=new Color32(23,58,65,235);

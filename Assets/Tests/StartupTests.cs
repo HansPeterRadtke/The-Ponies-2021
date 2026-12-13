@@ -158,7 +158,7 @@ namespace ThePonies.Tests {
             var furniture = Enumerable.Range(1, 13)
                 .SelectMany(c => FurniturePresets.Instance.GetFurniturePresets((ObjectCategory)c))
                 .Where(p => p.BuiltIn).ToArray();
-            Assert.AreEqual(32, furniture.Select(p => p.guid).Distinct().Count());
+            Assert.AreEqual(35, furniture.Select(p => p.guid).Distinct().Count());
             Assert.GreaterOrEqual(CatalogItemProvider.GetCatalogItems(ObjectCategory.Floors).Count, 6);
             Assert.GreaterOrEqual(CatalogItemProvider.GetCatalogItems(ObjectCategory.WallCover).Count, 6);
             foreach (var obj in lot.propertyObjects.Values) {
@@ -787,6 +787,289 @@ namespace ThePonies.Tests {
                 Assert.IsEmpty(lesson.target.users);
                 Assert.AreEqual(0, actor.skills[(Skill)i].practice);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator LiveDashboardDrivesRealNeedsAndPhotoMode() {
+            yield return OpenFreshCottage();
+            var actor = HouseholdController.Instance.selectedPony;
+            var lot = PropertyController.Property;
+            var rail = lot.GetComponent<HearthHud>();
+            var hud = HUDController.Instance;
+            var clock = Assets.Scripts.Controllers.TimeController.Instance;
+            Button Find(string id) => hud.GetComponentsInChildren<Button>().Single(b => b.name == id);
+            yield return null;
+            Assert.IsNotNull(rail);
+            Assert.IsTrue(clock.IsPaused());
+            Find("Open journal").onClick.Invoke();
+            Assert.IsTrue(rail.Open);
+            Find("Journal page 1").onClick.Invoke();
+            Find("Wear 3").onClick.Invoke();
+            Find("Palette 2").onClick.Invoke();
+            Find("Next trait").onClick.Invoke();
+            Assert.AreEqual(Temperament.Gardener, actor.life.Nature);
+            Assert.AreEqual(2, actor.life.Palette);
+            Assert.AreEqual(3, actor.life.Accessory);
+            Find("Study book").onClick.Invoke();
+            Assert.IsFalse(rail.Open);
+            Assert.IsTrue(lot.GetComponent<SkillsDesk>().IsOpen);
+            Find("Close journal").onClick.Invoke();
+            Find("Follow resident").onClick.Invoke();
+            Assert.IsTrue(rail.Following);
+            Find("Photo mode").onClick.Invoke();
+            Assert.IsTrue(rail.Photo);
+            Assert.IsFalse(actor.indicator.activeSelf);
+            rail.Photography(false);
+            Assert.IsTrue(actor.indicator.activeSelf);
+            Assert.IsTrue(clock.IsPaused());
+            Find("Care Social").onClick.Invoke();
+            Assert.AreEqual("briar.chat",actor.queuedActions.Single().identifier);
+            Assert.IsFalse(Care.Help(actor,5));
+            actor.CancelAction(actor.queuedActions.Single());
+            Find("Care Hunger").onClick.Invoke();
+            Assert.AreEqual("briar.apple",actor.queuedActions.Single().identifier);
+            Assert.IsFalse(Care.Help(actor,1), "The starter cottage has no bed.");
+            Assert.IsFalse(Care.Help(actor,-1));
+        }
+
+        [UnityTest]
+        public IEnumerator NewLooksAndWishesAreIndividualAndPersisted() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var actor = HouseholdController.Instance.selectedPony;
+            var other = lot.ponies.Values.First(p => p != actor);
+            var life = actor.life;
+            life.Dress(4,5);
+            life.AutoTend = true;
+            life.Nature = Temperament.Scholar;
+            int better = actor.skills.Rate(true,false);
+            life.Nature = Temperament.Easygoing;
+            Assert.AreEqual(better-1,actor.skills.Rate(true,false));
+            Assert.AreEqual(0,other.life.Accessory);
+            Assert.AreEqual(0,other.life.Palette);
+            Assert.IsTrue(life.Finish(HomeLife.Kind));
+            Assert.IsFalse(life.Finish(HomeLife.Kind));
+            Assert.IsFalse(life.Claim());
+            life.Finish(HomeLife.Learn);
+            life.Harvest();
+            var wallet = Controllers.Singletons.MoneyController.Instance;
+            int cash = wallet.Funds;
+            Assert.IsTrue(life.Claim());
+            Assert.AreEqual(cash+70,wallet.Funds);
+            Assert.IsFalse(life.Claim());
+            Assert.AreEqual(3,life.Stars);
+            var saved = JsonUtility.FromJson<PropertyData>(JsonUtility.ToJson(lot.GetPropertyData()));
+            var transcript = saved.ponies.Single(p=>p.uuid==actor.uuid.ToString()).homeLife;
+            life.Load(null);
+            Assert.AreEqual(0,life.Stars);
+            life.Load(transcript);
+            Assert.AreEqual(5,life.Accessory);
+            Assert.AreEqual(4,life.Palette);
+            Assert.IsTrue(life.AutoTend);
+            Assert.IsTrue(life.Claimed);
+            Assert.IsFalse(life.Claim());
+            Assert.AreEqual(1,life.Harvests);
+            Assert.AreEqual(0,other.life.Stars);
+            lot.GameTime+=1440;
+            Assert.AreEqual(0,life.Count);
+            Assert.AreEqual(75,life.Reward);
+            Assert.IsFalse(life.Claim());
+            lot.GameTime+=1440;
+            Assert.AreEqual(0,life.Streak);
+            Assert.AreEqual(70,life.Reward);
+        }
+
+        private static PropertyObject GardenItem(string name,int x,int y) {
+            var preset=FurniturePresets.Instance.GetFurniturePresets(ObjectCategory.Gardening).Single(o=>o.name==name);
+            var lot=PropertyController.Property;
+            return lot.PlacePropertyObject(lot.GetTerrainTile(x,y), ObjectRotation.SouthWest,preset);
+        }
+
+        [UnityTest]
+        public IEnumerator PlantWaterHarvestAndSellOnlyOnce() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var actor = HouseholdController.Instance.selectedPony;
+            var box = GardenItem("Kitchen box",18,18);
+            var wallet = Controllers.Singletons.MoneyController.Instance;
+            actor.TilePosition=new Vector2Int(18,17);
+            actor.needs.SetAll(.82f);
+            lot.GameTime=480;
+            actor.life.Nature=Temperament.Gardener;
+            PonyAction Choose(string id) => box.GetActions(actor,false).Single(a=>a.identifier=="briar.garden."+id);
+            void Play(PonyAction action) {
+                actor.QueueActionFirst(action);
+                for(int i=0;i<6;i++) actor.OnTick();
+                Assert.IsTrue(action.finished);
+                Assert.IsEmpty(box.users);
+            }
+            Assert.AreEqual(0,Choose("berry").AutonomyScore);
+            actor.life.AutoTend=true;
+            Assert.Greater(Choose("berry").AutonomyScore,0);
+            Play(Choose("tomato"));
+            Assert.AreEqual(1,KitchenGarden.Stage(box));
+            var water = Choose("water");
+            actor.QueueActionFirst(water);
+            actor.OnTick();
+            actor.CancelAction(water);
+            actor.OnTick();
+            Assert.IsEmpty(box.users);
+            Assert.AreEqual(-1,KitchenGarden.Remaining(box));
+            Play(Choose("water"));
+            Assert.AreEqual(90,KitchenGarden.Remaining(box));
+            Assert.AreEqual(2,KitchenGarden.Stage(box));
+            lot.GameTime+=60;
+            Assert.AreEqual(3,KitchenGarden.Stage(box));
+            lot.GameTime+=30;
+            Assert.AreEqual(4,KitchenGarden.Stage(box));
+            int cash = wallet.Funds;
+            var stale=Choose("sell");
+            var valid=Choose("sell");
+            actor.QueueActionFirst(valid);
+            actor.OnTick();
+            var saved=actor.GetGamePonyData().actionQueue.Single();
+            var resumed=ActionManager.LoadFromData(actor,saved,lot);
+            Assert.AreEqual(1,resumed.data.GetInt("garden.time",0));
+            actor.CancelAction(valid);
+            actor.OnTick();
+            actor.QueueActionFirst(resumed);
+            for(int i=1;i<6;i++) actor.OnTick();
+            Assert.AreEqual(0,KitchenGarden.Stage(box));
+            Assert.AreEqual(cash+60,wallet.Funds);
+            Assert.AreEqual(1,actor.life.Harvests);
+            Assert.AreEqual(HomeLife.Grow,actor.life.Done);
+            actor.QueueActionFirst(stale);
+            actor.OnTick();
+            Assert.AreEqual(cash+60,wallet.Funds);
+            Play(Choose("berry"));
+            Play(Choose("water"));
+            lot.GameTime+=65;
+            actor.needs.Hunger=.24f;
+            Play(Choose("eat"));
+            Assert.Greater(actor.needs.Hunger,.5f);
+            Assert.AreEqual(2,actor.life.Harvests);
+            Assert.AreEqual(cash+60,wallet.Funds);
+        }
+
+        [UnityTest]
+        public IEnumerator OnlyRealRainWatersExposedPlanters() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var actor = HouseholdController.Instance.selectedPony;
+            var sky=lot.GetComponent<Skies>();
+            var box=GardenItem("Kitchen box",18,18);
+            actor.TilePosition=new Vector2Int(18,17);
+            lot.GameTime=810;
+            var action=box.GetActions(actor,false).Single(a=>a.identifier=="briar.garden.squash");
+            actor.QueueActionFirst(action);
+            for(int i=0;i<6;i++) actor.OnTick();
+            sky.Cycle();
+            yield return new WaitForSecondsRealtime(1.37f);
+            Assert.Greater(sky.Rain,.75f);
+            Assert.AreEqual(810,lot.GameTime);
+            Assert.IsFalse(sky.Wet);
+            Assert.AreEqual(-1,KitchenGarden.Remaining(box));
+            sky.Cycle();
+            lot.GameTime=820;
+            Assert.IsTrue(sky.Wet);
+            Assert.IsTrue(Skies.Exposed(box.TilePosition));
+            Assert.IsFalse(Skies.Exposed(new Vector2Int(7,7)));
+            Assert.AreEqual(125,KitchenGarden.Remaining(box));
+            lot.GameTime=945;
+            Assert.IsFalse(sky.Wet);
+            Assert.AreEqual(4,KitchenGarden.Stage(box));
+            Assert.AreEqual(-1,Skies.FirstShower(2880,4319));
+            Assert.AreEqual(5311,Skies.FirstShower(2880,5760));
+            Assert.AreEqual(820,Skies.FirstShower(0,1440));
+            Assert.AreEqual(-1,Skies.FirstShower(915,1440));
+        }
+
+        [UnityTest]
+        public IEnumerator NewGardenCatalogAndRestImproveComfort() {
+            yield return OpenFreshCottage();
+            var lot=PropertyController.Property;
+            var actor=HouseholdController.Instance.selectedPony;
+            var hud=HUDController.Instance;
+            var bar=CatalogController.Instance;
+            ModeController.Instance.SwitchMode(HudPanel.Buy);
+            yield return null;
+            var browse=hud.GetComponentsInChildren<Button>().Single(b=>b.name=="Browse Garden");
+            browse.onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(bar.catalogBar.gameObject.activeSelf);
+            Assert.IsTrue(CatalogItemProvider.GetCatalogItems(ObjectCategory.Gardening).Any(c=>c.name=="Rose trellis"));
+            ModeController.Instance.SwitchMode(HudPanel.Live);
+            var fountain=GardenItem("Song fountain",18,18);
+            actor.TilePosition=new Vector2Int(18,17);
+            actor.needs.SetAll(.42f);
+            actor.QueueActionFirst(fountain.GetActions(actor,false).Single(a=>a.identifier=="briar.pause"));
+            for(int i=0;i<18;i++) actor.OnTick();
+            Assert.IsEmpty(fountain.users);
+            Assert.Greater(actor.needs.Comfort,.7f);
+            Assert.Greater(actor.needs.Fun,.6f);
+            Assert.AreEqual(0,actor.life.Stars);
+        }
+
+        [UnityTest]
+        public IEnumerator SavedCleanupRaceReleasesOnePonyAndDisposesThePlateOnce() {
+            yield return OpenFreshCottage();
+            var lot=PropertyController.Property;
+            var actor=HouseholdController.Instance.selectedPony;
+            var holder=lot.ponies.Values.First(p=>p!=actor);
+            var preset=FurniturePresets.Instance.GetFurniturePresets(ObjectCategory.None).Single(p=>p.Type=="food");
+            var plate=lot.PlacePropertyObject(lot.GetTerrainTile(8,7),ObjectRotation.NorthWest,preset);
+            var dishId=plate.id;
+            PonyAction Cleanup(Model.Ponies.Pony p) => plate.GetActions(p,true).Single(a=>a.identifier=="foodCleanUp");
+            actor.needs.SetAll(0);
+            holder.needs.SetAll(0);
+            Assert.Greater(Care.Priority(actor,"toiletUse"),Care.Priority(actor,"fridgePrepare"));
+            Assert.Greater(Care.Priority(actor,"fridgePrepare"),Care.Priority(actor,"stereoDance"));
+            Assert.AreEqual(0,Cleanup(actor).AutonomyScore,"A fresh breakfast is not rubbish.");
+            plate.data.Put("foodLeft",0f);
+            var duplicate=Cleanup(actor).GetData();
+            var primary=Cleanup(holder).GetData();
+            duplicate.tickCount=primary.tickCount=4043;
+            duplicate.trigger=(int)PonyActionTrigger.FreeWill;
+            holder.PickUp(plate);
+            actor.TilePosition=new Vector2Int(9,8);
+            holder.TilePosition=new Vector2Int(9,7);
+            Assert.IsEmpty(plate.GetActions(actor,true));
+            var stale=ActionManager.LoadFromData(actor,duplicate,lot);
+            var use=ActionManager.LoadFromData(holder,primary,lot);
+            actor.QueueAction(stale,PonyActionTrigger.FreeWill);
+            holder.QueueActionFirst(use);
+            actor.OnTick();
+            Assert.IsTrue(stale.finished);
+            Assert.IsEmpty(actor.queuedActions);
+            Assert.AreSame(plate,holder.HoofSlot.SlotObject);
+            Assert.IsNull(actor.HoofSlot.SlotObject);
+            holder.OnTick();
+            Assert.IsTrue(use.finished);
+            Assert.IsEmpty(holder.queuedActions);
+            Assert.IsNull(holder.HoofSlot.SlotObject);
+            Assert.IsFalse(lot.propertyObjects.ContainsKey(dishId));
+            Assert.AreEqual(0,holder.GetGamePonyData().hoofObject?.id??0);
+            yield return null;
+            Assert.IsTrue(plate==null);
+        }
+
+        [UnityTest]
+        public IEnumerator BreakfastCannotTakeTheLastCoinsTwice() {
+            yield return OpenFreshCottage();
+            var lot=PropertyController.Property;
+            var actor=HouseholdController.Instance.selectedPony;
+            var wallet=Controllers.Singletons.MoneyController.Instance;
+            var fridge=lot.propertyObjects.Values.Single(item=>item.Type=="fridge");
+            var order=fridge.GetActions(actor,false).Single(a=>a.identifier=="fridgePrepare");
+            actor.needs.SetAll(.1f);
+            actor.TilePosition=new Vector2Int(9,10);
+            wallet.SetFunds(9);
+            Assert.AreEqual(0,order.AutonomyScore);
+            actor.QueueActionFirst(order);
+            actor.OnTick();
+            Assert.AreEqual(9,wallet.Funds);
+            Assert.IsNull(actor.HoofSlot.SlotObject);
+            Assert.IsTrue(order.finished);
         }
 
         private static void CheckWall(Wall wall, Vector3 size) {

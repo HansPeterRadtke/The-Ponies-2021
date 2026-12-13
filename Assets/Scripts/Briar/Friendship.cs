@@ -61,11 +61,14 @@ namespace Briar {
             return now>=retryAt && (!bonds.TryGetValue(friend.uuid,out var b) || now-b.lastVisit>=75);
         }
 
+        private static bool Available(Pony p) => p.queuedActions.Count==0 ||
+            (p.queuedActions.Count==1 && p.currentAction?.identifier=="seatSit" &&
+             p.currentAction.trigger==PonyActionTrigger.FreeWill && p.currentAction.IsIdle);
         internal void ConsiderVisits(Pony pony,List<PonyAction> actions) {
-            if(pony.needs.Social>.38f || pony.IsWalking || pony.queuedActions.Count!=0 || Listening) return;
+            if(pony.needs.Social>.38f || pony.IsWalking || !Available(pony) || Listening) return;
             foreach(var friend in PropertyController.Property.ponies.Values) {
                 if(friend!=pony && MayVisit(friend) && friend.friends.MayVisit(pony) && !friend.IsWalking &&
-                    !friend.friends.Listening && friend.queuedActions.Count==0)
+                    !friend.friends.Listening && Available(friend) && friend.needs.Energy>.14f && friend.needs.Bladder>.14f && friend.needs.Hunger>.16f)
                     actions.Add(new Conversation("briar.chat",pony,friend));
             }
         }
@@ -114,9 +117,12 @@ namespace Briar {
             if(canceled || pony==target) return true;
             if(tickCount>28) return Stop("Try again when there is more space.");
             var listener=target.friends;
-            if(trigger!=PonyActionTrigger.FreeWill && target.currentAction?.identifier=="seatSit" &&
+            if(target.currentAction?.identifier=="seatSit" &&
                 target.currentAction.trigger==PonyActionTrigger.FreeWill && target.queuedActions.Count==1 &&
-                target.currentAction.IsIdle) target.currentAction.Cancel();
+                target.currentAction.IsIdle) {
+                target.currentAction.Cancel();
+                return false;
+            }
             if((listener.Listening && listener.incoming!=this) || target.IsWalking || target.queuedActions.Count!=0) {
                 if(listener.incoming==this || trigger==PonyActionTrigger.FreeWill || tickCount>=7)
                     return Stop(target.ponyName+" is busy. Try again in a moment.");
@@ -149,7 +155,11 @@ namespace Briar {
             bool trust=identifier=="briar.trust";
             int first=disagreement?-7:trust?14:identifier=="briar.amends"?10:6;
             int second=disagreement?-14:identifier=="briar.praise"?12:trust?16:identifier=="briar.amends"?15:8;
-            if(!disagreement) second+=pony.skills.Level(Skill.Charisma)/2;
+            if(!disagreement) {
+                second+=pony.skills.Level(Skill.Charisma)/2+(pony.life.Nature==Temperament.Outgoing?3:0);
+                pony.life.Finish(HomeLife.Kind);
+                target.life.Finish(HomeLife.Kind);
+            }
             pony.friends.Remember(target,first);
             listener.Remember(pony,second);
             pony.needs.Social+=disagreement?.035f:trust?.26f:.16f;

@@ -193,6 +193,7 @@ namespace Briar {
                 int minutes=Minutes+1;
                 data.Put("worked",minutes);
                 int rate=book.Rate(study,Specialist(target,Subject));
+                if(!study && Subject==Skill.Creativity && pony.life.Nature==Temperament.Creative) rate++;
                 var entry=book[Subject];
                 int before=entry.xp;
                 book.Learn(Subject,Mode==Session.Job?2:rate);

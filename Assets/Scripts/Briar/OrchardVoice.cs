@@ -156,7 +156,9 @@ namespace Briar {
                 }
                 if(action!=null && lesson!=null && lesson.Mode!=Session.Study && lesson.Subject==Skill.Charisma && !Talking)
                     Say(Line.Hello,.53f);
-                if(action=="briar.apple" || action=="briar.harvest") Play(Soundscape.Sound.Rustle,.52f);
+                if(action=="briar.garden.water") Play(Soundscape.Sound.Splash,.37f);
+                else if(action=="briar.apple" || action=="briar.harvest" || action?.StartsWith("briar.garden.")==true)
+                    Play(Soundscape.Sound.Rustle,.52f);
                 if(action=="singleBedSleep" && !Talking) Say(Line.Rest,.38f);
                 if(action=="briar.apple" && !Talking) Say(Line.Glad,.46f);
             }

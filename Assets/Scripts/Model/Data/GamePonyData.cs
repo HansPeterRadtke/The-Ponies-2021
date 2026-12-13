@@ -11,6 +11,7 @@ public class GamePonyData {
     public Briar.Bond[] relationships;
     public int basketsSold;
     public Briar.Transcript transcript;
+    public Briar.LifeRecord homeLife;
     public PonyActionData[] actionQueue;
     /// <summary>
     /// This is usually serialized as an empty object (with id 0) when not present, instead of null.

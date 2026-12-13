@@ -14,7 +14,7 @@ namespace Briar {
             Chair=1, Loveseat=2, OakTable=3, EndTable=4, Cupboard=5, Pot=6, Clock=7, Lamp=8,
             Books=9, BerryTree=10, Border=11, Spruce=12, Fence=13, Hearth=14, Bath=15, Bed=16,
             Fridge=17, Range=18, Bin=19, Stereo=20, Toilet=21, Mug=22, AppleCrate=23, Lantern=24,
-            Passage=25, Casement=26, Cart=27, Workshop=28, Mirror=29, Barre=30, Chess=31, Easel=32,
+            Passage=25, Casement=26, Cart=27, Workshop=28, Mirror=29, Barre=30, Chess=31, Easel=32, Planter=33, Spring=34, Roses=35,
             Board=81, Breakfast=82, Puddle=83
         }
 
@@ -53,6 +53,7 @@ namespace Briar {
                     box.center = bounds.center;
                     box.size = V(Mathf.Min(width-.025f,bounds.size.x),bounds.size.y,Mathf.Min(depth-.025f,bounds.size.z));
                     if (opening) model.AddComponent<WallOpening>();
+                    if (id==Item.Planter) model.AddComponent<KitchenGarden.Display>();
                     if (id==Item.BerryTree) OrchardTree.Plant(model.transform);
                     return model;
                 }));
@@ -87,6 +88,9 @@ namespace Briar {
                 Add((Item)((int)Item.Cart+i),Academy.Stations[i],ObjectCategory.Misc,165+20*i,
                     Academy.Activities[i]+". Earn one extra "+Academy.Titles[i]+" XP per practice minute.");
             }
+            Add(Item.Planter,"Kitchen box",ObjectCategory.Gardening,85,"Sow berries, tomatoes or squash. Water, then eat or sell. Rain waters outdoor boxes.");
+            Add(Item.Spring,"Song fountain",ObjectCategory.Gardening,198,"Rest and enjoy the trickling water to restore comfort and fun.");
+            Add(Item.Roses,"Rose trellis",ObjectCategory.Gardening,56,"Climbing roses on a cedar frame. Brightens the garden or a room.");
             Add(Item.Board,"Mixing board",ObjectCategory.None,0,"Ingredients for pancakes.","board",tabletop:true);
             Add(Item.Breakfast,"Berry pancakes",ObjectCategory.None,0,"A warm stack of pancakes.","food",tabletop:true);
             Add(Item.Puddle,"Puddle",ObjectCategory.None,0,"A little spill.","puddle");

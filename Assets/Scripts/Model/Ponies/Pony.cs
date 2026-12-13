@@ -38,6 +38,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
     [NonSerialized] public Needs needs;
     [NonSerialized] public int basketsSold;
     [NonSerialized] public Briar.Academy skills;
+    [NonSerialized] public Briar.HomeLife life;
     [NonSerialized] public readonly Briar.Friendship friends = new Briar.Friendship();
 
     [CanBeNull] private Path walkPath;
@@ -52,6 +53,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
     /// How many ticks this pony has been idle since its last action.
     /// </summary>
     private int idleTicks;
+    private readonly Dictionary<(int,string),long> retryAfter = new Dictionary<(int,string),long>();
 
     public bool IsSelected => HouseholdController.Instance.selectedPony == this;
     public bool IsWalking => nextWalkTile != null || walkPath != null;
@@ -93,6 +95,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
         this.race = race;
         this.gender = gender;
         this.age = age;
+        life = new Briar.HomeLife(this);
         skills = new Briar.Academy(this);
         Briar.MeadowPony.Fit(this);
     }
@@ -167,6 +170,11 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
             }
             idleTicks = 0;
             if (currentAction.finished) {
+                // Briefly skip an inaccessible interaction. A blocked toilet or occupied bed
+                // should not prevent the next most urgent need from getting a turn.
+                if (currentAction is ObjectAction ended && ended.target &&
+                    ended.trigger == PonyActionTrigger.FreeWill && ended.tickCount <= 3 && !ended.canceled)
+                    retryAfter[(ended.target.id,ended.identifier)] = PropertyController.Property.GameTime + 24;
                 queuedActions.Remove(currentAction);
                 currentAction = null;
                 // Ponies shouldn't walk without an action.
@@ -208,9 +216,19 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
         int maxScore = 0;
         List<PonyAction> bestActions = new List<PonyAction>();
         foreach (PonyAction action in actions) {
+            if (action is ObjectAction use) {
+                if (use.target.users.Count > 0 && use.target.Type != "couch") continue;
+                if (retryAfter.TryGetValue((use.target.id,use.identifier),out long until)) {
+                    if (PropertyController.Property.GameTime < until) continue;
+                    retryAfter.Remove((use.target.id,use.identifier));
+                }
+            }
             int score = Mathf.Min(action.AutonomyScore, 100);
             if (score <= threshold)
                 continue;
+            // Break critical ties before rolling among equally attractive choices.
+            // Eligibility and the user's free-will threshold have already been checked.
+            score += Briar.Care.Priority(this, action.identifier);
             if (score > maxScore) {
                 maxScore = score;
                 bestActions.Clear();
@@ -230,7 +248,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
         PonyActionData[] queueData = queuedActions.Select(action => action.GetData()).ToArray();
         ChildObjectData hoofObject = HoofSlot.SlotObject != null ? HoofSlot.SlotObject.GetChildObjectData() : null;
         return new GamePonyData(uuid.ToString(), transform.position.x, transform.position.z, needs.GetNeedsData(),
-            queueData, hoofObject) { relationships = friends.Save(), basketsSold = this.basketsSold, transcript = skills.Save() };
+            queueData, hoofObject) { relationships = friends.Save(), basketsSold = this.basketsSold, transcript = skills.Save(), homeLife = life.Save() };
     }
 
     public PonyInfoData GetPonyInfoData() {

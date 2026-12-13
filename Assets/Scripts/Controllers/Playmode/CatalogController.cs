@@ -136,6 +136,16 @@ public class CatalogController : SingletonMonoBehaviour<CatalogController> {
                 PlaceholderHud.Label(button, catalogItem.name + "\n$" + catalogItem.price);
             } else {
                 preview.texture = catalogItem.GetPreviewTextures()[0];
+                if (HUDController.Instance.labelPlaceholderControls && catalogItem is FurniturePreset) {
+                    PlaceholderHud.Style(button);
+                    preview.raycastTarget = false;
+                    var tag = Briar.SkillsDesk.Paper(button.transform,"Price",3,buttonSize.y-24,buttonSize.x-6,21,
+                        new Color32(13,45,54,231));
+                    PlaceholderHud.Label(tag, "$" + catalogItem.price);
+                    var label = tag.GetComponentInChildren<Text>();
+                    label.color = new Color32(255,230,164,255);
+                    label.raycastTarget = false;
+                }
             }
             button.onClick.AddListener(delegate { OnCatalogItemClicked(button, catalogItem); });
             catalogItemButtons.Add(button);

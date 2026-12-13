@@ -19,6 +19,9 @@ namespace Briar {
 
         internal static void Draw(Carve b,Item item) {
             switch(item) {
+                case Item.Planter: case Item.Spring: case Item.Roses:
+                    KitchenGarden.Draw(b,item);
+                    break;
                 case Item.Cart: case Item.Workshop: case Item.Mirror:
                 case Item.Barre: case Item.Chess: case Item.Easel:
                     Studio.Draw(b,item);

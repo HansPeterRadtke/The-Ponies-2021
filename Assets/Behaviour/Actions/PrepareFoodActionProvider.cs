@@ -60,7 +60,8 @@ public class PrepareFoodActionProvider : IObjectActionProvider {
     }
 
     private class FridgePrepareAction : ObjectAction {
-        public override int AutonomyScore => 100 - Mathf.RoundToInt(pony.needs.Hunger * 150);
+        public override int AutonomyScore => MoneyController.Instance.CanAfford(10) && !pony.HoofSlot.SlotObject
+            ? 100 - Mathf.RoundToInt(pony.needs.Hunger * 150) : 0;
         
         public FridgePrepareAction(Pony pony, PropertyObject target) : base(FridgePrepareIdentifier, pony, target, "Prepare pancakes") { }
 
@@ -71,6 +72,7 @@ public class PrepareFoodActionProvider : IObjectActionProvider {
             if (walkResult == ActionResult.Failed)
                 return true;
 
+            if (pony.HoofSlot.SlotObject || !MoneyController.Instance.CanAfford(10)) return true;
             SoundController.Instance.PlaySound(SoundType.Buy);
             MoneyController.Instance.ChangeFunds(-10);
             FurniturePreset preset = FurniturePresets.Instance.GetFurniturePreset(new Guid(BoardUuid));

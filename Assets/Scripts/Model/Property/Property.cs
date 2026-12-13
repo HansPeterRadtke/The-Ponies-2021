@@ -288,6 +288,8 @@ public class Property : MonoBehaviour {
             pony.InitInfo(new Guid(ponyData.uuid), ponyInfo.ponyName, ponyInfo.Race, ponyInfo.Gender, ponyInfo.Age);
             pony.friends.Load(ponyData.relationships);
             pony.skills.Load(ponyData.transcript);
+            pony.life.Load(ponyData.homeLife);
+            pony.GetComponent<Briar.MeadowPony>().Dress();
             pony.basketsSold = Mathf.Max(0, ponyData.basketsSold);
             ponies[pony.uuid] = pony;
         }
