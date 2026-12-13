@@ -75,7 +75,7 @@ public class Needs {
     }
 
     public float GetMood() {
-        float total = Hunger + Energy + Comfort + Fun + Hunger + Social + Bladder + Room;
+        float total = Hunger + Energy + Comfort + Fun + Hygiene + Social + Bladder + Room;
         return total / 8f;
     }
 
@@ -91,7 +91,6 @@ public class Needs {
         Hygiene -= 1f / TicksPerDay;
         Social -= 1f / TicksPerDay;
         Bladder -= 2f / TicksPerDay;
-        Room = 0.5f;
     }
 
     public void SetAll(float value) {

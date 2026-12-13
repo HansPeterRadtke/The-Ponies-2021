@@ -55,7 +55,7 @@ public class StereoActionProvider : IObjectActionProvider {
     }
 
     private class TurnOnOffAction : ObjectAction {
-        public override int AutonomyScore => isTurnOn ? 100 - Mathf.RoundToInt(pony.needs.Bladder * 150) : 0;
+        public override int AutonomyScore => isTurnOn ? 100 - Mathf.RoundToInt(pony.needs.Fun * 150) : 0;
         
         private readonly bool isTurnOn;
 

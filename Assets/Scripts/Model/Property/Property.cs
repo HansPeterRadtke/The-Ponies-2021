@@ -286,6 +286,8 @@ public class Property : MonoBehaviour {
             PonyInfoData ponyInfo = householdData.ponies.First(householdPony => householdPony.uuid == ponyData.uuid);
             Pony pony = Instantiate(Prefabs.Instance.ponyPrefab);
             pony.InitInfo(new Guid(ponyData.uuid), ponyInfo.ponyName, ponyInfo.Race, ponyInfo.Gender, ponyInfo.Age);
+            pony.friends.Load(ponyData.relationships);
+            pony.basketsSold = Mathf.Max(0, ponyData.basketsSold);
             ponies[pony.uuid] = pony;
         }
         this.ponies = ponies;

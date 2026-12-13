@@ -13,13 +13,15 @@ public static class PonyActions {
             new BedActionProvider(),
             new FoodActionProvider(),
             new PrepareFoodActionProvider(),
-            new StereoActionProvider(), 
+            new StereoActionProvider(),
+            new Briar.OrchardWork(),
         });
         ActionManager.AddTileActionProviders(new [] {
             new MoveActionProvider()
         });
-        ActionManager.AddSocialActionProviders(new [] {
-            new WetSelfActionProvider()
+        ActionManager.AddSocialActionProviders(new ISocialActionProvider[] {
+            new WetSelfActionProvider(),
+            new Briar.VisitProvider()
         });
     }
 }

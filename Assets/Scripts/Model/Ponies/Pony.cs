@@ -36,6 +36,8 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
     public Gender gender;
     public PonyAge age;
     [NonSerialized] public Needs needs;
+    [NonSerialized] public int basketsSold;
+    [NonSerialized] public readonly Briar.Friendship friends = new Briar.Friendship();
 
     [CanBeNull] private Path walkPath;
     private Vector2Int? nextWalkTile;
@@ -149,6 +151,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
 
     public void OnTick() {
         needs.ApplyDecay();
+        needs.Room = Mathf.MoveTowards(needs.Room, Briar.RoomComfort.At(this), .018f);
         if (currentAction == null && queuedActions.Count > 0) {
             currentAction = queuedActions[0];
             currentAction.SetActive();
@@ -156,7 +159,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
         }
         if (currentAction != null) {
             currentAction.TickAction();
-            if (queuedActions.TrueForAll(action => action.IsIdle)) {
+            if (!currentAction.finished && queuedActions.TrueForAll(action => action.IsIdle)) {
                 OnIdleTick();
                 return;
             }
@@ -178,6 +181,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
     /// Idle ponies either have an empty queue, or are doing an idle action such as sitting.
     /// </summary>
     private void OnIdleTick() {
+        if (friends.Listening) return;
         idleTicks++;
         if (idleTicks >= IdleTicksBeforeAutonomy) {
             FreeWillOption freeWill = FreeWillLevel;
@@ -196,6 +200,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
         List<PonyAction> actions = new List<PonyAction>(
             PropertyController.Property.propertyObjects.Values.SelectMany(it => it.GetActions(this, true)));
 
+        friends.ConsiderVisits(this, actions);
         // Create a list of all actions with the highest autonomy score.
         int maxScore = 0;
         List<PonyAction> bestActions = new List<PonyAction>();
@@ -222,7 +227,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
         PonyActionData[] queueData = queuedActions.Select(action => action.GetData()).ToArray();
         ChildObjectData hoofObject = HoofSlot.SlotObject != null ? HoofSlot.SlotObject.GetChildObjectData() : null;
         return new GamePonyData(uuid.ToString(), transform.position.x, transform.position.z, needs.GetNeedsData(),
-            queueData, hoofObject);
+            queueData, hoofObject) { relationships = friends.Save(), basketsSold = this.basketsSold };
     }
 
     public PonyInfoData GetPonyInfoData() {

@@ -21,6 +21,7 @@ Shader "Briar/Glazed"
                 SHADOW_COORDS(2)
             };
             fixed4 _Color;
+            half4 _OrchardAir;
             Data vert(Attributes v) {
                 Data o;
                 o.pos = UnityObjectToClipPos(v.vertex);
@@ -37,9 +38,50 @@ Shader "Briar/Glazed"
                 half shade = saturate(dot(n,l)*0.68 + 0.32) * SHADOW_ATTENUATION(i);
                 half glow = pow(1-saturate(dot(n,v)), 3.0) * saturate(0.65+n.y*0.5);
                 half3 bounce = lerp(half3(.57,.48,.53),half3(.84,.89,.97),n.y*.5+.5);
-                half3 rgb = i.color.rgb * (bounce + .34 * min(_LightColor0.rgb,1.3) * shade);
-                rgb += .075 * glow + .06 * shade * pow(saturate(dot(n,normalize(l+v))),20);
+                half3 air = lerp(half3(1,1,1),_OrchardAir.rgb,_OrchardAir.a);
+                half3 key = min(_LightColor0.rgb,1.3);
+                half3 rgb = i.color.rgb * (.86 * bounce * air + .47 * key * shade);
+                rgb += .084 * air * glow + .066 * key * shade * pow(saturate(dot(n,normalize(l+v))),20);
                 return fixed4(lerp(rgb, i.color.rgb, 1-i.color.a), 1);
+            }
+            ENDCG
+        }
+        Pass {
+            Tags { "LightMode"="ForwardAdd" }
+            Blend One One
+            ZWrite Off
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_fwdadd
+            #include "UnityCG.cginc"
+            #include "Lighting.cginc"
+            #include "AutoLight.cginc"
+            struct App { float4 vertex : POSITION; float3 normal : NORMAL; fixed4 color : COLOR; };
+            struct Lit {
+                float4 pos : SV_POSITION;
+                float3 n : TEXCOORD0;
+                float3 world : TEXCOORD1;
+                fixed4 color : COLOR;
+                LIGHTING_COORDS(2,3)
+            };
+            Lit vert(App v) {
+                Lit o;
+                o.pos=UnityObjectToClipPos(v.vertex);
+                o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
+                o.n=UnityObjectToWorldNormal(v.normal);
+                o.color=v.color;
+                TRANSFER_VERTEX_TO_FRAGMENT(o);
+                return o;
+            }
+            half4 frag(Lit i) : SV_Target {
+                UNITY_LIGHT_ATTENUATION(atten, i, i.world);
+                half3 l=normalize(UnityWorldSpaceLightDir(i.world));
+                half3 v=normalize(UnityWorldSpaceViewDir(i.world));
+                half3 n=normalize(i.n);
+                half spec=pow(saturate(dot(n,normalize(l+v))),26);
+                half3 color=(.18+.82*saturate(dot(n,l)))*i.color.rgb+.11*spec;
+                return half4(color*atten*_LightColor0.rgb*i.color.a,0);
             }
             ENDCG
         }

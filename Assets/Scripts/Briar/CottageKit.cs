@@ -18,7 +18,7 @@ namespace Briar {
         }
 
         // Match the existing cooking and needs action identifiers, with mod assets taking precedence.
-        private static Guid Key(Item item) {
+        internal static Guid Key(Item item) {
             switch (item) {
                 case Item.Board: return new Guid("0000418e-663a-c38b-4deb-182df032981e");
                 case Item.Breakfast: return new Guid("000001ee-ffd5-c794-1cda-cf42be44ae72");
@@ -52,6 +52,7 @@ namespace Briar {
                     box.center = bounds.center;
                     box.size = V(Mathf.Min(width-.025f,bounds.size.x),bounds.size.y,Mathf.Min(depth-.025f,bounds.size.z));
                     if (opening) model.AddComponent<WallOpening>();
+                    if (id==Item.BerryTree) OrchardTree.Plant(model.transform);
                     return model;
                 }));
             }
@@ -63,8 +64,8 @@ namespace Briar {
             Add(Item.Pot,"Fern in clay",ObjectCategory.Decoration,26,"A spray of glossy leaves in a glazed pot.",tabletop:true);
             Add(Item.Clock,"Copper clock",ObjectCategory.Decoration,75,"A miniature mantelpiece clock.",tabletop:true);
             Add(Item.Lamp,"Honey lamp",ObjectCategory.Lighting,94,"Pleated gold shade on a dark spindle.");
-            Add(Item.Books,"Library ladder",ObjectCategory.Decoration,185,"A little oak bookcase full of stories.");
-            Add(Item.BerryTree,"Orchard apple",ObjectCategory.Gardening,110,"A spreading tree with ripe red fruit.");
+            Add(Item.Books,"Library ladder",ObjectCategory.Decoration,185,"Choose a story to read for fun.");
+            Add(Item.BerryTree,"Orchard apple",ObjectCategory.Gardening,110,"Eat an apple or sell the harvest. Fruit returns at 6 AM.");
             Add(Item.Border,"Cottage flowers",ObjectCategory.Gardening,18,"A border of daisies and pink blossoms.");
             Add(Item.Spruce,"Blue spruce",ObjectCategory.Gardening,72,"A layered evergreen with a copper trunk.");
             Add(Item.Fence,"Garden rail",ObjectCategory.Gardening,16,"A single length of painted timber fencing.");

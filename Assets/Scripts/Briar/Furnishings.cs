@@ -113,8 +113,6 @@ namespace Briar {
                         if(item==Item.Spruce) continue;
                         b.Post(Bark,V(0,.907f,0),v*.563f+V(0,1.703f,0),.094f,.055f,8);
                         b.Oval(i%2==0?0x609a47:0x81b742,v*.521f+V(0,1.746f+i*.049f,0),V(.661f,.689f,.657f),sides:12);
-                        b.Oval(Rose,v*1.133f+V(0,1.617f+i*.061f,0),V(.092f,.101f,.096f),sides:10);
-                        b.Oval(0xff7545,v*1.053f+V(0,2.067f+i*.051f,0),V(.112f,.118f,.11f),sides:10);
                     }
                     if(item==Item.BerryTree) b.Oval(Lime,V(0,2.327f,0),V(.812f,.721f,.761f),sides:16);
                     else for(int i=0;i<4;i++) b.Post(i==0?0x25584f:i==1?0x287562:i==2?0x39916f:0x67ab75,

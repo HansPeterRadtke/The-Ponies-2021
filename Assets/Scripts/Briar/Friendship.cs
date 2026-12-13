@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Model.Actions;
+using Model.Ponies;
+using Model.Property;
+using UnityEngine;
+using Util;
+
+namespace Briar {
+    [Serializable]
+    public sealed class Bond {
+        public string other;
+        public int affinity;
+        public long lastVisit;
+    }
+
+    // Each pony remembers its own opinion. Both sides can respond differently.
+    public sealed class Friendship {
+        private readonly Dictionary<Guid,Bond> bonds = new Dictionary<Guid,Bond>();
+        internal Conversation incoming;
+        internal Conversation speaking;
+        private string message;
+        private float expires;
+        private long retryAt;
+
+        public Bond[] Save() => bonds.Values.Select(b=>new Bond {
+            other=b.other, affinity=b.affinity, lastVisit=b.lastVisit
+        }).ToArray();
+
+        public void Load(Bond[] records) {
+            bonds.Clear();
+            if(records==null) return;
+            foreach(var entry in records) {
+                if(entry==null || !Guid.TryParse(entry.other,out var id)) continue;
+                bonds[id]=new Bond {other=id.ToString(),affinity=Mathf.Clamp(entry.affinity,-100,100),
+                    lastVisit=entry.lastVisit};
+            }
+        }
+
+        public int Score(Pony other) => bonds.TryGetValue(other.uuid,out var bond) ? bond.affinity : 0;
+        public string Status(Pony other) {
+            int value=Score(other);
+            return value>=55 ? "Close friends" : value>=20 ? "Friends" : value< -24 ? "Rivals" :
+                value<0 ? "Uneasy" : value>0 ? "Getting closer" : "Housemates";
+        }
+
+        public string Feedback => Time.unscaledTime<expires ? message : null;
+        internal void Say(string text) { message=text; expires=Time.unscaledTime+4f; }
+
+        internal void Remember(Pony other,int amount) {
+            bonds[other.uuid]=new Bond { other=other.uuid.ToString(),
+                affinity=Mathf.Clamp(Score(other)+amount,-100,100),lastVisit=PropertyController.Property.GameTime };
+            Say(other.ponyName+"   "+(amount>0?"+":"")+amount+"     /     "+Status(other));
+        }
+
+        internal bool Listening => incoming!=null && !incoming.finished && !incoming.canceled && incoming.pony;
+        internal void Delay() { retryAt=PropertyController.Property.GameTime+20; }
+        internal bool MayVisit(Pony friend) {
+            var now=PropertyController.Property.GameTime;
+            return now>=retryAt && (!bonds.TryGetValue(friend.uuid,out var b) || now-b.lastVisit>=75);
+        }
+
+        internal void ConsiderVisits(Pony pony,List<PonyAction> actions) {
+            if(pony.needs.Social>.38f || pony.IsWalking || pony.queuedActions.Count!=0 || Listening) return;
+            foreach(var friend in PropertyController.Property.ponies.Values) {
+                if(friend!=pony && MayVisit(friend) && friend.friends.MayVisit(pony) && !friend.IsWalking &&
+                    !friend.friends.Listening && friend.queuedActions.Count==0)
+                    actions.Add(new Conversation("briar.chat",pony,friend));
+            }
+        }
+    }
+
+    public sealed class VisitProvider : ISocialActionProvider {
+        public IEnumerable<SocialAction> GetActions(Pony pony,Pony target) {
+            if(!pony || !target || pony==target) yield break;
+            yield return new Conversation("briar.chat",pony,target);
+            yield return new Conversation("briar.joke",pony,target);
+            yield return new Conversation("briar.praise",pony,target);
+            yield return new Conversation("briar.argue",pony,target);
+            if(target.friends.Score(pony)<0 || pony.friends.Score(target)<0)
+                yield return new Conversation("briar.amends",pony,target);
+            else if(Math.Min(target.friends.Score(pony),pony.friends.Score(target))>=20)
+                yield return new Conversation("briar.trust",pony,target);
+        }
+        public SocialAction LoadAction(string id,Pony pony,Pony target) =>
+            Conversation.Titles.ContainsKey(id) ? new Conversation(id,pony,target) : null;
+    }
+
+    internal sealed class Conversation : SocialAction {
+        internal static readonly Dictionary<string,string> Titles = new Dictionary<string,string> {
+            {"briar.chat","Chat"}, {"briar.joke","Tell a joke"}, {"briar.praise","Compliment"},
+            {"briar.argue","Disagree"}, {"briar.amends","Apologize"}, {"briar.trust","Confide"}
+        };
+
+        internal Conversation(string id,Pony from,Pony to) : base(id,from,to,Titles[id]) {}
+        public override int AutonomyScore => identifier=="briar.chat" ?
+            Mathf.RoundToInt((.5f-pony.needs.Social)*150) : 0;
+
+        private bool Stop(string reason) {
+            if(trigger!=PonyActionTrigger.FreeWill) pony.friends.Say(reason);
+            pony.friends.Delay();
+            return true;
+        }
+
+        public override bool Tick() {
+            if(canceled || pony==target) return true;
+            if(tickCount>28) return Stop("Try again when there is more space.");
+            var listener=target.friends;
+            if(trigger!=PonyActionTrigger.FreeWill && target.currentAction?.identifier=="seatSit" &&
+                target.currentAction.trigger==PonyActionTrigger.FreeWill && target.queuedActions.Count==1 &&
+                target.currentAction.IsIdle) target.currentAction.Cancel();
+            if((listener.Listening && listener.incoming!=this) || target.IsWalking || target.queuedActions.Count!=0) {
+                if(listener.incoming==this || trigger==PonyActionTrigger.FreeWill || tickCount>=7)
+                    return Stop(target.ponyName+" is busy. Try again in a moment.");
+                return false;
+            }
+            // Reserve an idle listener only. A new player order always takes precedence.
+            listener.incoming=this;
+            var lot=PropertyController.Property;
+            var choices=new List<Vector2Int>(4);
+            var there=target.TilePosition;
+            for(int i=1;i<=4;i++) {
+                var dir=(ObjectRotation)i;
+                var gap=there.GetNeighbourTile(dir);
+                var tile=gap.GetNeighbourTile(dir);
+                if(lot.CanPassBorder(there,gap) && lot.CanPassBorder(gap,tile)) choices.Add(tile);
+            }
+            if(choices.Count==0) return Stop("Leave two clear tiles beside "+target.ponyName+".");
+            if(!pony.WalkToClosest(choices)) {
+                if(pony.WalkingFailed) return Stop("No clear path to "+target.ponyName+".");
+                return false;
+            }
+            if(pony.IsWalking) return false;
+            target.Rotation=there.GetDirectionTo(there+(pony.TilePosition-there)/2);
+            pony.Rotation=target.Rotation.Inverse();
+            pony.friends.speaking=listener.speaking=this;
+            int stage=data.GetInt("exchange",0)+1;
+            data.Put("exchange",stage);
+            if(stage<7) return false;
+            bool disagreement=identifier=="briar.argue";
+            bool trust=identifier=="briar.trust";
+            int first=disagreement?-7:trust?14:identifier=="briar.amends"?10:6;
+            int second=disagreement?-14:identifier=="briar.praise"?12:trust?16:identifier=="briar.amends"?15:8;
+            pony.friends.Remember(target,first);
+            listener.Remember(pony,second);
+            pony.needs.Social+=disagreement?.035f:trust?.26f:.16f;
+            target.needs.Social+=disagreement?-.09f:trust?.25f:.14f;
+            if(identifier=="briar.joke") { pony.needs.Fun+=.11f; target.needs.Fun+=.14f; }
+            if(disagreement) target.needs.Fun-=.06f;
+            return true;
+        }
+
+        protected override void OnFinish() {
+            if(pony && pony.friends.speaking==this) pony.friends.speaking=null;
+            if(!target) return;
+            if(target.friends.speaking==this) target.friends.speaking=null;
+            if(target.friends.incoming==this) target.friends.incoming=null;
+        }
+    }
+}

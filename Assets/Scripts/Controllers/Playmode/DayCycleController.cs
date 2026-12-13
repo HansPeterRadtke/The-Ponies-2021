@@ -9,17 +9,6 @@ public class DayCycleController:SingletonMonoBehaviour<DayCycleController> {
 
     private float currentTime;
 
-    private float fHoursBeforeMidnight;
-    private float fHoursAfterMidnight;
-    private float nightTime;
-    private float dayTime;
-
-    private float fSunrisePhase;
-    private float fNoonPhase;
-    
-    private float xRot;
-    private float yRot;
-    
     private Material skyboxMaterial;
 
     [System.Serializable]
@@ -61,17 +50,16 @@ public class DayCycleController:SingletonMonoBehaviour<DayCycleController> {
     public LightSettings autumnSettings;
     public LightSettings winterSettings;
 
-    private float sunriseShadowStrength = 0.3f;
-    private float dayShadowStrength = 0.45f;
-    private float sunsetShadowStrength = 0.4f;
-    private float nightShadowStrength = 0.25f;
-
     public GameObject sunriseParticle;
     public GameObject dayParticle;
     public GameObject sunsetParticle;
     public GameObject nightParticle;
 
-    public float fadeTime = 5.0f;
+    public int Preview { get; private set; }
+    public float Daylight { get; private set; } = 1f;
+    public string Caption => Preview==0 ? "Clock  L" : Preview==1 ? "Sunset  L" :
+        Preview==2 ? "Night  L" : "Noon  L";
+    public void NextLight() { Preview=(Preview+1)%4; }
 
     [HideInInspector] public Timeset currTimeset;
     [HideInInspector] public Seasons currSeason;
@@ -99,74 +87,20 @@ public class DayCycleController:SingletonMonoBehaviour<DayCycleController> {
         currentSettings = springSettings;
     }
 
-    private void UpdateTime() {
-        float hour = TimeController.Instance.GetHourOfDay();
-        float minute = TimeController.Instance.GetMinuteOfHour();
-
-        currentTime = hour + minute / 60;
-    }
-
     private void Update() {
-        UpdateTime();
-
         UpdateSeasons();
-        UpdateTimeset();
+        var s=currentSettings;
+        currentTime=TimeController.Instance.GetHourOfDay()+TimeController.Instance.GetMinuteOfHour()/60f;
+        if(Preview==1) currentTime=Mathf.Lerp(s.startingSunset,s.startingNight,.45f);
+        if(Preview==2) currentTime=0;
+        if(Preview==3) currentTime=s.startingDay;
+
+        // Half-open intervals also cover exact season boundaries without toggling every frame.
+        currTimeset=currentTime<s.startingSunrise || currentTime>=s.startingNight ? Timeset.NIGHT :
+            currentTime<s.endingSunrise ? Timeset.SUNRISE :
+            currentTime<s.startingDay ? Timeset.SUNRISEENDING :
+            currentTime<s.startingSunset ? Timeset.DAY : Timeset.SUNSET;
         SetLightAndParticles();
-        UpdateSunAndMoon();
-    }
-
-    private void UpdateSunAndMoon() {
-
-        if (currentTime < currentSettings.startingSunrise || currentTime > currentSettings.startingNight) {
-            if (currentTime < 24 && currentTime > currentSettings.startingNight) {
-                nightTime = currentTime - currentSettings.startingNight;
-                xRot = Mathf.Lerp(0f, 90f, nightTime / fHoursBeforeMidnight);
-                yRot = Mathf.Lerp(180f, 270f, nightTime / fHoursBeforeMidnight);
-            } else if (currentTime < currentSettings.startingSunrise) {
-                xRot = Mathf.Lerp(90f, 180f, currentTime / fHoursAfterMidnight);
-                yRot = Mathf.Lerp(270f, 360f, currentTime / fHoursAfterMidnight);
-            }
-            
-        } else {
-            if (currentTime > currentSettings.startingSunrise && currentTime < currentSettings.startingDay) {
-                dayTime = currentTime - currentSettings.startingSunrise;
-                xRot = Mathf.Lerp(0f, 90f, dayTime / fSunrisePhase);
-                yRot = xRot;
-            } else if (currentTime > currentSettings.startingDay) {
-                dayTime = currentTime - currentSettings.startingDay;
-                xRot = Mathf.Lerp(90f, 180f, dayTime / fNoonPhase);
-                yRot = xRot;
-            }
-        }
-        dirLight.transform.localRotation = Quaternion.Euler(xRot, yRot, 0);
-    }
-
-    private void UpdateTimeset() {
-        if (currentTime >= currentSettings.startingSunrise && currentTime <= currentSettings.endingSunrise &&
-            currTimeset != Timeset.SUNRISE) {
-            SetCurrentTimeset(Timeset.SUNRISE);
-        } else if (currentTime >= currentSettings.endingSunrise && currentTime <= currentSettings.startingDay &&
-            currTimeset != Timeset.SUNRISEENDING) {
-            SetCurrentTimeset(Timeset.SUNRISEENDING);
-        } else if (currentTime >= currentSettings.startingDay && currentTime <= currentSettings.startingSunset &&
-            currTimeset != Timeset.DAY) {
-            SetCurrentTimeset(Timeset.DAY);
-        } else if (currentTime >= currentSettings.startingSunset && currentTime <= currentSettings.startingNight &&
-            currTimeset != Timeset.SUNSET) {
-            SetCurrentTimeset(Timeset.SUNSET);
-        } else if (currentTime >= currentSettings.startingNight ||
-            currentTime <= currentSettings.startingSunrise && currTimeset != Timeset.NIGHT) {
-            SetCurrentTimeset(Timeset.NIGHT);
-        }
-
-        if ((24 - currentSettings.startingNight) > 0 && 24 - currentSettings.startingNight < 12) {
-            fHoursBeforeMidnight = 24 - currentSettings.startingNight;
-        }
-
-        fHoursAfterMidnight = currentSettings.startingSunrise;
-
-        fSunrisePhase = ((24 - currentSettings.startingSunrise) - (24 - currentSettings.startingDay));
-        fNoonPhase = ((24 - currentSettings.startingDay) - (24 - currentSettings.startingNight));
     }
 
     private void UpdateSeasons() {
@@ -195,47 +129,48 @@ public class DayCycleController:SingletonMonoBehaviour<DayCycleController> {
         currSeason = currentSeason;
     }
 
-    private void SetCurrentTimeset(Timeset currTime) {
-        currTimeset = currTime;
-    }
-    
-    private void SetLightAndParticles() {
+    private static float Ease(float a,float b,float value) =>
+        Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,value));
 
-        switch (currTimeset) {
-            case Timeset.SUNRISE:
-                UpdateAll(currentSettings.sunriseLightIntensity, currentSettings.sunriseLightColor, sunriseShadowStrength, currentSettings.sunriseSkyTintColor);
-                break;
-            case Timeset.SUNRISEENDING:
-                UpdateAll(currentSettings.endingSunriseLightIntensity, currentSettings.dayLightColor, sunriseShadowStrength, currentSettings.daySkyTintColor);
-                break;
-            case Timeset.DAY:
-                UpdateAll(currentSettings.dayLightIntensity, currentSettings.dayLightColor, dayShadowStrength, currentSettings.daySkyTintColor);
-                break;
-            case Timeset.SUNSET:
-                UpdateAll(currentSettings.sunsetLightIntensity, currentSettings.sunsetLightColor, sunsetShadowStrength, currentSettings.sunsetSkyTintColor);
-                break;
-            case Timeset.NIGHT:
-                UpdateAll(currentSettings.nightLightIntensity, currentSettings.moonNightLightColor, nightShadowStrength, currentSettings.nightSkyTintColor);
-                break;
-            default:
-                UpdateAll(currentSettings.dayLightIntensity, currentSettings.dayLightColor, dayShadowStrength, currentSettings.daySkyTintColor);
-                break;
-        }
+    private void SetLightAndParticles() {
+        var s=currentSettings;
+        float h=currentTime;
+        float morning=Ease(s.startingSunrise-.9f,s.endingSunrise,h);
+        float evening=Ease(s.startingSunset,s.startingNight+.12f,h);
+        float sunset=Ease(s.startingSunset-1.6f,s.startingSunset+.5f,h)*(1-Ease(s.startingSunset+.5f,s.startingNight,h));
+        float dawn=Ease(s.startingSunrise-1,s.startingSunrise+.6f,h)*(1-Ease(s.startingSunrise+.6f,s.endingSunrise+1,h));
+        Daylight=morning*(1-evening);
+        var air=Color.Lerp(new Color(.43f,.48f,.73f),new Color(.97f,1f,1.04f),Daylight);
+        air=Color.Lerp(air,new Color(.89f,.68f,.78f),sunset*.77f+dawn*.43f);
+        Shader.SetGlobalVector("_OrchardAir",new Vector4(air.r,air.g,air.b,1));
+        RenderSettings.ambientLight=Color.Lerp(new Color(.14f,.155f,.29f),new Color(.33f,.336f,.376f),Daylight);
+        float arc=Mathf.InverseLerp(s.startingSunrise,s.startingNight,h);
+        float altitude=17f+52f*Mathf.Sin(arc*Mathf.PI);
+        float yaw=Mathf.Lerp(-43,126,arc);
+        // Keep the moon above the horizon through the midnight rollover.
+        float nightProgress=(h<s.startingSunrise ? h+24 : h)-s.startingNight;
+        float moon=Mathf.Clamp01(nightProgress/(24-s.startingNight+s.startingSunrise));
+        if(currTimeset==Timeset.NIGHT) { altitude=17+44*Mathf.Sin(moon*Mathf.PI); yaw=Mathf.Lerp(126,317,moon); }
+        dirLight.transform.localRotation=Quaternion.Euler(altitude,yaw,0);
+        dirLight.color=Color.Lerp(new Color(.50f,.56f,1f),s.dayLightColor,Daylight);
+        dirLight.color=Color.Lerp(dirLight.color,s.sunriseLightColor,dawn);
+        dirLight.color=Color.Lerp(dirLight.color,new Color(1f,.49f,.24f),sunset);
+        dirLight.intensity=Mathf.Lerp(.49f,s.dayLightIntensity,Daylight)+.18f*(sunset+dawn);
+        dirLight.shadowStrength=Mathf.Lerp(.37f,.58f,Daylight);
+        dirLight.shadowNormalBias=.28f;
+        dirLight.shadowBias=.032f;
+        var sky=Color.Lerp(s.nightSkyTintColor,s.daySkyTintColor,Daylight);
+        sky=Color.Lerp(Color.Lerp(sky,s.sunriseSkyTintColor,dawn),s.sunsetSkyTintColor,sunset);
+        skyboxMaterial.SetColor(TintProperty,sky);
         SetTimesetParticleActive(sunriseParticle, currTimeset == Timeset.SUNRISE || currTimeset == Timeset.SUNRISEENDING);
         SetTimesetParticleActive(dayParticle, currTimeset == Timeset.DAY);
         SetTimesetParticleActive(sunsetParticle, currTimeset == Timeset.SUNSET);
         SetTimesetParticleActive(nightParticle, currTimeset == Timeset.NIGHT);
     }
 
-    private void UpdateAll(float sunIntensity, Color sunLightColor, float shadowStrength, Color skyTint) {
-        // Light
-        dirLight.intensity = Mathf.Lerp(dirLight.intensity, sunIntensity, Time.unscaledDeltaTime / fadeTime);
-        dirLight.color = Color.Lerp(dirLight.color, sunLightColor, Time.unscaledDeltaTime / fadeTime);
-        dirLight.shadowStrength = Mathf.Lerp(dirLight.shadowStrength, shadowStrength, Time.unscaledDeltaTime / fadeTime);
-
-        // Skybox settings
-        skyboxMaterial.SetColor(TintProperty,
-            Color.Lerp(skyboxMaterial.GetColor(TintProperty), skyTint, Time.unscaledDeltaTime / fadeTime));
+    private void OnDestroy() {
+        if(skyboxMaterial) Destroy(skyboxMaterial);
+        Shader.SetGlobalVector("_OrchardAir",Vector4.zero);
     }
 
     private void SetTimesetParticleActive(GameObject currParticles, bool active) {

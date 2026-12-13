@@ -7,7 +7,10 @@ namespace Briar {
     // All four feet use distance travelled, so walking remains synchronized at every game speed.
     public sealed class MeadowPony : MonoBehaviour {
         private Pony pony;
-        private Transform body, head, tail, eyes;
+        private Transform root, body, head, tail, eyes, blink, words;
+        private readonly Transform[] ears = new Transform[2], hooves = new Transform[4];
+        private float sleep, soak, chat;
+        private Quaternion heading;
         private readonly Transform[] legs = new Transform[4];
         private readonly Transform[] fetlocks = new Transform[4];
         private Vector3 previous;
@@ -52,7 +55,9 @@ namespace Briar {
             int lockColor = sunny ? 0xad4740 : 0x42537a;
             int iris = sunny ? 0x128787 : 0xb36926;
             int scarf = sunny ? 0x0fa69d : 0xef5262;
-            body = Part(model,id+" barrel",Vector3.zero,b => {
+            root = new GameObject("Pose").transform;
+            root.SetParent(model,false);
+            body = Part(root,id+" barrel",Vector3.zero,b => {
                 b.Oval(coat,V(0,.646f,-.04f),V(.31f,.293f,.508f),sides:22);
                 b.Oval(coat,V(0,.68f,-.307f),V(.308f,.302f,.301f),sides:20);
                 b.Oval(coat,V(0,.84f,.265f),V(.236f,.415f,.238f),24,sides:20);
@@ -78,8 +83,6 @@ namespace Briar {
                 b.Oval(Cream,V(0,-.074f,.287f),V(.085f,.218f,.067f),16);
                 b.Oval(sunny?0xffca94:0xd9dfe0,V(0,-.127f,.258f),V(.236f,.174f,.212f),14,sides:20);
                 for (int s=-1;s<=1;s+=2) {
-                    b.Oval(coat,V(s*.198f,.304f,-.055f),V(.092f,.194f,.078f),-12,0,-s*19);
-                    b.Oval(0xe69780,V(s*.208f,.335f,.008f),V(.05f,.117f,.023f),-12,0,-s*19);
                     b.Oval(Boot,V(s*.116f,-.102f,.432f),V(.024f,.018f,.015f),0,s*21,s*22,10);
                     b.Oval(shade,V(s*.269f,-.095f,.183f),V(.055f,.022f,.018f),0,s*49);
                     for (int j=0;j<3;j++)
@@ -105,6 +108,23 @@ namespace Briar {
                     b.Oval(0x1ffffff,V(s*.273f,-.035f,.267f),V(.012f,.012f,.012f),sides:8);
                 }
             });
+            blink=Part(head,id+" resting",V(0,.026f,0),b=>{
+                for(int sign=-1;sign<=1;sign+=2) {
+                    var q=Quaternion.Euler(0,sign*44,0);
+                    var center=V(sign*.223f,0,.259f);
+                    for(int i=-2;i<2;i++)
+                        b.Post(Ink,center+q*V(i*.048f,i*i*.007f,0),
+                            center+q*V((i+1)*.048f,(i+1)*(i+1)*.007f,0),.012f,.012f,8);
+                }
+            });
+            blink.gameObject.SetActive(false);
+            for(int i=0;i<2;i++) {
+                int s=i==0?-1:1;
+                ears[i]=Part(head,id+" ear "+s,V(s*.168f,.217f,-.055f),b=>{
+                    b.Oval(coat,V(s*.03f,.087f,0),V(.092f,.194f,.078f),-12,0,-s*19);
+                    b.Oval(0xe69780,V(s*.04f,.118f,.063f),V(.05f,.117f,.023f),-12,0,-s*19);
+                });
+            }
             tail = Part(body,id+" tail",V(0,.787f,-.476f),b => {
                 b.Oval(hair,V(0,-.046f,-.145f),V(.129f,.16f,.246f),-24);
                 b.Oval(hair,V(0,-.249f,-.32f),V(.16f,.293f,.16f),22);
@@ -114,14 +134,16 @@ namespace Briar {
             for (int i=0;i<4;i++) {
                 bool rear = i>=2;
                 float z = rear ? -.31f : .226f;
-                legs[i] = Part(model,id+(rear?" haunch":" shoulder"),V(i%2==0?-.158f:.158f,.64f,z),b => {
+                legs[i] = Part(root,id+(rear?" haunch":" shoulder"),V(i%2==0?-.158f:.158f,.64f,z),b => {
                     b.Oval(coat,V(0,-.09f,0),V(.13f,.238f,rear?.158f:.124f),rear?-9:0);
                     b.Post(coat,V(0,-.342f,0),V(0,-.125f,0),.079f,.111f);
                 });
                 fetlocks[i] = Part(legs[i],id+" sock",V(0,-.298f,0),b => {
                     b.Post(Cream,V(0,-.23f,0),V(0,-.004f,0),.102f,.082f);
-                    b.Post(Boot,V(0,-.342f,.022f),V(0,-.214f,0),.122f,.092f);
                     b.Post(shade,V(0,-.225f,0),V(0,-.188f,0),.101f,.096f);
+                });
+                hooves[i]=Part(fetlocks[i],id+" hoof",V(0,-.217f,0),b=>{
+                    b.Post(Boot,V(0,-.125f,.022f),V(0,.006f,0),.122f,.092f);
                 });
             }
             clock = sunny ? 0 : 1.7f;
@@ -142,7 +164,18 @@ namespace Briar {
             flag.rotation = Quaternion.Euler(30,45,0);
         }
 
-        private void Start() { previous = transform.position; }
+        private void Start() {
+            previous=transform.position;
+            heading=root.parent.rotation;
+            if(!pony) return;
+            words=Part(transform,"Conversation",Vector3.zero,b=>{
+                b.Oval(0x1fff9dc,Vector3.zero,V(.295f,.174f,.067f),sides:20);
+                b.Post(0x1fff9dc,V(-.12f,-.201f,0),V(-.059f,-.10f,0),.009f,.084f);
+                for(int i=-1;i<=1;i++) b.Oval(0x1a45140,V(i*.103f,0,-.066f),V(.032f,.033f,.021f),sides:8);
+            });
+            words.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            words.gameObject.SetActive(false);
+        }
 
         internal RenderTexture Portrait() {
             if (portrait && portrait.IsCreated()) return portrait;
@@ -174,37 +207,161 @@ namespace Briar {
             if (portrait) Destroy(portrait);
         }
 
-        private void LateUpdate() {
-            float dt = Time.deltaTime;
-            clock += pony ? dt : Time.unscaledDeltaTime;
-            float travel = Vector3.Distance(previous,transform.position);
-            previous = transform.position;
-            bool walking = travel > .0001f && travel <= 3.1f*dt;
-            if (walking) stride += travel * 6.5f;
-            moving = Mathf.MoveTowards(moving, walking ? 1 : 0,dt*12);
-            var use = pony ? pony.currentAction as Model.Actions.ObjectAction : null;
-            bool engaged = use != null && use.target && !pony.IsWalking && use.target.users.Contains(pony);
-            string action = engaged ? use.identifier : null;
-            float lift = action=="singleBedSleep" || action=="seatSit" || action=="toiletUse" ? .19f : 0;
-            float dance = action=="stereoDance" ? Mathf.Sin(clock*9.6f) : 0;
-            crouch = Mathf.MoveTowards(crouch,lift,dt*1.6f);
-            float fold = Mathf.Clamp01(crouch*10);
-            float bob = .013f*Mathf.Sin(2.7f*clock) + .038f*moving*Mathf.Abs(Mathf.Cos(stride));
-            body.localPosition = V(.045f*dance,crouch+bob+.067f*Mathf.Abs(dance),0);
-            body.localRotation = Quaternion.Euler(0,0,dance*9);
-            head.localRotation = Quaternion.Euler(5+3*Mathf.Sin(2*clock)+fold*12+12*Mathf.Abs(dance),8*Mathf.Sin(clock*1.7f),3*Mathf.Sin(clock));
-            tail.localRotation = Quaternion.Euler(-7+6*Mathf.Cos(clock*2.7f),15*Mathf.Sin(clock*2.5f),0);
-            eyes.localScale = V(1,Mathf.Clamp(Mathf.Abs((clock%3.73f)-3.5f)*13,.05f,1),1);
-            for (int i=0;i<4;i++) {
-                float phase = stride + (i==0 || i==3 ? 0 : Mathf.PI);
-                float bend = Mathf.Max(0,Mathf.Cos(phase))*moving;
-                float step = Mathf.Sin(phase)*moving+dance*(i%2==0?1:-1)*.86f;
-                float knee = (i<2?31:-25)*bend;
-                legs[i].localRotation = Quaternion.Euler(25*step-knee*.5f+(i<2?-55:55)*fold,0,0);
-                legs[i].localPosition = V(legs[i].localPosition.x,.64f-.056f*step*step+.077f*bend+crouch,legs[i].localPosition.z);
-                fetlocks[i].localRotation = Quaternion.Euler(knee+(i<2?79:-79)*fold,0,0);
+        // Plant each diagonal pair for half a stride. The joint solution keeps the flat
+        // part of the hoof on the floor while the knee and hock bend in opposite directions.
+        private void PoseLeg(int i,float dance,float fold,float rest) {
+            float phase=Mathf.Repeat(stride+(i==0 || i==3 ? 0 : .5f),1);
+            float swing=Mathf.Max(0,(phase-.5f)*2);
+            float z=(phase<.5f ? .241f-phase*.964f : Mathf.SmoothStep(-.241f,.241f,swing))*moving;
+            float lift=.136f*Mathf.Sin(Mathf.PI*swing)*moving;
+            float hip=.638f-.072f*moving+crouch+.039f*Mathf.Abs(dance);
+            const float upper=.298f,lower=.217f;
+            float y=hip-crouch-.125f-lift;
+            float d=Mathf.Clamp(Mathf.Sqrt(y*y+z*z),.086f,upper+lower);
+            float bend=Mathf.Acos(Mathf.Clamp((d*d-upper*upper-lower*lower)/(2*upper*lower),-1f,1f));
+            if(i>=2) bend=-bend;
+            float forward=Mathf.Atan2(-z,y)-Mathf.Atan2(lower*Mathf.Sin(bend),upper+lower*Mathf.Cos(bend));
+            float turn=forward*Mathf.Rad2Deg+18*dance*(i%2==0?1:-1);
+            float knee=bend*Mathf.Rad2Deg;
+            turn=Mathf.Lerp(turn,i<2?-55:55,fold);
+            knee=Mathf.Lerp(knee,i<2?79:-79,fold);
+            turn=Mathf.Lerp(turn,i<2?-68:68,rest);
+            knee=Mathf.Lerp(knee,i<2?122:-122,rest);
+            legs[i].localRotation=Quaternion.Euler(turn,0,0);
+            legs[i].localPosition=V(legs[i].localPosition.x,hip,legs[i].localPosition.z);
+            fetlocks[i].localRotation=Quaternion.Euler(knee,0,0);
+            hooves[i].localRotation=Quaternion.Euler(-(turn+knee)*(1-fold),0,0);
+        }
+
+        private Transform blanket, suds, pages;
+        private void Read(bool reading) {
+            if(reading && !pages) {
+                pages=Part(root,"Open book",V(0,.847f,.928f),b=>{
+                    for(int i=-1;i<=1;i+=2) {
+                        var center=V(i*.106f,0,0);
+                        b.Box(0x65313b,center,V(.219f,.03f,.266f),.01f,roll:i*14);
+                        b.Box(Cream,center+Vector3.up*.03f,V(.197f,.032f,.241f),.009f,roll:i*14);
+                        for(int j=0;j<4;j++) b.Box(0x724d42,center+V(0,.047f,j*.045f-.067f),
+                            V(.137f,.005f,.008f),.002f,roll:i*14);
+                    }
+                });
             }
-            if (pony) pony.indicator.transform.localPosition = V(.5f,2.095f+bob+.045f*Mathf.Sin(clock*3),.5f);
+            if(!pages) return;
+            if(pages.gameObject.activeSelf!=reading) pages.gameObject.SetActive(reading);
+            if(reading) pages.localRotation=Quaternion.Euler(-32,0,Mathf.Sin(clock*2)*4);
+        }
+        private readonly Transform[] bubbles=new Transform[7];
+
+        private void RestDetails(bool asleep,bool bathing) {
+            if(asleep && !blanket) {
+                blanket=Part(root,"Patchwork cover",Vector3.zero,b=>{
+                    for(int i=0;i<8;i++) {
+                        float z=-.811f+i*.119f;
+                        float crest=.53f-.11f*Mathf.Cos(i*.79f);
+                        int main=i==6?0xffdda3:i%2==0?0x449a98:0x328586;
+                        for(int j=0;j<12;j++) {
+                            float t=Mathf.PI*(j+.5f)/12;
+                            float x=.46f*Mathf.Cos(t), y=crest*Mathf.Sin(t);
+                            float roll=Mathf.Atan2(-crest*Mathf.Cos(t),.46f*Mathf.Sin(t))*Mathf.Rad2Deg;
+                            b.Box(main,V(x,.711f+y,z),V(.183f,.061f,.134f),.021f,roll:roll);
+                        }
+                    }
+                });
+            }
+            if(blanket) blanket.gameObject.SetActive(asleep);
+            if(bathing && !suds) {
+                suds=Part(root,"Foam",Vector3.zero,b=>{
+                    for(int j=0;j<38;j++) {
+                        float a=j*Mathf.PI*2/38;
+                        var p=V(.37f*Mathf.Cos(a),.643f+(j%3)*.035f,.319f*Mathf.Sin(a));
+                        b.Oval(j%2==0?0xb7e6f4:0xf7fbf4,p,Vector3.one*(.076f+.017f*(j%4)),sides:10);
+                    }
+                });
+                for(int i=0;i<bubbles.Length;i++) bubbles[i]=Part(suds,"Floating soap",Vector3.zero,b=>{
+                    b.Oval(0x9bdde3,Vector3.zero,Vector3.one*.054f,sides:10);
+                    b.Oval(0x1ffffff,V(.023f,.031f,-.031f),Vector3.one*.012f,sides:8);
+                });
+            }
+            if(suds) suds.gameObject.SetActive(bathing);
+            if(bathing) for(int i=0;i<bubbles.Length;i++) {
+                float t=Mathf.Repeat(i*.291f+clock*.45f,1);
+                bubbles[i].localPosition=V(.42f*Mathf.Cos(i*7.8f+t),.64f+t*.68f,.36f*Mathf.Sin(i*7.8f+t));
+                bubbles[i].localScale=Vector3.one*Mathf.Sin(Mathf.PI*t);
+            }
+            for(int i=0;i<4;i++) {
+                bool visible=!bathing && !asleep;
+                if(legs[i].gameObject.activeSelf!=visible) legs[i].gameObject.SetActive(visible);
+            }
+            if(tail.gameObject.activeSelf==bathing) tail.gameObject.SetActive(!bathing);
+        }
+
+        internal Vector3 Hoof(int index) => hooves[index].position;
+
+        private void LateUpdate() {
+            float dt=pony ? Time.deltaTime : Time.unscaledDeltaTime;
+            clock+=dt;
+            float travel=Vector3.Distance(previous,transform.position);
+            previous=transform.position;
+            bool walking=travel>.0001f && travel<=3.1f*dt && pony && pony.currentAction!=null;
+            if(walking) stride=Mathf.Repeat(stride+travel/.964f,1);
+            moving=Mathf.MoveTowards(moving,walking?1:0,dt*13);
+            var use=pony ? pony.currentAction as Model.Actions.ObjectAction : null;
+            bool engaged=use!=null && use.target && !pony.IsWalking && use.target.users.Contains(pony);
+            string action=engaged?use.identifier:null;
+            bool sleeping=action=="singleBedSleep";
+            bool reading=action=="briar.read";
+            Read(reading);
+            bool bathing=action=="bathUse";
+            bool sitting=action=="seatSit" || action=="toiletUse";
+            sleep=Mathf.MoveTowards(sleep,sleeping?1:0,dt*2);
+            soak=Mathf.MoveTowards(soak,bathing?1:0,dt*2);
+            float dance=action=="stereoDance" ? Mathf.Sin(clock*9.6f) : 0;
+            crouch=Mathf.MoveTowards(crouch,sitting?.19f:sleeping?.31f:0,dt*1.6f);
+            float fold=Mathf.Clamp01(crouch*10+soak);
+            var talk=pony ? pony.friends.speaking : null;
+            bool myTurn=talk!=null && ((talk.data.GetInt("exchange",0)%2==1)==(talk.pony==pony));
+            chat=Mathf.MoveTowards(chat,myTurn?1:0,dt*6);
+
+            var direction=root.parent.rotation;
+            Vector3 offset=Vector3.zero;
+            if(pony) RestDetails(sleeping,bathing);
+            if(sleeping) {
+                var bed=use.target.Model;
+                direction=bed.rotation*Quaternion.Euler(0,180,0);
+                offset=bed.position+bed.forward*.164f-root.parent.position;
+            } else if(bathing) direction=use.target.Model.rotation;
+            heading=Quaternion.RotateTowards(heading,direction,dt*480);
+            root.rotation=heading;
+            root.position=root.parent.position+offset;
+            float nod=Mathf.Sin(7.7f*clock)*chat;
+            float bob=.013f*Mathf.Sin(2.7f*clock)+.039f*moving*Mathf.Abs(Mathf.Cos(stride*Mathf.PI*2));
+            body.localPosition=V(.045f*dance,crouch+bob+.067f*Mathf.Abs(dance)-.056f*moving-.04f*soak,.387f*soak);
+            body.localRotation=Quaternion.Euler(sleep*5-34*soak,0,dance*9+sleep*5);
+            head.localPosition=V(0,1.224f-sleep*.393f+.019f*nod,.42f+.044f*chat);
+            head.localRotation=Quaternion.Euler(5+(reading?21:0)+3*Mathf.Sin(2*clock)+fold*12+18*soak+12*Mathf.Abs(dance)+nod*8,
+                8*Mathf.Sin(clock*1.7f)+sleep*27,3*Mathf.Sin(clock)-sleep*15+chat*5);
+            tail.localRotation=Quaternion.Euler(-7+6*Mathf.Cos(clock*2.7f),15*Mathf.Sin(clock*2.5f)+69*sleep,0);
+            for(int i=0;i<2;i++) {
+                float twitch=Mathf.Pow(Mathf.Max(0,Mathf.Sin(clock*2.5f+i*2)),13);
+                ears[i].localRotation=Quaternion.Euler(-12*twitch-24*sleep,19*twitch,(i==0?1:-1)*(twitch*18+sleep*29));
+            }
+            float open=Mathf.Clamp01(Mathf.Abs(clock%3.73f-3.5f)*13)*(1-sleep);
+            eyes.localScale=V(1,Mathf.Max(.035f,open),1);
+            if(blink.gameObject.activeSelf!=(open<.16f)) {
+                blink.gameObject.SetActive(open<.16f);
+                eyes.gameObject.SetActive(open>=.16f);
+            }
+            for(int i=0;i<4;i++) PoseLeg(i,dance,fold,sleep);
+            if(!pony) return;
+            pony.indicator.transform.localPosition=V(.5f,2.095f+bob+.045f*Mathf.Sin(clock*3),.5f);
+            if(words.gameObject.activeSelf!=myTurn) words.gameObject.SetActive(myTurn);
+            if(myTurn && Camera.main) {
+                var cam=Camera.main.transform;
+                words.rotation=cam.rotation;
+                var partner=talk.pony==pony ? talk.target : talk.pony;
+                float side=Mathf.Sign(Vector3.Dot(root.position-partner.model.position,cam.right));
+                words.position=root.position+Vector3.up*(2.13f+.021f*nod)+cam.right*(pony.IsSelected?.59f*side:0);
+            }
         }
     }
 }

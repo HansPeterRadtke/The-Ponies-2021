@@ -7,7 +7,7 @@ namespace UI {
 // The public HUD keeps the original button bindings but ships flat placeholder sprites.
 // Keep mod-provided stairs accessible and put the spare slot to use on one-floor lots.
 internal static class PlaceholderHud {
-    private static readonly Color32 Idle = new Color32(42, 91, 96, 255);
+    private static readonly Color32 Idle = new Color32(43, 102, 105, 255);
     private static readonly Color32 Highlight = new Color32(10, 136, 128, 255);
     private const string Caption = "Control caption";
 
@@ -110,7 +110,7 @@ internal static class PlaceholderHud {
 
     internal static void Style(Button button) {
         button.transition = Selectable.Transition.ColorTint;
-        button.image.sprite = null;
+        Briar.OrchardUI.Round(button.image);
         button.image.color = Color.white;
         var colors = button.colors;
         colors.normalColor = Idle;

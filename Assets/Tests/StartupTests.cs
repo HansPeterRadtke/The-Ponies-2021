@@ -359,6 +359,145 @@ namespace ThePonies.Tests {
             clock.SetSpeed(1);
         }
 
+        private static IEnumerator OpenFreshCottage() {
+            if (new PropertyLoader().PropertyExists(0))
+                Assert.Ignore("The starter lot already has a save. Run in a clean checkout.");
+            yield return SceneManager.LoadSceneAsync("LoadScreen");
+            yield return WaitForScene("PropertyScene");
+            Object.FindAnyObjectByType<PropertyMenuController>().lotButtons[0].onClick.Invoke();
+            yield return WaitForScene("GameSceneTest");
+            Assets.Scripts.Controllers.TimeController.Instance.SetSpeed(0);
+        }
+
+        [UnityTest]
+        public IEnumerator ConversationsAreMutualCancelableAndSaved() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var actor = HouseholdController.Instance.selectedPony;
+            var peer = lot.ponies.Values.First(p => p != actor);
+            actor.TilePosition = new Vector2Int(6, 6);
+            peer.TilePosition = new Vector2Int(8, 6);
+            PonyAction Choose(string id) => peer.GetActions(actor, false).Single(a => a.identifier == "briar." + id);
+            void Perform(string id) {
+                var visit = Choose(id);
+                actor.QueueActionFirst(visit);
+                for (int i = 0; i < 7; i++) actor.OnTick();
+                Assert.IsTrue(visit.finished);
+            }
+            Assert.IsFalse(actor.GetActions(actor, false).Any(a => a is SocialAction));
+            var chat = Choose("chat");
+            actor.QueueActionFirst(chat);
+            actor.OnTick();
+            var savedAction = actor.GetGamePonyData().actionQueue.Single();
+            var restored = (SocialAction) ActionManager.LoadFromData(actor, savedAction, lot);
+            Assert.AreSame(peer, restored.target);
+            Assert.AreEqual(1, restored.data.GetInt("exchange", -1));
+            actor.CancelAction(chat);
+            actor.OnTick();
+            Assert.AreEqual(0, actor.friends.Score(peer));
+            float before = peer.needs.Fun;
+            Perform("joke");
+            Assert.Greater(peer.needs.Fun, before);
+            Assert.AreEqual(6, actor.friends.Score(peer));
+            Assert.AreEqual(8, peer.friends.Score(actor));
+            Perform("argue");
+            Assert.Less(peer.friends.Score(actor), 0);
+            Perform("amends");
+            Perform("praise");
+            Perform("chat");
+            Assert.IsNotNull(Choose("trust"));
+            var data = JsonUtility.FromJson<PropertyData>(JsonUtility.ToJson(lot.GetPropertyData()));
+            var ledger = new Briar.Friendship();
+            ledger.Load(data.ponies.Single(p => p.uuid == actor.uuid.ToString()).relationships);
+            Assert.AreEqual(actor.friends.Score(peer), ledger.Score(peer));
+            ledger.Load(null);
+            Assert.AreEqual(0, ledger.Score(peer));
+        }
+
+        [UnityTest]
+        public IEnumerator OrchardPaysOnceAndRegrowsAtSix() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var pony = HouseholdController.Instance.selectedPony;
+            var tree = lot.propertyObjects.Values.Single(o => o.TilePosition == new Vector2Int(12, 3));
+            pony.TilePosition = new Vector2Int(12, 2);
+            var wallet = Controllers.Singletons.MoneyController.Instance;
+            var start = wallet.Funds;
+            var price = Briar.OrchardWork.Price(pony);
+            PonyAction Sale() => tree.GetActions(pony, false).Single(a => a.identifier == "briar.harvest");
+            var abort = Sale();
+            pony.QueueActionFirst(abort);
+            pony.OnTick();
+            pony.CancelAction(abort);
+            pony.OnTick();
+            Assert.AreEqual(start, wallet.Funds);
+            Assert.IsTrue(Briar.OrchardWork.Ripe(tree));
+            Assert.IsEmpty(tree.users);
+            var first = Sale();
+            var second = Sale();
+            pony.QueueActionFirst(first);
+            for (int i = 0; i < 12; i++) pony.OnTick();
+            Assert.IsTrue(first.finished);
+            pony.QueueActionFirst(second);
+            pony.OnTick();
+            Assert.AreEqual(start + price, wallet.Funds);
+            Assert.AreEqual(1, pony.GetGamePonyData().basketsSold);
+            Assert.IsFalse(Briar.OrchardWork.Ripe(tree));
+            var saved = JsonUtility.FromJson<PropertyData>(JsonUtility.ToJson(lot.GetPropertyData()));
+            Assert.IsTrue(saved.propertyObjectDatas.Single(o => o.id == tree.id).data.Any(d => d.key == "briar.lastHarvest"));
+            lot.GameTime = 1440 + 359;
+            Assert.IsFalse(Briar.OrchardWork.Ripe(tree));
+            lot.GameTime++;
+            Assert.IsTrue(Briar.OrchardWork.Ripe(tree));
+            var hunger = pony.needs.Hunger;
+            pony.QueueActionFirst(tree.GetActions(pony, false).Single(a => a.identifier == "briar.apple"));
+            for (int i = 0; i < 4; i++) pony.OnTick();
+            Assert.Greater(pony.needs.Hunger, hunger);
+            Assert.AreEqual(start + price, wallet.Funds);
+        }
+
+        [UnityTest]
+        public IEnumerator LightPreviewLeavesHouseholdTimeAlone() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var clock = Assets.Scripts.Controllers.DayCycleController.Instance;
+            var button = HUDController.Instance.GetComponentsInChildren<Button>().Single(b => b.name == "Clock  L");
+            var initial = lot.GameTime;
+            button.onClick.Invoke();
+            button.onClick.Invoke();
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0, clock.Daylight, .01);
+            Assert.GreaterOrEqual(lot.GetComponent<Briar.Firelight>().ActiveLights, 4);
+            button.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(1, clock.Daylight, .01);
+            button.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(0, clock.Preview);
+            Assert.AreEqual(initial, lot.GameTime);
+        }
+
+        [UnityTest]
+        public IEnumerator NeedsGuideFreeWillAndMood() {
+            yield return OpenFreshCottage();
+            var lot = PropertyController.Property;
+            var pony = HouseholdController.Instance.selectedPony;
+            var radio = lot.propertyObjects.Values.First(p => p.Type == "stereo");
+            var play = radio.GetActions(pony, false).Single(a => a.identifier == "stereoTurnOn");
+            pony.needs.SetAll(.5f);
+            pony.needs.Hygiene = 1;
+            Assert.AreEqual(.5625f, pony.needs.GetMood(), .0001f);
+            pony.needs.Bladder = 0;
+            pony.needs.Fun = 1;
+            Assert.LessOrEqual(play.AutonomyScore, 0);
+            pony.needs.Fun = .1f;
+            Assert.Greater(play.AutonomyScore, 75);
+            Assert.Greater(Briar.RoomComfort.At(pony), .5f);
+            pony.TilePosition = new Vector2Int(38, 38);
+            Assert.Less(Briar.RoomComfort.At(pony), .5f);
+        }
+
         private static void CheckWall(Wall wall, Vector3 size) {
             var mesh = wall.meshFilter.sharedMesh;
             Assert.IsNotNull(mesh);

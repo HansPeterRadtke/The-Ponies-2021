@@ -20,7 +20,7 @@ namespace Briar {
         private readonly Dictionary<TerrainTile,GameObject> banks = new Dictionary<TerrainTile,GameObject>();
         private readonly Dictionary<Roof,GameObject> covers = new Dictionary<Roof,GameObject>();
         private GameObject marker;
-        private Button viewButton;
+        private Button viewButton, lightButton;
         private Text notice;
         private float hideAt;
         private Brush brush;
@@ -101,6 +101,9 @@ namespace Briar {
 
         private void Start() {
             viewButton=Control("Roof view",-182,Toggle);
+            lightButton=Control("Clock  L",-350,CycleLight);
+            gameObject.AddComponent<Firelight>();
+            gameObject.AddComponent<Atmosphere>();
             Control("Save  F5",-14,QuickSave);
             var panel=new GameObject("Garden feedback",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
             panel.transform.SetParent(HUDController.Instance.transform,false);
@@ -139,8 +142,17 @@ namespace Briar {
             if (!Application.isFocused) { Cancel(); return; }
             var focus=EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
             if (focus && focus.GetComponent<InputField>()) return;
+            if (Input.GetKeyDown(KeyCode.L)) CycleLight();
             if (Input.GetKeyDown(KeyCode.R)) Toggle();
             if (Input.GetKeyDown(KeyCode.F5)) QuickSave();
+        }
+
+        private void CycleLight() {
+            var cycle=Assets.Scripts.Controllers.DayCycleController.Instance;
+            if(!cycle) return;
+            cycle.NextLight();
+            UI.PlaceholderHud.Label(lightButton,cycle.Caption);
+            Say(cycle.Preview==0 ? "Following the household clock" : "Lighting preview   /   Household time is unchanged");
         }
 
         private void QuickSave() {

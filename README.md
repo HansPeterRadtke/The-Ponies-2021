@@ -46,6 +46,18 @@ The wall base uses the built-in Unity cube from revision `756bee5` with separate
 
 The pictures in `Assets/Resources/OrchardArt` were generated locally with SD-Turbo, four steps and zero guidance. Orchard and Lilies use seeds 80124 and 56178 at 512 by 512. Glade and Vale use seeds 15333 and 9142 at 704 by 512. Vale also appears in the main menu.
 
+### Life in the cottage
+
+- Click the other pony in Live mode to start a conversation. Try a joke, a compliment or a disagreement. A falling out opens the option to apologize. Once both ponies count each other as friends, they can confide in one another. Each remembers their own side of the friendship. A busy pony can finish a task before talking.
+- Ponies with low social needs can seek each other out. They can also read for fun or pick an apple when hungry. Furnishings, lighting and mess affect how pleasant the room feels. Hygiene now counts toward mood.
+- Click a ripe apple tree and choose between eating an apple and selling the crop. Each tree produces one harvest a day at 6 AM. The first basket earns $30. Every three sales increase that pony's grower level, up to level five. This is a small source of household income. There is no career schedule yet.
+- Press **L** or click the light button next to the roof controls to preview sunset, night and noon, then return to the clock. The preview leaves the simulation clock alone. Try placing a floor lamp beside the bed or lanterns along a path to see their reach.
+- Existing saves can be opened directly. A pony without a recorded friendship or harvest history starts at neutral familiarity and grower level one. Press **F5** to save changes.
+
+### Public design references
+
+Briar Cottage builds on the public 2021 code. The team described the [later rewrite](https://theponies.org/3d-modeling-positions-open-june-2024-progress-update/) separately. These additions use original characters, models and tuning. The [gameplay overview](https://theponies.org/category/development/) informed household controls and needs. The team's notes on [changing light](https://theponies.org/a-teaser/), [relationships and skills](https://theponies.org/2025/10/) and [autonomous choices](https://theponies.org/a-small-update-for-spring-2026/) guided this pass. The conversation choices, orchard rewards and lighting previews are specific to this fork.
+
 ## Play Mode tests
 
 In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.Tests.StartupTests` in Play Mode. The tests skip if lot zero already has a save.
@@ -58,6 +70,10 @@ In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.
 - `PointerUsesSystemArrowAndTransparentActionIcons` checks the default cursor and the alpha channel and hotspot of each custom cursor.
 - `LandscapeToolsPreserveRoutesFundsAndSaveData` checks catalog controls, land and water editing, blocked paths, purchase costs, roof removal and save serialization.
 - `LiveGuideChangesSelectionAndPreservesSpeed` verifies switching and centering, the active pony label and the previous speed after pause.
+- `ConversationsAreMutualCancelableAndSaved` checks partner selection, cancellation, opinions, unlocks and serialized exchanges.
+- `OrchardPaysOnceAndRegrowsAtSix` checks cancellation, payment, harvest records, the daily reset and eating an apple.
+- `LightPreviewLeavesHouseholdTimeAlone` cycles the light control, checks local lights and confirms the clock stays paused.
+- `NeedsGuideFreeWillAndMood` checks hygiene, radio use and room comfort.
 
 # License
 Upon agreement of all the former programmers who could be contacted, the project's codebase is provided under the GNU General Public License v3.0.

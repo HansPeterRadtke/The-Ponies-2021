@@ -55,11 +55,15 @@ namespace Briar {
             if(!pony || (lastPony==pony && Time.unscaledTime<refreshAt)) return;
             lastPony=pony;
             refreshAt=Time.unscaledTime+.28f;
-            var activity=pony.IsWalking ? "Walking" : pony.currentAction?.name;
+            var peer=PropertyController.Property.ponies.Values.FirstOrDefault(other=>other!=pony);
+            var conversation=pony.friends.speaking;
+            var activity=pony.IsWalking ? "Walking" : conversation?.name ?? pony.currentAction?.name;
             if(string.IsNullOrEmpty(activity)) activity="Free time";
             string caption=TimeController.Instance.IsPaused() ? "Paused" : activity;
-            tips.text=pony.ponyName+"   /   "+caption+"\n"+Advice(pony)+
-                "\n\nTab   Switch pony      Home   Find pony      P   Pause";
+            string bond=peer ? peer.ponyName+"    "+pony.friends.Status(peer)+"    "+pony.friends.Score(peer) : "";
+            string hint=pony.friends.Feedback ?? (conversation!=null ? "Sharing a moment" : Advice(pony));
+            tips.text=pony.ponyName+"   /   "+caption+"          "+bond+"\n"+hint+
+                "\n\nTab  Switch     Home  Find     P  Pause     L  Lighting";
         }
 
         private static string Advice(Pony pony) {
@@ -75,7 +79,10 @@ namespace Briar {
             if(needs.Hygiene<.3f) return Has("bathtub") ? "A warm bath will help." : "Find a bathtub under Buy > Plumbing.";
             if(needs.Fun<.33f && Has("stereo")) return "Turn on the radio for a dance.";
             if(needs.Comfort<.33f && Has("chair")) return "Try sitting in a chair for a while.";
-            return "Click the ground to walk or an object to choose an action.";
+            if(PropertyController.Property.GameTime/12%2==1 &&
+                PropertyController.Property.propertyObjects.Values.Any(o=>o.preset.guid==CottageKit.Key(CottageKit.Item.BerryTree)))
+                return "Click an apple tree to eat or sell a crop. Grower level "+OrchardWork.Level(pony)+".";
+            return "Click another pony to talk, or click the ground to walk.";
         }
     }
 }

@@ -109,6 +109,8 @@ public class HouseholdController : SingletonMonoBehaviour<HouseholdController> {
             RectTransform pieTransform = pieMenu.GetComponent<RectTransform>();
             Vector2 position = UiScaler.ScalePointToCanvas(Input.mousePosition);
             Vector2 size = pieTransform.sizeDelta;
+            if (HUDController.Instance.labelPlaceholderControls && (actions.Count > 3 || actions.Any(a => a is SocialAction)))
+                size = new Vector2(508, 280);
             
             // Make sure the pie menu fits inside the screen
             Vector2 canvasSize = UiScaler.CanvasSize;
