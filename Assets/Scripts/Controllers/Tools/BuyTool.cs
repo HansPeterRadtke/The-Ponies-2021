@@ -28,6 +28,7 @@ public class BuyTool : MonoBehaviour, ITool {
     private int placingSkin;
 
     private PropertyObject movingObject;
+    public bool IsMoving => movingObject != null;
 
     private BuyToolMarker buildMarker;
     private IObjectSlot targetSlot;
@@ -203,6 +204,8 @@ public class BuyTool : MonoBehaviour, ITool {
             return surfaceSlot.SlotObject == null || surfaceSlot.SlotObject == movingObject;
         }
         
+        if (requiredTiles.Any(p => p.x < 0 || p.y < 0 || p.x >= property.TerrainWidth || p.y >= property.TerrainHeight
+            || Briar.Landscape.IsWater(property.GetTerrainTile(p).type))) return false;
         if (!CheatsController.Instance.moveObjectsMode) {
             List<PropertyObject> tileObjects = PropertyController.Instance.property.GetObjectsOnTiles(requiredTiles);
             

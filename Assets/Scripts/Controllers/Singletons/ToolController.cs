@@ -50,7 +50,12 @@ public class ToolController : SingletonMonoBehaviour<ToolController> {
     /// </summary>
     /// <param name="objectCategory">The ObjectCategory to match the tool with.</param>
     public void SetToolForCategory(ObjectCategory objectCategory) {
-        if (ObjectCategoryUtil.IsFurnitureCategory(objectCategory)) {
+        if (objectCategory == ObjectCategory.Terrain || objectCategory == ObjectCategory.Water ||
+            objectCategory == ObjectCategory.Roofs) {
+            // The three categories share one tool. Drop the old brush on a tab change.
+            if (ActiveTool is Briar.Landscape) ActiveTool.Disable();
+            SetTool(ToolType.Landscape);
+        } else if (ObjectCategoryUtil.IsFurnitureCategory(objectCategory)) {
             SetTool(ToolType.Buy);
         } else if (objectCategory == ObjectCategory.Floors) {
             SetTool(ToolType.Floor);
@@ -67,6 +72,8 @@ public class ToolController : SingletonMonoBehaviour<ToolController> {
     [CanBeNull]
     private ITool GetToolForType(ToolType type) {
         switch (type) {
+            case ToolType.Landscape:
+                return PropertyController.Property.GetComponent<Briar.Landscape>();
             case ToolType.Floor:
                 return floorTool;
             case ToolType.Buy:

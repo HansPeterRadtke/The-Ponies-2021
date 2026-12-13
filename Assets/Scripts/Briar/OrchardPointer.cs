@@ -65,8 +65,9 @@ namespace Briar {
             switch(type) {
                 case CursorType.Unavailable:
                     return Mathf.Abs(u-v)<1.36f || (r>17 && r<28) ? Paper : Red;
-                case CursorType.Delete:
                 case CursorType.Bulldozer:
+                    return aX<4.8f && aY<1.38f ? Paper : Red;
+                case CursorType.Delete:
                     return Mathf.Abs(aX-aY)<1.62f && aX+aY<7.6f ? Paper : Red;
                 case CursorType.GoHere:
                     return Mathf.Abs(v+3.45f-aX)<1.68f && aX<4.64f ||

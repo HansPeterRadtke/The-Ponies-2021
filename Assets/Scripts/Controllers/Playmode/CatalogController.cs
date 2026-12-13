@@ -67,10 +67,13 @@ public class CatalogController : SingletonMonoBehaviour<CatalogController> {
     public void OpenCatalog(ObjectCategory category) {
         if (this.category == category) {
             CloseCatalog();
+            toolController.SetTool(ToolType.Buy);
         } else {
             objectInfoPanel.SetVisible(false);
             pressedButton = null;
             toolController.SetToolForCategory(category);
+            var garden = PropertyController.Property.GetComponent<Briar.Landscape>();
+            if (garden) garden.ShowRoofs(category == ObjectCategory.Roofs);
             this.category = category;
             tab = 0;
             catalogBar.gameObject.SetActive(true);
@@ -83,6 +86,10 @@ public class CatalogController : SingletonMonoBehaviour<CatalogController> {
     /// Close the catalog tab.
     /// </summary>
     public void CloseCatalog() {
+        if (category == ObjectCategory.Roofs) {
+            var garden = PropertyController.Property.GetComponent<Briar.Landscape>();
+            if (garden) garden.ShowRoofs(false);
+        }
         category = ObjectCategory.None;
         objectInfoPanel.SetVisible(false);
         pressedButton = null;
@@ -109,7 +116,7 @@ public class CatalogController : SingletonMonoBehaviour<CatalogController> {
         Vector2 buttonSize = buttonPrefab.GetComponent<RectTransform>().sizeDelta;
         float buttonAreaWidth = catalogBar.rect.width - barMargin * 2;
         float spareWidth = buttonAreaWidth % (buttonSize.x + buttonMargin);
-        int maxHorizontal = Mathf.FloorToInt(buttonAreaWidth / (buttonSize.x + buttonMargin));
+        int maxHorizontal = Mathf.Max(1, Mathf.FloorToInt(buttonAreaWidth / (buttonSize.x + buttonMargin)));
         int maxButtons = maxHorizontal * 2;
         UpdatePreviousAndNextButtons(catalogItems.Count, maxButtons);
         for (int i = tab * maxButtons; i < (tab + 1) * maxButtons && i < catalogItems.Count; i++) {

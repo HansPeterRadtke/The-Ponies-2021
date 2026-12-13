@@ -33,6 +33,10 @@ public static class CatalogItemProvider {
         if (objectCategory == ObjectCategory.Wall) {
             return new List<CatalogItem> {new WallPreset("Wall", "This is a wall.", 20)};
         }
+        if (objectCategory == ObjectCategory.Terrain || objectCategory == ObjectCategory.Water ||
+            objectCategory == ObjectCategory.Roofs) {
+            return Briar.Landscape.Menu(objectCategory);
+        }
         if (objectCategory != ObjectCategory.None) {
             Debug.LogWarning("Category " + objectCategory + " has not yet been implemented.");
         }

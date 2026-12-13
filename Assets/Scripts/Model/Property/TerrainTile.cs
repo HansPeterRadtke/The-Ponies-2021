@@ -61,6 +61,7 @@ public class TerrainTile : MonoBehaviour, IActionTarget, IObjectSlot {
     /// If showInvisible is true, invisible actions that are normally not invokable by the player are also included.
     /// </summary>
     public ICollection<PonyAction> GetActions(Pony pony, bool showInvisible) {
+        if (Briar.Landscape.IsWater(type)) return Array.Empty<PonyAction>();
         ICollection<PonyAction> actions = ActionManager.GetActionsForTile(pony, this);
         return showInvisible ? actions : actions.Where(action => action.Visible).ToList();
     }

@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace UI {
 
 // The public HUD keeps the original button bindings but ships flat placeholder sprites.
-// Add captions to those controls without replacing the buttons or their click handlers.
+// Keep mod-provided stairs accessible and put the spare slot to use on one-floor lots.
 internal static class PlaceholderHud {
     private static readonly Color32 Idle = new Color32(42, 91, 96, 255);
     private static readonly Color32 Highlight = new Color32(10, 136, 128, 255);
@@ -17,7 +17,8 @@ internal static class PlaceholderHud {
                 panel.sprite = null;
                 panel.color = new Color32(23, 58, 65, 249);
             }
-            if (panel.name == "CalendarSymbol") panel.enabled = false;
+            if (panel.name == "CalendarSymbol" || panel.name == "FriendsSymbol" || panel.name == "BitsSymbol")
+                panel.enabled = false;
             if (panel.name == "Icon" && panel.transform.parent.name == "Mood") {
                 panel.sprite = null;
                 panel.color = new Color32(23, 58, 65, 228);
@@ -36,9 +37,7 @@ internal static class PlaceholderHud {
         tips.color = new Color32(241, 238, 212, 255);
         tips.raycastTarget = false;
         tips.alignment = TextAnchor.MiddleLeft;
-        tips.text = "Click the ground to walk or choose an action from an object.\n" +
-            "Click a queued action to cancel it.\n\n" +
-            "Try the radio for a dance or the fridge for pancakes.";
+        tips.gameObject.AddComponent<Briar.CottageGuide>();
         var area = tips.rectTransform;
         area.anchorMin = Vector2.zero;
         area.anchorMax = Vector2.one;
@@ -49,6 +48,16 @@ internal static class PlaceholderHud {
             var title = Title(button.name);
             if (title == null) continue;
             Style(button);
+            if (button.name == "cat_stairs" && CatalogItemProvider.GetCatalogItems(ObjectCategory.Stairs).Count == 0) {
+                title = "Move";
+                button.onClick = new Button.ButtonClickedEvent();
+                button.onClick.AddListener(() => {
+                    var catalog = Controllers.Playmode.CatalogController.Instance;
+                    catalog.CloseCatalog();
+                    catalog.toolController.SetTool(ToolType.None);
+                    catalog.toolController.SetTool(ToolType.Buy);
+                });
+            }
             if (button.name == "opt_audio") button.onClick.AddListener(GameController.ToggleSound);
             if (button.name.StartsWith("cat_") || button.name.StartsWith("opt_")) {
                 button.image.rectTransform.sizeDelta -= new Vector2(4, 4);

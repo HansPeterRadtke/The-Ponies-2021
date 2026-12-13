@@ -20,14 +20,41 @@ namespace Briar {
         }
 
         public static void Walls(Dictionary<Guid,WallCoverPreset> stock) {
-            string[] names = {"Apricot panel","Sea glass","Orchard stripes","Pink stucco","Garden view","Ink blue"};
+            string[] names = {"Apricot panel","Sea glass","Orchard stripes","Pink stucco","Garden view","Ink blue",
+                "Apple orchard","Alpine meadow","Lily pond","Orchard valley"};
             for (int i=0;i<names.Length;i++) {
                 int k=i+11;
                 if (stock.ContainsKey(Id(k))) continue;
                 var spec = new JsonWallCover {uuid=Id(k).ToString(),name=names[i],price=8+i*2,
-                    description=k==15 ? "A painted garden window with an oak surround." : "A painted finish with a timber baseboard."};
-                stock.Add(Id(k),new WallCoverPreset(new WallCover(spec,Swatch(k,names[i]))));
+                    description=k>=17 ? "Framed landscape on timber paneling. Apply to one side of a wall." :
+                        k==15 ? "A painted garden window with an oak surround." : "A painted finish with a timber baseboard."};
+                var finish = k>=17 ? Framed(k,names[i]) : Swatch(k,names[i]);
+                stock.Add(Id(k),new WallCoverPreset(new WallCover(spec,finish)));
             }
+        }
+
+        static Texture2D Framed(int k,string title) {
+            string[] paintings={"Orchard","Glade","Lilies","Vale"};
+            var picture=Resources.Load<Texture2D>("OrchardArt/"+paintings[k-17]);
+            if (!picture || !picture.isReadable) return Swatch(12,title);
+            const int w=256, h=640;
+            var tex = new Texture2D(w,h,TextureFormat.RGB24,true) {name=title};
+            var data = new Color32[w*h];
+            int height = Mathf.RoundToInt(204f*picture.height/picture.width);
+            for(int y=0;y<h;y++) for(int x=0;x<w;x++) {
+                int dx=x-128,dy=y-423;
+                int rim=Mathf.Max(Mathf.Abs(dx)-102,Mathf.Abs(dy)-height/2);
+                if(rim<0) {
+                    data[w*y+x]=picture.GetPixelBilinear(.5f+dx/204f,.5f+dy/(float)height);
+                    continue;
+                }
+                int ink=rim<5 ? 0xfff2cd : rim<8 ? 0xf5b14c : rim<15 ? 0x653c32 :
+                    WallColor(k==19 ? 16 : k==17 ? 11 : 12,x/2,y*256/h);
+                data[w*y+x]=new Color32((byte)(ink>>16),(byte)(ink>>8),(byte)ink,255);
+            }
+            tex.SetPixels32(data);
+            tex.Apply(true,true);
+            return tex;
         }
 
         static int FloorColor(int n,int x,int y) {

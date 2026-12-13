@@ -76,6 +76,7 @@ public class Property : MonoBehaviour {
         LoadScriptData(propertyData.propertyObjectDatas);
         LoadScriptData(childObjects);
         LoadScriptData(hoofObjects);
+        gameObject.AddComponent<Briar.Landscape>().Load(this, propertyData.roofDatas);
     }
 
     public void PlaceFloor(int x, int y, FloorPreset preset) {
@@ -494,6 +495,9 @@ public class Property : MonoBehaviour {
     /// </summary>
     public int[,] GetTileOccupancyMap() {
         int[,] occupancyMap = new int[TerrainHeight, TerrainWidth];
+        for (int y = 0; y < TerrainHeight; y++)
+            for (int x = 0; x < TerrainWidth; x++)
+                if (Briar.Landscape.IsWater(terrainTiles[y, x].type)) occupancyMap[y, x] = -1;
         foreach (PropertyObject propertyObject in propertyObjects.Values) {
             foreach (Vector2Int occupiedTile in propertyObject.GetImpassableTiles()) {
                 occupancyMap[occupiedTile.y, occupiedTile.x] = -1;
@@ -523,6 +527,8 @@ public class Property : MonoBehaviour {
     /// Returns true if a tile is passable (not occupied by an impassible object).
     /// </summary>
     public bool IsTilePassable(Vector2Int tile) {
+        if (tile.x < 0 || tile.y < 0 || tile.x >= TerrainWidth || tile.y >= TerrainHeight ||
+            Briar.Landscape.IsWater(terrainTiles[tile.y, tile.x].type)) return false;
         // TODO: Consider optimization and/or caching.
         foreach (PropertyObject propertyObject in propertyObjects.Values) {
             foreach (Vector2Int occupiedTile in propertyObject.GetImpassableTiles()) {

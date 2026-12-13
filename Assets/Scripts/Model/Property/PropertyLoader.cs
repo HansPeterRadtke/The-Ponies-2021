@@ -78,18 +78,24 @@ public class PropertyLoader {
     }
 
     void WriteFile(string path, string data) {
-        if (File.Exists(path))
-            File.Delete(path);
-        StreamWriter writer = new StreamWriter(path, true);
-        writer.WriteLine(data);
-        writer.Close();
+        // A failed write must never remove the last playable household.
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try {
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
+                using (var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false), 4096, true)) {
+                    writer.WriteLine(data);
+                }
+                stream.Flush(true);
+            }
+            if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
+            else File.Move(temp, path);
+        } finally {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
     }
 
     string ReadFile(string path) {
-        StreamReader reader = new StreamReader(path);
-        string data = reader.ReadToEnd();
-        reader.Close();
-        return data;
+        return File.ReadAllText(path);
     }
 
     void TryCreateDirectory(string path) {

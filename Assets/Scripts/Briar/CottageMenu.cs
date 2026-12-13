@@ -25,9 +25,13 @@ namespace Briar {
             Box(panel,0,0,.36f,1);
             panel.GetComponent<Image>().sprite = null;
             panel.GetComponent<Image>().color = Ink;
-            Label(panel,"O R C H A R D    L A N E",.875f,.918f,16,Mint);
-            Label(panel,"The Ponies",.755f,.885f,62,Cream);
-            Label(panel,"C H O O S E   A   H O U S E H O L D",.657f,.721f,14,Mint);
+            var banner = new GameObject("Orchard Lane",typeof(RectTransform),typeof(RawImage)).GetComponent<RawImage>();
+            banner.transform.SetParent(panel,false);
+            banner.texture=Resources.Load<Texture2D>("OrchardArt/Vale");
+            banner.uvRect = new Rect(0,.35f,1,.405f);
+            banner.raycastTarget=false;
+            Box(banner.rectTransform,0,.81f,1,1);
+            Label(panel,"The Ponies",.662f,.792f,60,Cream);
             Label(panel,"B U I L D   O N   A   L O T",.39f,.456f,14,Mint);
             Label(panel,"Press M to toggle sound",.045f,.097f,15,Mint);
             for (int i=0;i<buttons.Length;i++) {

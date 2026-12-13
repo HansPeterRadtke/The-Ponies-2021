@@ -19,6 +19,8 @@ public class ModeController : SingletonMonoBehaviour<ModeController> {
         if (mode == CurrentMode)
             mode = HudPanel.None;
         CurrentMode = mode;
+        var landscape = PropertyController.Property.GetComponent<Briar.Landscape>();
+        if (landscape) landscape.ShowRoofs(false);
         CatalogController.GetInstance().CloseCatalog();
 
         // Quit any tools that may be open from the last panel

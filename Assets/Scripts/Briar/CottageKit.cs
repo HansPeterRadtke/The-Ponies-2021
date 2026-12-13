@@ -110,8 +110,8 @@ namespace Briar {
                 for (int z=4;z<=10;z++)
                     Floor(x,z,x>=6 && x<=8 && z>=6 && z<=8 ? 2 : x>=9 && z>=8 ? 3 : 1);
             for (int i=4;i<=10;i++) {
-                string a = Finishes.Id(i==6 || i==9 ? 15 : 11).ToString();
-                string b = Finishes.Id(i==5 || i==8 ? 15 : 12).ToString();
+                string a = Finishes.Id(i==7 ? 17 : i==9 ? 15 : 11).ToString();
+                string b = Finishes.Id(i==7 ? 19 : i==8 ? 18 : 12).ToString();
                 walls.Add(new WallData(i,11,1,a,a));
                 walls.Add(new WallData(11,i,2,b,b));
             }
@@ -122,7 +122,7 @@ namespace Briar {
             Place(Item.Loveseat,6,10);
             Place(Item.EndTable,7,10);
             Place(Item.Lamp,8,10);
-            Place(Item.Pot,8,9);
+            Place(Item.Pot,4,9);
             Place(Item.Fridge,10,10,4);
             Place(Item.Range,10,9,4);
             Place(Item.Cupboard,10,8,4);
@@ -137,7 +137,9 @@ namespace Briar {
             Place(Item.Pot,8,4);
             for (int i=4;i<=10;i++) {
                 if (i<6 || i>7) {
-                    Place(i==5 ? Item.Lantern : Item.Border,i==4 ? 2 : 3,i);
+                    // The end chair needs a clear approach from (3,4).
+                    if(i==4) Place(Item.Border,2,9);
+                    else Place(i==5 ? Item.Lantern : Item.Border,3,i);
                     Place(i==8 ? Item.Lantern : Item.Border,i,3);
                 }
                 Place(Item.Fence,i,13);
@@ -154,6 +156,11 @@ namespace Briar {
             Place(Item.Border,2,10); Place(Item.Border,11,2); Place(Item.Border,12,4);
             lot.floorTileDatas=floors.ToArray();
             lot.wallDatas=walls.ToArray();
+            lot.roofDatas=new[]{new RoofData(4,4,10,10,2,2)};
+            foreach(var tile in lot.terrainTileDatas) {
+                if (tile.x>=1 && tile.x<=2 && tile.y>=3 && tile.y<=5 && tile.x+tile.y<7)
+                    tile.type = tile.x==2 && tile.y==4 || tile.x==1 && tile.y==3 ? Landscape.Lilies : Landscape.Pool;
+            }
             lot.propertyObjectDatas=objects.ToArray();
         }
     }

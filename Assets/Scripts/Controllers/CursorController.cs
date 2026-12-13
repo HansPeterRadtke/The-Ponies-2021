@@ -42,7 +42,8 @@ public class CursorController : SingletonMonoBehaviour<CursorController> {
             var tools = Controllers.Singletons.ToolController.Instance;
             if (tools.HasActiveTool) {
                 if (ReferenceEquals(tools.ActiveTool, tools.buyTool)) next = tools.buyTool.Pointer;
-                else next = Input.GetKey(KeyCode.LeftControl) ? CursorType.Delete : CursorType.Terrain;
+                else next = (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
+                    ? CursorType.Delete : CursorType.Terrain;
             }
         }
         Apply(next);

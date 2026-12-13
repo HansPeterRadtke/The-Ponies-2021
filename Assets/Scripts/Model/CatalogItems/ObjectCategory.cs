@@ -25,7 +25,9 @@ public enum ObjectCategory {
 	Wall = 14,
 	Floors = 15,
 	WallCover = 16,
-	Roofs = 17
+	Roofs = 17,
+    Terrain = 18,
+    Water = 19
 }
 
 /// <summary>
@@ -39,7 +41,7 @@ public static class ObjectCategoryUtil {
 	
 	public static bool IsBuildCategory (ObjectCategory objectCategory) {
 		int category = (int) objectCategory;
-		return category >= 9 && category <= 17;
+		return category >= 9 && category <= 19;
 	}
 	
 	public static bool IsFurnitureCategory (ObjectCategory objectCategory) {

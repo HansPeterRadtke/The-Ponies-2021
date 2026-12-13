@@ -262,6 +262,103 @@ namespace ThePonies.Tests {
             }
         }
 
+        [UnityTest]
+        public IEnumerator LandscapeToolsPreserveRoutesFundsAndSaveData() {
+            if (new PropertyLoader().PropertyExists(0)) {
+                Assert.Ignore("The starter lot already has a save. Run in a clean checkout.");
+            }
+
+            yield return SceneManager.LoadSceneAsync("LoadScreen");
+            yield return WaitForScene("PropertyScene");
+            Object.FindAnyObjectByType<PropertyMenuController>().lotButtons[0].onClick.Invoke();
+            yield return WaitForScene("GameSceneTest");
+
+            var lot = PropertyController.Property;
+            var garden = lot.GetComponent<Briar.Landscape>();
+            var hud = HUDController.Instance;
+            var catalog = CatalogController.Instance;
+            var wallet = Controllers.Singletons.MoneyController.Instance;
+            foreach (var tile in lot.propertyObjects.Values.SelectMany(o => o.GetOccupiedTiles()))
+                Assert.IsFalse(Briar.Landscape.IsWater(lot.GetTerrainTile(tile).type), "Object in pond at " + tile);
+            Assert.IsTrue(lot.IsTilePassable(new Vector2Int(3, 4)));
+            Assert.IsFalse(garden.RoofsVisible);
+            Assert.AreEqual(1, lot.roofs.Count);
+            Assert.GreaterOrEqual(CatalogItemProvider.GetCatalogItems(ObjectCategory.WallCover).Count, 10);
+            ModeController.Instance.SwitchMode(HudPanel.Build);
+            foreach (var category in new[] {"cat_water", "cat_terrain", "cat_roof"}) {
+                hud.GetComponentsInChildren<Button>().Single(b => b.name == category).onClick.Invoke();
+                yield return null;
+                Assert.AreSame(garden, catalog.toolController.ActiveTool);
+                Assert.IsTrue(catalog.catalogBar.GetComponentsInChildren<Button>().Any(b => b.name.StartsWith("CatalogItem")));
+            }
+            var water = CatalogItemProvider.GetCatalogItems(ObjectCategory.Water)[0];
+            var roof = CatalogItemProvider.GetCatalogItems(ObjectCategory.Roofs)[1];
+            var ground = CatalogItemProvider.GetCatalogItems(ObjectCategory.Terrain)[0];
+            var plot = new RectInt(15, 15, 3, 2);
+            int balance = wallet.Funds;
+            Assert.IsFalse(garden.Apply(water, new RectInt(6, 6, 1, 1), false));
+            Assert.IsFalse(garden.Apply(water, new RectInt(-1, 0, 1, 1), false));
+            Assert.AreEqual(balance, wallet.Funds);
+            Assert.IsTrue(garden.Apply(water, plot, false));
+            Assert.IsFalse(lot.IsTilePassable(plot.min));
+            Assert.AreEqual(-1, lot.GetTileOccupancyMap()[15, 15]);
+            var approach = new Vector2Int(14, 15);
+            Assert.IsNull(Model.Ponies.Pathfinding.PathToTile(approach, plot.min));
+            var detour = Model.Ponies.Pathfinding.PathToTile(approach, new Vector2Int(18, 15));
+            Assert.IsNotNull(detour);
+            while (detour.HasNext()) Assert.IsFalse(plot.Contains(detour.NextTile()));
+            Assert.AreEqual(balance - 6 * water.price, wallet.Funds);
+            Assert.IsTrue(garden.Apply(water, plot, false));
+            Assert.AreEqual(balance - 6 * water.price, wallet.Funds);
+            Assert.IsFalse(garden.Apply(roof, new RectInt(5, 5, 3, 3), false));
+            var house = new RectInt(22, 16, 5, 4);
+            Assert.IsTrue(garden.Apply(roof, house, false));
+            Assert.IsTrue(garden.RoofsVisible);
+            var saved = JsonUtility.FromJson<PropertyData>(JsonUtility.ToJson(lot.GetPropertyData()));
+            Assert.AreEqual(2, saved.roofDatas.Length);
+            Assert.AreEqual(Briar.Landscape.Pool, saved.terrainTileDatas.Single(t => t.x == 15 && t.y == 15).type);
+            Assert.IsTrue(garden.Apply(roof, house, true));
+            Assert.IsTrue(garden.Apply(water, plot, true));
+            Assert.AreEqual(1, lot.roofs.Count);
+            Assert.IsTrue(lot.IsTilePassable(plot.min));
+            Assert.IsTrue(garden.Apply(ground, plot, false));
+            Assert.AreEqual(Briar.Landscape.Soil, lot.GetTerrainTile(plot.min).type);
+            ModeController.Instance.SwitchMode(HudPanel.Live);
+            Assert.IsFalse(garden.RoofsVisible);
+        }
+
+        [UnityTest]
+        public IEnumerator LiveGuideChangesSelectionAndPreservesSpeed() {
+            if (new PropertyLoader().PropertyExists(0)) {
+                Assert.Ignore("The starter lot already has a save. Run in a clean checkout.");
+            }
+            yield return SceneManager.LoadSceneAsync("LoadScreen");
+            yield return WaitForScene("PropertyScene");
+            Object.FindAnyObjectByType<PropertyMenuController>().lotButtons[0].onClick.Invoke();
+            yield return WaitForScene("GameSceneTest");
+            var guide = Object.FindAnyObjectByType<Briar.CottageGuide>();
+            Assert.IsNotNull(guide);
+            var family = HouseholdController.Instance;
+            var first = family.selectedPony;
+            guide.NextPony();
+            yield return null;
+            Assert.AreNotSame(first, family.selectedPony);
+            StringAssert.Contains(family.selectedPony.ponyName, guide.GetComponent<Text>().text);
+            guide.CenterView();
+            var center = CameraController.Instance.holder.position;
+            Assert.AreEqual(family.selectedPony.transform.position.x, center.x, .01f);
+            Assert.AreEqual(family.selectedPony.transform.position.z, center.z, .01f);
+            guide.NextPony();
+            Assert.AreSame(first, family.selectedPony);
+            var clock = Assets.Scripts.Controllers.TimeController.Instance;
+            clock.SetSpeed(2);
+            guide.TogglePause();
+            Assert.IsTrue(clock.IsPaused());
+            guide.TogglePause();
+            Assert.AreEqual(2, clock.GetCurrentSpeed().GetIndex());
+            clock.SetSpeed(1);
+        }
+
         private static void CheckWall(Wall wall, Vector3 size) {
             var mesh = wall.meshFilter.sharedMesh;
             Assert.IsNotNull(mesh);

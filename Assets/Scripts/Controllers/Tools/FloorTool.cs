@@ -76,6 +76,8 @@ public class FloorTool : MonoBehaviour, ITool {
     }
 
     private bool CanPlaceFloors(RectInt floorRect) {
+        foreach (var p in floorRect.allPositionsWithin)
+            if (Briar.Landscape.IsWater(PropertyController.Property.GetTerrainTile(p).type)) return false;
         return floorRect.width > 0 && floorRect.height > 0;
     }
 
