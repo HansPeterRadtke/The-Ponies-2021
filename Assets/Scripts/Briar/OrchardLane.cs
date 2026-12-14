@@ -15,16 +15,16 @@ namespace Briar {
                 float span=side%2==0?w:d;
                 var origin=center+q*V(0,0,(side%2==0?d:w)*.5f);
                 Part(root,"Orchard walk "+span,origin,b=>{
-                    b.Box(0xc39668,V(0,-.064f,1.34f),V(span+5.35f,.084f,2.68f));
-                    b.Box(0xb9885d,V(0,-.04f,.236f),V(span,.051f,.47f));
+                    b.Box(0x8c8173,V(0,-.064f,1.34f),V(span+5.35f,.084f,2.68f));
+                    b.Box(0x716b64,V(0,-.04f,.236f),V(span,.051f,.47f));
                     int count=Mathf.Clamp((int)span,1,160);
                     float step=span/count;
                     for(int i=0;i<count;i++) {
                         float x=(i+.5f)*step-span*.5f;
-                        b.Box(i%3==0?0xe5bc87:0xd9ac76,V(x,.004f,.191f),V(step-.021f,.043f,.358f));
-                        b.Box(0xb5845f,V(x,-.018f,2.55f),V(step,.045f,.134f));
+                        b.Box(i%3==0?0xc0b29e:0xb2a58f,V(x,.004f,.191f),V(step-.021f,.043f,.358f));
+                        b.Box(0x615c55,V(x,-.018f,2.55f),V(step,.045f,.134f));
                         float a=Mathf.Sin(i*23.05f);
-                        b.Oval(0xd0a470,V(x,-.023f,1.46f+.58f*a),V(.14f+.05f*a,.009f,.082f),sides:6);
+                        b.Oval(0x94897a,V(x,-.023f,1.46f+.58f*a),V(.14f+.05f*a,.009f,.082f),sides:6);
                     }
                 }).localRotation=q;
                 int clusters=Mathf.FloorToInt(span/3f);
@@ -43,13 +43,19 @@ namespace Briar {
         }
 
         private static void Hedge(Carve b) {
-            for(int i=0;i<7;i++) {
-                var p=V(-1.3f+i*.434f,.15f,.161f*Mathf.Sin(21*i));
-                b.Oval(i%2==0?0x558331:0x79a838,p,V(.548f,.389f+.105f*(i%3),.544f),sides:10);
-                for(int k=0;k<3;k++) {
-                    var rose=p+V((k-1)*.201f,.341f+.062f*((k+i)%3),-.241f);
-                    b.Oval(k==0?0xffdb83:0xff9175,rose,V(.066f,.074f,.067f),sides:8);
+            b.Box(0x67564a,V(0,.121f,0),V(3,.235f,.512f));
+            b.Box(0x9e8a72,V(0,.27f,0),V(2.999f,.084f,.594f));
+            b.Box(0x384239,V(0,.586f,0),V(3,.048f,.038f));
+            for(int j=0;j<14;j++) {
+                float x=-1.396f+.214f*j;
+                b.Box(0x39463d,V(x,.47f,0),V(.027f,.366f,.028f));
+                b.Post(0x4c564c,V(x,.645f,0),V(x,.72f,0),.04f,.002f,4);
+                for(int i=0;i<7;i++) {
+                    var p=V(x,.108f+.082f*i,-.308f);
+                    b.Leaf((i+j)%3==0?0x86953e:0x4b682e,p,p+V(.165f*Mathf.Sin(3.21f*i+j),.113f,-.175f),
+                        V(.07f,.033f,.019f),.058f);
                 }
+                if(j%3==0) b.Oval(0xad413a,V(x,.675f,-.388f),V(.058f,.07f,.06f),sides:7);
             }
         }
 

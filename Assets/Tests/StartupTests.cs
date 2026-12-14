@@ -1098,11 +1098,15 @@ namespace ThePonies.Tests {
             yield return null;
             Assert.IsTrue(rail.AtMarket);
             Assert.AreEqual(3,lot.GetComponent<MarketStreet>().transform.Find("Lantern Market").GetComponentsInChildren<MeadowPony>().Length);
+            var streetPosition=holder.position;
+            var streetAngle=holder.rotation;
             for(int i=0;i<3;i++) {
                 Find("Stall "+i).onClick.Invoke();
                 yield return null;
                 var point=camera.WorldToViewportPoint(new Vector3(Market.Centre(i)+.5f,1.3f,-1.67f));
-                Assert.That(point.x,Is.InRange(.24f,.45f));
+                Assert.That(point.x,Is.InRange(.07f,.63f));
+                Assert.Less(Vector3.Distance(holder.position,streetPosition),.001f);
+                Assert.Less(Quaternion.Angle(holder.rotation,streetAngle),.05f);
                 Assert.That(point.y,Is.InRange(.44f,.72f));
             }
             Find("Switch destination").onClick.Invoke();
@@ -1758,6 +1762,97 @@ namespace ThePonies.Tests {
             order.onClick.Invoke();
             order.onClick.Invoke();
             Assert.AreSame(walk,actor.queuedActions.Single());
+        }
+
+        [UnityTest]
+        public IEnumerator QuitLotCanCancelThenReturnWithoutWriting() {
+            yield return OpenFreshCottage();
+            yield return null;
+            Button Find(string id) => HUDController.Instance.GetComponentsInChildren<Button>().Single(b=>b.name==id);
+            Find("Go options").onClick.Invoke();
+            yield return null;
+            Find("opt_quit").onClick.Invoke();
+            var dialog=Object.FindAnyObjectByType<SaveWindowController>();
+            Assert.IsTrue(dialog.IsOpen);
+            dialog.cancelButton.onClick.Invoke();
+            Assert.IsFalse(dialog.IsOpen);
+            Find("opt_quit").onClick.Invoke();
+            dialog.dontSaveButton.onClick.Invoke();
+            yield return WaitForScene("PropertyScene");
+            yield return null;
+            Assert.IsFalse(new PropertyLoader().PropertyExists(0));
+            Assert.IsNotNull(GameObject.Find("Exit to desktop"));
+        }
+
+        [UnityTest]
+        public IEnumerator EachVendorOffersChatWithoutMovingTheCamera() {
+            yield return OpenFreshCottage();
+            yield return null;
+            var hud=PropertyController.Property.GetComponent<HearthHud>();
+            var p=HouseholdController.Instance.selectedPony;
+            hud.VisitMarket();
+            yield return null;
+            var holder=CameraController.Instance.holder;
+            var position=holder.position;
+            var angle=holder.rotation;
+            float zoom=Camera.main.orthographicSize;
+            for(int n=0;n<3;n++) {
+                p.TilePosition=new Vector2Int(Market.Centre(n),0);
+                Vector2 pixel=Camera.main.WorldToScreenPoint(new Vector3(Market.Centre(n)+.5f,1.34f,-1.30f));
+                var ray=Camera.main.ScreenPointToRay(pixel);
+                Assert.AreEqual(n,hud.VendorAt(ray,float.PositiveInfinity));
+                Assert.IsTrue(hud.OfferVendor(n,pixel));
+                var wheel=Object.FindAnyObjectByType<PieMenu>();
+                var chat=wheel.GetComponentsInChildren<Button>().Single(b=>
+                    b.GetComponentInChildren<Text>()?.text=="Chat with "+Market.Hosts[n]);
+                chat.onClick.Invoke();
+                Assert.IsFalse(wheel.gameObject.activeSelf);
+                for(int i=0;i<8;i++) p.OnTick();
+                Assert.Greater(p.life.Market[n].affinity,0);
+                yield return null;
+                Assert.Less(Vector3.Distance(holder.position,position),.001f);
+                Assert.Less(Quaternion.Angle(holder.rotation,angle),.05f);
+                Assert.AreEqual(zoom,Camera.main.orthographicSize);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator VendorsCanBePickedFromEachSideUnlessObscured() {
+            yield return OpenFreshCottage();
+            yield return null;
+            var hud=PropertyController.Property.GetComponent<HearthHud>();
+            Assert.IsFalse(hud.AtMarket);
+            for(int n=0;n<3;n++) {
+                var centre=new Vector3(Market.Centre(n)+.5f,1.34f,-1.30f);
+                foreach(var dir in new[]{Vector3.right,Vector3.left,Vector3.forward,Vector3.back}) {
+                    // Stalls are four tiles apart and 3.55 tiles wide. Start in
+                    // the aisle so neither counter contains the ray origin.
+                    var ray=new Ray(centre+dir*2f,-dir);
+                    Assert.AreEqual(n,hud.VendorAt(ray,float.PositiveInfinity));
+                    Assert.AreEqual(-1,hud.VendorAt(ray,.05f));
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ControlAndArrowsTurnInPlaceByOneQuarter() {
+            yield return OpenFreshCottage();
+            yield return null;
+            Assert.AreEqual(0,CameraController.Shortcut(false,true,false));
+            Assert.AreEqual(0,CameraController.Shortcut(true,true,true));
+            Assert.AreEqual(0,CameraController.Shortcut(true,false,false));
+            int left=CameraController.Shortcut(true,true,false);
+            int right=CameraController.Shortcut(true,false,true);
+            Assert.AreEqual(-1,left);
+            Assert.AreEqual(1,right);
+            var holder=CameraController.Instance.holder;
+            var position=holder.position;
+            var angle=holder.rotation;
+            HUDController.Instance.Rotate(left>0);
+            Assert.AreEqual(90f,Quaternion.Angle(holder.rotation,angle),.05f);
+            HUDController.Instance.Rotate(right>0);
+            Assert.Less(Quaternion.Angle(holder.rotation,angle),.05f);
+            Assert.AreEqual(position,holder.position);
         }
 
         private static void CheckWall(Wall wall, Vector3 size) {

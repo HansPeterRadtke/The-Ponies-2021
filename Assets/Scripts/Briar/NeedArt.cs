@@ -36,7 +36,8 @@ namespace Briar {
                     case 8: icon=r<8 || (r>10 && r<15 && Mathf.Cos(8*Mathf.Atan2(v,u))>.43f);break;
                     case 9: icon=O(0,6,8,7)||O(-7,3,6,5)||O(8,3,6,5)||O(-7,-8,1.5f,3.6f)||O(0,-9,1.5f,3.6f)||O(7,-8,1.5f,3.6f);break;
                 }
-                pixels[y*size+x]=r>=23 ? new Color32(0,0,0,0) : icon?new Color32(17,47,51,255):Tints[id];
+                int edge=Mathf.Min(Mathf.Min(x,y),Mathf.Min(size-1-x,size-1-y));
+                pixels[y*size+x]=icon?Tints[id]:edge<3?OrchardUI.Sky:edge<6?OrchardUI.Switch:OrchardUI.Rail;
             }
             tex.SetPixels32(pixels);tex.Apply(true,true);
             return Cache[id]=Sprite.Create(tex,new Rect(0,0,size,size),new Vector2(.5f,.5f));

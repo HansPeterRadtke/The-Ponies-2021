@@ -1,6 +1,7 @@
 using Controllers.Playmode;
 using UnityEngine;
-using UnityEngine.EventSystems;
+using System.Linq;
+using Model.Actions;
 using UnityEngine.UI;
 using static Briar.SkillsDesk;
 
@@ -14,6 +15,10 @@ namespace Briar {
         private Button automatic,pick,cook,serve,share,destination,returnHome;
         private MarketStreet street;
         private int shopIndex;
+        private RectTransform speech;
+        private Text speechText;
+        private int speaker;
+        private float until;
         private bool storedView;
         private Quaternion viewRotation;
         private Vector3 viewPosition;
@@ -23,6 +28,11 @@ namespace Briar {
         private void MakeMarket() {
             street=GetComponent<MarketStreet>();
             if(!street) return;
+            var caption=Paper(canvas,"Merchant reply",0,0,382,78,Deep);
+            speech=caption.rectTransform;
+            Anchored(speech,new Vector2(.5f,.5f));
+            speechText=T(speech,"",12,5,358,68,19,Cream,false,TextAnchor.MiddleCenter);
+            speech.gameObject.SetActive(false);
             var frame=Paper(canvas,"Lantern Market",0,0,554,675,Gold);
             frame.raycastTarget=true;
             fair=frame.rectTransform;
@@ -89,10 +99,10 @@ namespace Briar {
             kitchen.gameObject.SetActive(food);
             orders.gameObject.SetActive(!food);
             if(food) RestoreView();
-            else FrameStreet(n);
+            else if(!storedView) FrameStreet();
             Refresh();
         }
-        private void FrameStreet(int n) {
+        private void FrameStreet() {
             var cam=Camera.main;
             if(!cam) return;
             var holder=CameraController.Instance.holder;
@@ -104,9 +114,9 @@ namespace Briar {
             }
             float yaw=Vector3.SignedAngle(Vector3.forward,Vector3.ProjectOnPlane(cam.transform.forward,Vector3.up),Vector3.up);
             holder.Rotate(0,Mathf.DeltaAngle(yaw,166),0,Space.World);
-            cam.orthographicSize=Mathf.Max(4.74f,7.99f/cam.aspect);
-            holder.position=new Vector3(Market.Centre(n)+.5f,holder.position.y,0);
-            var focus=new Vector3(Market.Centre(n)+.5f,1.17f,-.79f);
+            cam.orthographicSize=Mathf.Max(4.9f,9.24f/cam.aspect);
+            holder.position=new Vector3(Market.Centre(0)+.5f,holder.position.y,0);
+            var focus=new Vector3(Market.Centre(0)+.5f,1.17f,-.79f);
             var view=cam.WorldToViewportPoint(focus);
             var offset=cam.transform.right*((view.x-.34f)*cam.aspect*2*cam.orthographicSize);
             var forward=Vector3.ProjectOnPlane(cam.transform.forward,Vector3.up).normalized;
@@ -132,21 +142,62 @@ namespace Briar {
             if(Input.GetKeyDown(KeyCode.N)) VisitMarket();
             if(Input.GetKeyDown(KeyCode.U)) OpenKitchen();
             if(Input.GetKeyDown(KeyCode.Escape)) CloseMarket(true);
+        }
+        // Project the head and the counter separately. No camera-facing restriction and
+        // no CheckPointerOverGameObject here, since it includes the terrain raycaster.
+        public int VendorAt(Ray ray,float obstruction) {
+            if(!fair || Photo || !street) return -1;
+            for(int pass=0;pass<2;pass++) {
+                float best=obstruction;
+                int index=-1;
+                for(int n=0;n<3;n++) {
+                    var keeper=street.Host(n);
+                    if(!keeper) continue;
+                    var centre=keeper.transform.position;
+                    Bounds bounds=pass==0 ? new Bounds(centre+Vector3.up*.99f+keeper.transform.forward*.31f,
+                        new Vector3(1.05f,1.71f,1.57f)) :
+                        new Bounds(new Vector3(centre.x,1.25f,-1.34f),new Vector3(3.55f,2.52f,2.48f));
+                    if(bounds.IntersectRay(ray,out float distance) && distance<best) {
+                        best=distance;
+                        index=n;
+                    }
+                }
+                if(index>=0) return index;
             }
-        internal bool PointAtMarket(Ray ray,float obstruction) {
-            if(!fair || ray.direction.z>=-.1f || Photo ||
-                (EventSystem.current && EventSystem.current.IsPointerOverGameObject())) return false;
-            float best=obstruction;
-            int index=-1;
-            for(int i=0;i<3;i++) {
-                var bounds=new Bounds(new Vector3(Market.Centre(i)+.5f,1.24f,-1.34f),new Vector3(3.55f,2.52f,2.48f));
-                if(bounds.IntersectRay(ray,out float distance) && distance<best) { best=distance;index=i; }
-            }
-            if(index<0) return false;
-            if(Input.GetMouseButtonUp(0)) Page(index,false);
+            return -1;
+        }
+        public bool OfferVendor(int n,Vector2 pixel) {
+            if(!street || n<0 || n>=3 || !Actor || Photo || ModeController.Instance.CurrentMode!=HudPanel.Live)
+                return false;
+            var tile=PropertyController.Property.GetTerrainTile(Market.Centre(n),0);
+            var choices=tile.GetActions(Actor,false).OfType<Market.Visit>().Cast<PonyAction>().ToArray();
+            if(choices.Length==0) return false;
+            // Direct interaction stays at the clicked position. Only N frames the street.
+            Following=false;
+            if(AtMarket && !Cooking) {shopIndex=n;Refresh();}
+            HouseholdController.Instance.ShowChoices(choices,pixel);
             return true;
         }
+        internal void Reply(int n,string words) {
+            if(!speech || Photo) return;
+            speaker=n;
+            until=Time.unscaledTime+4.4f;
+            speechText.text=Market.Hosts[n]+"     /     "+words;
+            speech.gameObject.SetActive(true);
+        }
         private void MarketLayout() {
+            if(speech && speech.gameObject.activeSelf) {
+                var point=Camera.main.WorldToViewportPoint(street.Host(speaker).transform.position+Vector3.up*2.08f);
+                if(Photo || Time.unscaledTime>=until || point.z<0 || point.x<0 || point.x>1 || point.y<0 || point.y>1)
+                    speech.gameObject.SetActive(false);
+                else {
+                    var area=canvas.rect.size;
+                    float right=area.x-198-(AtMarket?554*journal.localScale.x+16:0);
+                    var anchor=Vector2.Scale(area,new Vector2(point.x,point.y));
+                    speech.anchoredPosition=new Vector2(Mathf.Clamp(anchor.x,198,right),
+                        Mathf.Clamp(anchor.y+49,287,area.y-113))-area*.5f;
+                }
+            }
             if(!AtMarket) return;
             fair.localScale=journal.localScale;
         }
@@ -184,7 +235,7 @@ namespace Briar {
                 string reason=Market.Block(p,n,kind);
                 Set(trade[(int)kind],reason??label,gold?Gold:Tile,gold?Deep:Cream,reason==null);
             }
-            UpdateOffer(Errand.Chat,Market.Talks[n]+"   /   Chat");
+            UpdateOffer(Errand.Chat,"Chat with "+Market.Hosts[n]+"   /   "+Market.Talks[n]);
             UpdateOffer(Errand.Shop,"Buy "+Kitchen.Foods[n]+"   $"+Market.Cost(p,n));
             UpdateOffer(Errand.Learn,Market.Crafts[n]+"   20m");
             UpdateOffer(Errand.Deliver,"Deliver "+Kitchen.Dishes[n]+"   +$"+Market.Payout(p,n));

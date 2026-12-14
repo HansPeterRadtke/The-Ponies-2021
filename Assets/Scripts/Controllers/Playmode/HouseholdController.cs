@@ -78,9 +78,10 @@ public class HouseholdController : SingletonMonoBehaviour<HouseholdController> {
         RaycastHit hit;
         bool blocked = HUDController.GetInstance().IsMouseOverGui();
         bool found = Physics.Raycast(ray, out hit, 1000, interactionLayer);
-        if (!blocked && hud && hud.PointAtMarket(ray,found ? hit.distance : float.PositiveInfinity)) {
+        int vendor = !blocked && hud ? hud.VendorAt(ray,found ? hit.distance : float.PositiveInfinity) : -1;
+        if (vendor >= 0) {
             cursorController.SetCursor(CursorType.Interact);
-            if (Input.GetMouseButtonUp(0) && pieMenu) pieMenu.Close();
+            if (Input.GetMouseButtonUp(0)) hud.OfferVendor(vendor,Input.mousePosition);
             return;
         }
         if (blocked || !found) {

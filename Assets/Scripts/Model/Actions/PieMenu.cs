@@ -38,7 +38,9 @@ public class PieMenu : MonoBehaviour {
                 if (closed) return;
                 Close();
                 SoundController.Instance.PlaySound(SoundType.PieSelect);
-                pony.QueueAction(action, PonyActionTrigger.Player);
+                if (action is Briar.Market.Visit visit)
+                    Briar.Market.Queue(pony,visit.Stall,visit.Kind);
+                else pony.QueueAction(action, PonyActionTrigger.Player);
             });
         }
         var rect = (RectTransform)transform;

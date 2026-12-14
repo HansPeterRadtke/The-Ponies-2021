@@ -31,7 +31,19 @@ namespace Briar {
             Box(banner.rectTransform,0,.842f,1,1);
             Label(panel,"The Ponies",.718f,.83f,53,Cream);
             Label(panel,"BUILD ON A LOT",.329f,.381f,14,Mint);
-            Label(panel,"Press M to toggle sound",.024f,.072f,15,Mint);
+            var build=new GameObject("Mill edition",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
+            build.transform.SetParent(panel,false);
+            Box(build.rectTransform,.085f,.017f,.591f,.085f);
+            Format(build,15,Mint);
+            build.alignment=TextAnchor.MiddleLeft;
+            build.text="MILL     /     M   Sound";
+            var exit=new GameObject("Exit to desktop",typeof(RectTransform),typeof(Image),typeof(Button)).GetComponent<Button>();
+            exit.transform.SetParent(panel,false);
+            exit.targetGraphic=exit.GetComponent<Image>();
+            Box((RectTransform)exit.transform,.62f,.023f,.915f,.082f);
+            UI.PlaceholderHud.Style(exit);
+            UI.PlaceholderHud.Label(exit,"Exit game");
+            exit.onClick.AddListener(()=>Application.Quit());
             for (int i=0;i<buttons.Length;i++) {
                 var button = buttons[i];
                 button.transform.SetParent(panel,false);
@@ -90,28 +102,48 @@ namespace Briar {
 
         private void LateUpdate() {
             view.orthographicSize=Mathf.Max(2.62f,4.87f/view.aspect);
-            transform.position=V(-.36f*view.orthographicSize*view.aspect,1.055f,0)-transform.forward*14;
+            transform.position=V(-.36f*view.orthographicSize*view.aspect,1.015f,0)-transform.forward*14;
         }
 
         private static Transform CreateGarden() {
             var garden = new GameObject("Orchard garden").transform;
-            Part(garden,"Sunlit meadow",Vector3.zero,b => {
-                b.Post(0xad7243,V(0,-.384f,0),V(0,-.083f,0),2.347f,2.597f,56);
-                b.Post(0x9aca63,V(0,-.14f,0),Vector3.zero,2.661f,2.634f,56);
-                for (int i=-1;i<=1;i+=2) {
-                    b.Oval(0x72a74d,V(i*.817f,.002f,-.5f),V(.568f,.009f,.553f),sides:20);
-                    b.Oval(0x76ae53,V(i*1.68f,.003f,.85f),V(.578f,.008f,.605f),sides:20);
+            Part(garden,"Millstone courtyard",Vector3.zero,b=>{
+                b.Box(0x68675f,V(0,-.153f,0),V(20,.235f,19));
+                for(int row=-8;row<=7;row++) for(int c=-9;c<=9;c++) {
+                    int i=(301+row*13+c*11)%5;
+                    float x=c*.85f+.423f*(row&1), z=.51f*row;
+                    bool lane=Mathf.Abs(x)<1.55f || Mathf.Abs(z+.34f)<.91f;
+                    b.Box(lane ? (i==1?0xc1b59d:i==2?0xa9a290:i==3?0xb7aa94:0xb6ac9c) :
+                        (i==1?0x77835c:0x79845b),V(x,-.034f,z),V(.84f,.064f,.50f),.006f);
                 }
-                for(int i=0;i<5;i++)
-                    b.Oval(0xf1c583,V(-.12f+.165f*(i%2),.001f,-2.36f+.349f*i),
-                        V(.32f,.029f,.152f),0,i*3,0,12);
+                for(int s=-1;s<=1;s+=2) {
+                    b.Box(0x81685b,V(s*1.94f,.098f,-1.993f),V(2.46f,.193f,.832f));
+                    b.Box(0x57432e,V(s*1.94f,.204f,-1.993f),V(2.36f,.048f,.736f));
+                    for(int i=0;i<8;i++) b.Box(0xb7a58d,V(s*(.868f+.306f*i),.206f,-2.36f),V(.298f,.073f,.134f));
+                }
+                for(int i=-12;i<=12;i++) {
+                    b.Box(i%3==0?0xc29876:0xb89171,V(i*.587f,.22f,2.185f),V(.577f,.435f,.326f));
+                    b.Box(0xdac6a0,V(i*.587f,.482f,2.185f),V(.58f,.096f,.414f));
+                }
             });
-            Part(garden,"Summer skies",Vector3.zero,b=>{
-                b.Oval(0x1fff0ac,V(-.47f,1.294f,3.8f),V(.431f,.431f,.431f),sides:28);
-                for(int i=-1;i<=1;i+=2) {
-                    for(int j=0;j<3;j++)
-                        b.Oval(0x1fffbed,V(i*2.08f+(j-1)*.321f,1.27f+.327f*i,4),
-                            V(.328f,j==1?.239f:.137f,.187f),sides:18);
+            Part(garden,"Mill cottages",Vector3.zero,b=>{
+                for(int i=-3;i<=3;i++) {
+                    float x=i*2.37f, y=1.12f+.21f*(i%2);
+                    int tint=(i&1)==0?0x926d54:0xd9bb8a;
+                    b.Box(tint,V(x,y,4.52f),V(2.35f,y*2,1.76f));
+                    b.Box(0x50443e,V(x,y*2,3.588f),V(2.36f,.119f,.132f));
+                    b.Box(0x463d36,V(x-1.11f,y,3.59f),V(.101f,y*2,.104f));
+                    for(int s=-1;s<=1;s+=2) {
+                        b.Box(i%2==0?0x6a483d:0x3e4c57,V(x,2*y+.381f,4.52f+s*.525f),
+                            V(2.41f,.112f,1.356f),pitch:s*37);
+                        float px=x+s*.545f;
+                        b.Box(0x594434,V(px,y+.23f,3.585f),V(.638f,.936f,.157f));
+                        for(int k=-1;k<=1;k+=2) for(int j=0;j<3;j++)
+                            b.Box(0xa6c0c6,V(px+k*.139f,y-.046f+j*.269f,3.497f),V(.239f,.237f,.016f));
+                        b.Box(0xe4cfae,V(px,y-.254f,3.526f),V(.766f,.085f,.281f));
+                    }
+                    b.Box(0x884d3d,V(x-.819f,2*y+.669f,4.24f),V(.29f,.881f,.31f));
+                    b.Box(0x4c3b39,V(x-.819f,2*y+1.153f,4.24f),V(.36f,.11f,.368f));
                 }
             });
             void Prop(Item id,float x,float z,float scale=1,float angle=180) {
@@ -119,14 +151,14 @@ namespace Briar {
                 pos.localScale=Vector3.one*scale;
                 pos.localRotation=Quaternion.Euler(0,angle,0);
             }
-            for (int j=-1;j<=1;j++) Prop(Item.Fence,j,1.73f);
-            Prop(Item.Spruce,-1.7f,.87f,.88f);
-            Prop(Item.BerryTree,1.57f,.94f,.86f);
+            for (int j=-1;j<=1;j++) Prop(Item.Fence,j,1.73f,.84f);
+            Prop(Item.Spruce,-1.88f,1.22f,.87f);
+            Prop(Item.BerryTree,1.82f,1.04f,.837f);
             Prop(Item.AppleCrate,1.94f,-.49f,.78f,149);
             Prop(Item.Lantern,-2.09f,-.48f,.85f);
             for (int i=-1;i<=1;i+=2) {
-                Prop(Item.Border,i*1.49f,-1.46f,.92f);
-                Prop(Item.Border,i*.81f,-1.96f,.75f);
+                Prop(Item.Border,i*1.58f,-1.97f,.92f);
+                Prop(Item.Border,i*.974f,-1.96f,.75f);
                 Prop(Item.Border,i*2.07f,.13f,.87f);
             }
             return garden;

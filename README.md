@@ -37,6 +37,8 @@ A new Briar Cottage opens in Live mode with a kitchen, dining table, sitting are
 - In **Build**, select **Walls**, then **Wall $20**. Drag across the ground to place a wall. Hold left Shift while dragging to enclose a room or left Ctrl to remove walls. The wall view cycles through **Cut**, **Full** and **Low**. Use **Full** to place a door or window with one clear tile on each side of the wall.
 - In Live mode, use **Tab** to switch ponies, **Home** to center the view and **P** to pause or resume at the previous speed. The help panel follows the selected pony and offers tips when needs run low.
 - Hold the right mouse button and drag to move the ground with the pointer. The wheel zooms around the pointer. The + and - buttons zoom around the centre of the view. At the edge of a lot the camera stops moving. The pointer switches from the system arrow to small action badges over the lot.
+- Hold **Ctrl** and tap the **Left** or **Right** arrow to rotate the view a quarter turn. Either Ctrl key works. The arrow keys alone pan the camera.
+- Use **Options > Quit lot** to return to the main menu. Choose **Save and return**, **Leave without saving** or **Cancel**. Use **Edit and leave** to change the property name and description before saving. Only **Exit game** on the main menu closes the program.
 - Drag a window edge to resize the game, or double-click its title bar to maximize or restore it. The controls adapt to both the height and width of the window.
 - Under **Build**, select a thumbnail in **Terrain** or **Water**, then drag on clear ground. Hold Ctrl and drag to restore grass. Water blocks walking and furniture placement. **Move** returns to the furniture tool when there are no stair presets.
 - Under **Build > Roof**, drag a rectangle from 2 by 2 to 32 by 32 tiles. Choose slate, clay or the lantern pavilion. Ctrl-click within a roof to remove it. Press **R** or use the upper right button to look inside. **Build > Paint** includes four framed landscapes.
@@ -104,7 +106,7 @@ Carried dishes and mixing boards belong to the carrier. When an older save has t
 
 ### Lantern Market and the kitchen
 
-Press **N** in Live mode to frame the three stalls along the south path. Select a tab or click a stall from the front. Each order sends the selected pony to an open tile at the counter. Leave the space in front of the shop clear. **X** or **Esc** returns the camera to its previous view. **Walk home** also queues a walk back to the cottage floor.
+Press **N** in Live mode to frame the three stalls along the south path. Click a visible shopkeeper or counter to open its actions. You can also do this from the lot without pressing **N**. Changing stalls keeps the view in place. Choose **Chat with** and the vendor's name, then let time run until the pony arrives. Press **P** to resume a paused game. Each order sends the selected pony to an open tile at the counter. Leave the space in front of the shop clear. **X** or **Esc** returns the camera to its previous view. **Walk home** also queues a walk back to the cottage floor.
 
 | Shopkeeper | Trade | Skill | Ingredient | Lunch | Extra benefit |
 | --- | --- | --- | --- | --- | --- |
@@ -163,13 +165,13 @@ In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.
 - `SavedCleanupRaceReleasesOnePonyAndDisposesThePlateOnce` recreates two cleanup orders for a single carried dish.
 - `BreakfastCannotTakeTheLastCoinsTwice` checks the icebox against an insufficient household balance.
 
-- The Lantern Market tests cover camera framing, blocking a counter, canceling a shift, promotions, shared money, older saves and reloading an outstanding lunch order.
+- The Lantern Market tests cover picking vendors from all four sides, obstructions, conversation rewards, a stationary camera while selecting stalls, blocking a counter, canceling a shift, promotions, shared money, older saves and reloading an outstanding lunch order.
 - The kitchen tests cover packing produce, resuming a recipe, hunger relief and sharing a meal with another pony.
 
 - The home tests cover room and door access, household creation, separate schedules, sleep across midnight, naps, player overrides, washroom exits and daily feeding.
 - Save tests switch between German, French and English number formats and exercise a previously corrupted meal. Decimal values in save data always use a point.
 
-- Camera and menu tests cover screen alignment across rotations and zooms, short and 4K windows, portrait cancellation, screen edges and duplicate clicks.
+- Camera and menu tests cover screen alignment across rotations and zooms, short and 4K windows, portrait cancellation, screen edges, duplicate clicks, Ctrl rotation, canceling a return and leaving for the main menu without writing a save.
 
 # License
 Upon agreement of all the former programmers who could be contacted, the project's codebase is provided under the GNU General Public License v3.0.

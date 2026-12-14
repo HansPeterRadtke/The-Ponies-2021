@@ -5,7 +5,7 @@ using Item = Briar.CottageKit.Item;
 namespace Briar {
     internal static class Furnishings {
         const int Ink=0x342c3e, Oak=0x945f3c, Bark=0x543b32, Honey=0xc99657, Pine=0x35485a,
-            Mint=0x9cb7a6, Porcelain=0xf3efe4, Rose=0xe75153, Brass=0xf5b54d, Ocean=0x536d8f,
+            Mint=0x9cb7a6, Porcelain=0xf3efe4, Rose=0xe75153, Brass=0xf5b54d, Ocean=0x743e39,
             Light=0x1ffe595, Leaf=0x439460, Lime=0x8db058;
         static readonly int[] Spines = {Rose,Ocean,Brass,Pine,Mint,0x964060,Porcelain};
 
@@ -41,31 +41,37 @@ namespace Briar {
                 case Item.Loveseat:
                     Legs(b,.81f,.348f,.201f);
                     for(int j=-3;j<=3;j++) {
-                        b.Oval(0x216171,V(.21f*j,.864f,-.163f),V(.028f,.028f,.025f),sides:9);
-                        b.Oval(0x85d4b8,V(.21f*j,.868f,-.15f),V(.016f,.016f,.016f),sides:8);
+                        b.Oval(0x603328,V(.21f*j,.864f,-.163f),V(.028f,.028f,.025f),sides:9);
+                        b.Oval(0xb48868,V(.21f*j,.868f,-.15f),V(.016f,.016f,.016f),sides:8);
                     }
-                    b.Box(0x7acad0,V(0,.99f,-.174f),V(1.69f,.023f,.031f),.009f);
+                    b.Box(0xc49464,V(0,.99f,-.174f),V(1.69f,.023f,.031f),.009f);
                     b.Box(0xe7a857,V(0,.304f,.458f),V(1.63f,.033f,.027f),.009f);
                     b.Box(Pine,V(0,.253f,0),V(1.893f,.29f,.899f),.122f);
                     b.Box(Ocean,V(0,.648f,-.326f),V(1.89f,.809f,.263f),.13f,pitch:-8);
                     for(int i=-1;i<=1;i+=2) {
-                        b.Box(0x738ba9,V(i*.393f,.456f,.07f),V(.775f,.226f,.76f),.102f);
+                        b.Box(0x96534c,V(i*.393f,.456f,.07f),V(.775f,.226f,.76f),.102f);
                         b.Box(Ocean,V(i*.864f,.531f,.013f),V(.218f,.48f,.91f),.106f);
-                        b.Box(i<0 ? 0x954944 : Brass,V(i*.58f,.73f,-.09f),V(.36f,.378f,.211f),.1f,14*i,-14,12*i);
+                        b.Box(i<0 ? 0xceac77 : 0x7c8554,V(i*.58f,.73f,-.09f),V(.36f,.378f,.211f),.1f,14*i,-14,12*i);
                         b.Oval(Porcelain,V(.58f*i,.736f,.025f),V(.039f,.039f,.017f),sides:8);
                     }
                     break;
                 case Item.OakTable:
                     Legs(b,.799f,.305f,.825f);
                     b.Box(Bark,V(0,.706f,0),V(1.61f,.146f,.655f));
-                    for(int i=-1;i<=1;i++) b.Box(i==0?0xd2834c:0xdb9359,V(0,.842f,i*.30f),V(1.927f,.132f,.298f),.024f);
+                    for(int i=-1;i<=1;i++) b.Box(i==0?0x9d6943:0xb08050,V(0,.842f,i*.30f),V(1.927f,.132f,.298f),.024f);
                     break;
                 case Item.EndTable:
-                    b.Post(Oak,V(0,0,0),V(0,.095f,0),.288f,.283f);
-                    b.Post(Bark,V(0,.07f,0),V(0,.602f,0),.131f,.088f);
-                    b.Oval(Oak,V(0,.312f,0),V(.166f,.139f,.166f));
-                    b.Post(Honey,V(0,.43f,0),V(0,.47f,0),.131f,.131f);
-                    b.Post(Honey,V(0,.587f,0),V(0,.694f,0),.431f,.44f,24);
+                    Legs(b,.316f,.292f,.5f);
+                    b.Box(Bark,V(0,.137f,0),V(.717f,.062f,.697f));
+                    b.Box(Oak,V(0,.501f,0),V(.733f,.219f,.695f));
+                    b.Box(Bark,V(0,.631f,0),V(.813f,.05f,.786f));
+                    b.Box(0x996c43,V(0,.67f,0),V(.851f,.041f,.83f));
+                    b.Box(Bark,V(0,.5f,.346f),V(.667f,.171f,.04f));
+                    b.Box(0xb27948,V(0,.5f,.366f),V(.628f,.144f,.02f));
+                    b.Post(Brass,V(0,.5f,.37f),V(0,.5f,.407f),.032f,.037f,6);
+                    b.Box(0x74362f,V(-.084f,.716f,.066f),V(.36f,.044f,.274f),yaw:18);
+                    b.Box(Porcelain,V(-.084f,.746f,.066f),V(.351f,.023f,.262f),yaw:18);
+                    b.Box(0x74362f,V(-.084f,.762f,.066f),V(.36f,.012f,.274f),yaw:18);
                     break;
                 case Item.Cupboard:
                     b.Box(Pine,V(0,.46f,0),V(.92f,.902f,.755f));
@@ -176,8 +182,14 @@ namespace Briar {
                     break;
                 case Item.Bath:
                     Legs(b,.29f,.262f,.17f);
-                    b.Post(Porcelain,V(0,.122f,0),V(0,.595f,0),.333f,.497f,24);
-                    b.Oval(0x65cdd4,V(0,.592f,0),V(.44f,.024f,.44f),sides:24);
+                    b.Box(0xc3c6c7,V(0,.313f,0),V(.924f,.439f,.897f),.029f);
+                    b.Box(0x80aebb,V(0,.551f,0),V(.84f,.07f,.824f));
+                    for(int i=-1;i<=1;i+=2) {
+                        b.Box(Porcelain,V(.44f*i,.536f,0),V(.105f,.173f,.978f));
+                        b.Box(Porcelain,V(0,.536f,.434f*i),V(.78f,.173f,.11f));
+                        for(int k=-2;k<=2;k++)
+                            b.Box(0xe4e1d6,V(.177f*k,.303f,.45f*i),V(.165f,.306f,.029f));
+                    }
                     b.Post(Brass,V(0,.42f,-.435f),V(0,.777f,-.435f),.034f,.03f);
                     b.Post(Brass,V(0,.763f,-.435f),V(0,.763f,-.266f),.034f,.03f);
                     for(int j=0;j<6;j++) b.Oval(0xdcf8eb,V(.115f*(j-2.5f),.626f,-.233f+.071f*(j%2)),V(.093f,.092f,.088f));
@@ -192,11 +204,15 @@ namespace Briar {
                     b.Box(0xffe6be,V(0,.679f,-.645f),V(.723f,.197f,.365f),.091f);
                     break;
                 case Item.Fridge:
-                    b.Box(Pine,V(0,.913f,0),V(.912f,1.814f,.791f),.079f);
-                    b.Box(Mint,V(0,.717f,.375f),V(.903f,1.297f,.156f),.073f);
-                    b.Box(Mint,V(0,1.61f,.375f),V(.903f,.426f,.156f),.071f);
-                    b.Box(Porcelain,V(.281f,1.074f,.465f),V(.073f,.437f,.067f));
-                    b.Box(Brass,V(.24f,1.575f,.465f),V(.201f,.044f,.047f));
+                    b.Box(Pine,V(0,.913f,0),V(.912f,1.814f,.791f),.013f);
+                    b.Box(0xcbc8b7,V(0,.717f,.375f),V(.903f,1.297f,.156f),.073f);
+                    b.Box(0xe6e1d1,V(0,1.61f,.375f),V(.903f,.426f,.156f),.071f);
+                    b.Box(Ink,V(.281f,1.074f,.465f),V(.073f,.437f,.067f));
+                    for(int i=-4;i<=4;i++) b.Box(0x484742,V(.084f*i,.112f,.454f),V(.064f,.039f,.007f));
+                    b.Box(0xf0dfbb,V(-.141f,1.06f,.46f),V(.291f,.314f,.011f),roll:8);
+                    for(int k=0;k<4;k++) b.Box(0x63594b,V(-.141f,1.12f-.039f*k,.469f),V(.159f,.008f,.009f),roll:8);
+                    b.Box(0xa0433d,V(-.141f,1.19f,.477f),V(.081f,.07f,.024f));
+                    b.Box(Ink,V(.24f,1.575f,.465f),V(.201f,.044f,.047f));
                     break;
                 case Item.Range:
                     b.Box(Pine,V(0,.48f,0),V(.945f,.954f,.861f),.054f);
@@ -206,9 +222,12 @@ namespace Briar {
                     for(int j=-1;j<=1;j+=2) b.Post(Ink,V(.215f*j,.954f,0),V(.215f*j,.989f,0),.18f,.18f);
                     break;
                 case Item.Bin:
-                    b.Post(0x53827f,V(0,0,0),V(0,.653f,0),.212f,.275f);
-                    b.Post(Pine,V(0,.646f,0),V(0,.723f,0),.294f,.277f);
-                    b.Box(Brass,V(0,.743f,0),V(.212f,.057f,.095f));
+                    b.Box(0x59665b,V(0,.336f,0),V(.465f,.668f,.439f));
+                    for(int i=-2;i<=2;i++) b.Box(0x788073,V(i*.083f,.325f,.221f),V(.018f,.552f,.019f));
+                    b.Box(0x39464a,V(0,.667f,0),V(.513f,.058f,.487f));
+                    b.Box(0x778383,V(0,.709f,0),V(.483f,.045f,.451f));
+                    b.Box(Brass,V(0,.757f,0),V(.172f,.061f,.063f));
+                    b.Box(0x313334,V(0,.039f,.254f),V(.161f,.046f,.101f));
                     break;
                 case Item.Stereo:
                     Legs(b,.345f,.166f,.403f);

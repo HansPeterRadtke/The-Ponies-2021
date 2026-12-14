@@ -80,15 +80,58 @@ internal static class PlaceholderHud {
                 });
             }
             if (button.name == "opt_audio") button.onClick.AddListener(GameController.ToggleSound);
-            if (button.name.StartsWith("cat_") || button.name.StartsWith("opt_")) {
+            if (button.name.StartsWith("cat_")) {
                 button.image.rectTransform.sizeDelta -= new Vector2(4, 4);
-            }
-            if (button.name.StartsWith("opt_")) {
-                // Leave room for the overlapping left edge of the mode panel.
-                button.image.rectTransform.anchoredPosition += new Vector2(26, 10);
             }
             Label(button, title);
         }
+        foreach(var panel in hud.GetComponentsInChildren<RectTransform>(true))
+            if(panel.name=="Panel_Options") LayoutOptions(panel);
+        hud.fundsText.font=hud.timeText.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+    }
+
+    private static void LayoutOptions(RectTransform panel) {
+        // Keep the prefab events and the two settings panes. The first 90 units
+        // belong to the mode buttons on the left of the shared control strip.
+        void Place(string id,int column,int row) {
+            var r=panel.Find(id) as RectTransform;
+            if(!r) return;
+            r.anchorMin=r.anchorMax=r.pivot=Vector2.zero;
+            r.anchoredPosition=new Vector2(101+198*column,16+64*row);
+            r.sizeDelta=new Vector2(190,56);
+            if(id=="opt_quit") {
+                Briar.SkillsDesk.Tint(r.GetComponent<Button>(),Briar.OrchardUI.Amber);
+                r.GetComponentInChildren<Text>(true).color=Briar.OrchardUI.Rail;
+            }
+        }
+        Place("opt_save",0,1);
+        Place("opt_nhood",1,1);
+        Place("opt_quit",2,1);
+        Place("opt_graphics",0,0);
+        Place("opt_audio",1,0);
+        Place("opt_miscoptions",2,0);
+        foreach(var id in new[]{"Optns_Graphics","Optns_Miscs"}) {
+            var r=panel.Find(id) as RectTransform;
+            if(!r) continue;
+            r.anchoredPosition=new Vector2(707,0);
+            var paper=r.GetComponent<Image>();
+            Briar.OrchardUI.Frame(paper);
+            paper.color=Briar.OrchardUI.Rail;
+            foreach(var text in r.GetComponentsInChildren<Text>(true))
+                text.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        }
+        var heading=Briar.SkillsDesk.Box(panel,"Game options",103,5,585,43);
+        Label(heading,"Options     /     Return to Live to resume");
+        var caption=heading.GetComponentInChildren<Text>(true);
+        caption.alignment=TextAnchor.MiddleLeft;
+        caption.color=Briar.OrchardUI.Sky;
+        var help=Briar.SkillsDesk.Box(panel,"View controls",732,17,501,158);
+        Label(help,"Ctrl + Left / Right     Rotate view\nRight drag     Pan\nMouse wheel     Zoom\nN     Visit the market\nP     Pause or resume");
+        var keys=help.GetComponentInChildren<Text>(true);
+        keys.lineSpacing=1.18f;
+        keys.alignment=TextAnchor.MiddleLeft;
+        keys.color=Briar.OrchardUI.Sky;
+        help.SetAsFirstSibling();
     }
 
     private static string Title(string control) {
@@ -109,13 +152,14 @@ internal static class PlaceholderHud {
             case "Btn_Walls": return WallTitle(WallVisibilityController.Instance.wallVisibility);
             case "PreviousButton": return "<";
             case "NextButton": return ">";
-            case "opt_audio": return "Mute";
+            case "opt_audio": return "Toggle sound   M";
             case "cat_flora": return "Garden";
             case "cat_electronics": return "Audio";
             case "cat_appliances": return "Kitchen";
             case "cat_fireplaces": return "Hearth";
-            case "opt_nhood": return "Lots";
-            case "opt_miscoptions": return "Other";
+            case "opt_nhood": return "Edit and leave";
+            case "opt_quit": return "Quit lot";
+            case "opt_miscoptions": return "Gameplay";
             case "cat_misc": return "Misc.";
         }
         // Build, buy and settings controls use the category as their prefab name.

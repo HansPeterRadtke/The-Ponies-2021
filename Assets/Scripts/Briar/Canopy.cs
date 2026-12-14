@@ -3,63 +3,89 @@ using static Briar.Carve;
 
 namespace Briar {
     internal static class Canopy {
-        private static readonly int[] Tips={0x8cbe45,0xacc94d,0x5da14a,0x84b93f,0x78a337};
-        private static readonly int[] Fir={0x195947,0x206856,0x2d8460,0x54a869,0x84bf62};
+        private static readonly int[] Tips={0x6a8b30,0x899f36,0x587737,0x96a641,0x728a32,0x486739};
+        private static readonly int[] Fir={0x163b2a,0x254933,0x305b3c,0x426947,0x567947};
+        private const int Wood=0x59402a;
 
         internal static void Grow(Carve b,bool apple) {
-            var rng=new System.Random(apple?309:187);
-            float Roll() => (float)rng.NextDouble();
-            b.Post(0x653b30,V(0,0,0),V(.034f,1.94f,0),.193f,.082f,11);
-            for(int j=0;j<7;j++) {
-                var outwards=Quaternion.Euler(0,j*51.43f,0)*Vector3.forward;
-                b.Post(0x804533,outwards*.347f,V(0,.39f,0),.027f,.099f,7);
-                b.Post(j%2==0?0x865035:0x5a3029,outwards*.179f,
-                    outwards*.115f+Vector3.up*(.72f+Roll()*.54f),.024f,.012f,6);
-                if(j%2==1) continue;
-                for(int k=0;k<8;k++) {
-                    var q=Quaternion.Euler(0,51*j+26*k,0);
-                    var p=q*V(0,0,.276f+Roll()*.189f);
-                    b.Oval(k%2==0?0x7bb245:0x589247,p+V(0,.063f,0),V(.036f,.128f,.045f),41,k*61,j*23,6);
-                }
+            var random=new System.Random(apple?309:187);
+            float Roll() => (float)random.NextDouble();
+            b.Post(Wood,V(0,0,0),V(.034f,apple?2.45f:3.31f,0),apple?.139f:.109f,.023f,9);
+            for(int j=0;j<8;j++) {
+                var direction=Quaternion.Euler(0,j*45,0)*Vector3.forward;
+                b.Post(j%2==0?0x734e34:Wood,direction*.311f,V(0,.27f,0),.014f,.067f,5);
+                var p=direction*(.18f+.13f*Roll());
+                b.Leaf(0x486737,p,p+direction*.125f+Vector3.up*.225f,
+                    Vector3.Cross(direction,Vector3.up)*.034f,.046f);
             }
-            if(apple) {
-                for(int i=0;i<6;i++) {
-                    bool crown=i==5;
-                    var q=Quaternion.Euler(0,i*72,0);
-                    var p=q*V(0,1.746f+i*.049f,crown?0:.521f);
-                    if(crown) p=V(0,2.336f,0);
-                    else b.Sweep(0x71412d,V(0,.65f,0),q*V(0,1.14f,.22f),q*V(0,1.26f,.58f),
-                        p+q*V(0,.019f,.17f),q*Vector3.right,.109f,.108f);
-                    float radius=crown?.769f:.636f;
-                    b.Oval(crown?0x86b93f:i%2==0?0x4a873e:0x639942,p,Vector3.one*radius,sides:14);
-                    for(int j=0;j<56;j++) {
-                        float y=2*(j+.5f)/56f-1;
-                        float c=Mathf.Sqrt(1-y*y),a=2.39996f*j;
-                        var n=V(c*Mathf.Sin(a),y,c*Mathf.Cos(a));
-                        if(crown && y<-.48f || !crown && Vector3.Dot(n,q*Vector3.forward)<-.16f) continue;
-                        var pt=p+n*radius;
-                        int color=y<-.39f?0x487938:Tips[(i+j)%5];
-                        if(j%3==0) b.Oval(color,pt-n*.1f,V(.21f,.176f,.23f),j*27,i*52,0,8);
-                        var v=Vector3.Cross(n,Vector3.up).normalized;
-                        var f=pt+n*.044f;
-                        b.Oval(color,f+v*.063f,V(.076f,.034f,.151f),-21+Roll()*56,137.51f*j,38,7);
-                        b.Oval(y<0?0x639c43:Tips[(i+j+3)%5],f-v*.05f,V(.074f,.047f,.137f),31,137.51f*j-74,26,7);
+            if(!apple) {
+                // Uneven whorls with drooping sprays instead of a solid cone.
+                for(int k=0;k<11;k++) {
+                    float y=.87f+.243f*k;
+                    float radius=1.04f*(1-k/12f);
+                    int branches=10-k/3;
+                    for(int i=0;i<branches;i++) {
+                        var q=Quaternion.Euler(0,i*360f/branches+137*k+Roll()*13,0);
+                        float r=radius*(.75f+.35f*Roll());
+                        var basePos=V(0,y+.04f*Roll(),0);
+                        var along=q*Vector3.forward;
+                        var cross=q*Vector3.right;
+                        var tip=basePos+along*r+Vector3.up*(.096f-r*.33f);
+                        int tone=Mathf.Min(4,k/4+i%2);
+                        b.Leaf(Fir[tone],basePos,tip,cross*r*.315f,-.076f*r);
+                        for(int j=0;j<6;j++) {
+                            float t=.05f+.134f*j;
+                            var joint=Vector3.Lerp(basePos,tip,t)-V(0,Mathf.Sin(t*Mathf.PI)*r*.11f,0);
+                            float length=r*(.45f-.032f*j);
+                            for(int s=-1;s<=1;s+=2) {
+                                var end=joint+(along*.65f+cross*(s*(.53f+.19f*Roll())))*length;
+                                end.y+=r*(.042f-.238f*Roll())+.05f;
+                                int color=Mathf.Min(4,tone+(j%3==0?1:0));
+                                b.Leaf(Fir[color],joint,end,(cross*.66f-along*(s*.76f))*length*.26f,.046f);
+                                b.Leaf(Fir[Mathf.Min(4,color+1)],joint+Vector3.up*.01f,
+                                    end+along*.097f+V(0,.054f,0),cross*length*.115f,.028f);
+                            }
+                        }
                     }
                 }
-            } else {
-                for(int layer=0;layer<5;layer++) {
-                    float y=.582f+.472f*layer, r=.979f-.136f*layer;
-                    b.Post(Fir[layer],V(0,y+.021f,0),V(0,y+1.12f,0),r*.82f,.01f,12);
-                    for(int i=0;i<11;i++) {
-                        float angle=i*32.727f+layer*61f;
-                        var q=Quaternion.Euler(0,angle,0);
-                        var end=q*V(0,y+Roll()*.16f,r*(.85f+.22f*Roll()));
-                        b.Sweep(Fir[Mathf.Min(4,layer+i%2)],V(0,y+.89f,0),
-                            q*V(0,y+.832f,r*.33f),q*V(0,y-.078f,r*.63f),end,
-                            q*Vector3.right,.295f*r,.181f,9,7);
-                        b.Sweep(Fir[Mathf.Min(4,layer+1)],V(0,y+.61f,0),
-                            q*V(.04f,y+.464f,r*.43f),q*V(.11f,y+.052f,r*.79f),end+q*V(.14f,-.044f,-.108f),
-                            q*Vector3.right,.142f*r,.102f,7,6);
+                // A tapering crown closes the last space between the upper whorls.
+                for(int j=0;j<36;j++) {
+                    var q=Quaternion.Euler(0,137.51f*j,0);
+                    var root=V(.027f,2.77f+.017f*j,0);
+                    var end=root+q*V(0,.14f+.19f*Roll(),.354f-.008f*j);
+                    b.Leaf(Fir[2+j%3],root,end,q*Vector3.right*.075f,.038f);
+                }
+                return;
+            }
+
+            // Each fruiting bough ends in smaller branches with individual sprays.
+            for(int i=0;i<13;i++) {
+                var q=Quaternion.Euler(0,i<5?i*72:i*137.5f+44,0);
+                float y=i<5?1.67f+i*.049f:i<10?2.17f+.15f*Roll():2.68f+.137f*Roll();
+                float r=i<5?.89f:i<10?.735f:.298f;
+                var start=V(0,y-.795f,0);
+                var fork=q*V(.065f,y-.414f,r*.67f);
+                var center=q*V(0,y,r);
+                b.Post(Wood,start,fork,.083f,.06f,7);
+                b.Post(0x67452b,fork,center,.069f,.027f,7);
+                for(int twig=0;twig<9;twig++) {
+                    float a=twig*2.39996f+1.67f*i;
+                    var dir=V(Mathf.Sin(a),0,Mathf.Cos(a));
+                    var end=center+dir*(.15f+.32f*Roll())+Vector3.up*(.48f*Roll()-.084f);
+                    b.Post(Wood,center,end,.022f,.005f,5);
+                    for(int j=0;j<19;j++) {
+                        var spin=Quaternion.Euler(0,137.5f*j+36*i+11*twig,0);
+                        float d=.117f+.181f*Roll();
+                        var basePos=end+spin*V(0,Roll()*.24f-.16f,Roll()*.117f);
+                        var leaf=basePos+spin*V(0,.25f*Roll()-.082f,d);
+                        b.Leaf(Tips[(i+j+twig)%6],basePos,leaf,spin*Vector3.right*(.061f+.044f*Roll()),.048f);
+                    }
+                }
+                if(i<5) {
+                    var v=q*Vector3.forward;
+                    for(int j=0;j<2;j++) {
+                        var fruit=v*(j==0?1.237f:1.101f)+V(0,1.598f+i*.049f+.504f*j,0);
+                        b.Post(Wood,center,fruit+Vector3.up*.189f-v*.05f,.018f,.008f,6);
                     }
                 }
             }

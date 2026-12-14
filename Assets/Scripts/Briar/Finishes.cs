@@ -62,29 +62,29 @@ namespace Briar {
                 case 2:
                     int r=Mathf.Abs(x-64)+Mathf.Abs(y-64);
                     if (Mathf.Abs(r-54)<3 || r<10) return 0xe9a64e;
-                    if (Mathf.Abs(r-41)<2 || (Mathf.Abs(x-64)<3 || Mathf.Abs(y-64)<3) && r<36) return 0x7ab5ac;
+                    if (Mathf.Abs(r-41)<2 || (Mathf.Abs(x-64)<3 || Mathf.Abs(y-64)<3) && r<36) return 0xd3c18d;
                     if (Mathf.Abs(r-87)<2 || r>105 && r<111) return 0xbe7953;
                     int a=Mathf.Abs(x-64)-13, b=Mathf.Abs(y-64)-13;
                     if(a*a+b*b<41) return 0xffc478;
                     if((x%64-32)*(x%64-32)+(y%64-32)*(y%64-32)<57) return 0x7ab5ac;
                     if (Mathf.Abs(r-30)<2 || r>116) return 0xf7debb;
-                    return r<30 ? 0x417c96 : 0x345870;
+                    return r<30 ? 0x7a4141 : 0x344656;
                 case 3:
                     if (x%64<3 || y%64<3) return 0xfff6df;
-                    return (x/64+y/64)%2==0 ? 0x81bda7 : 0xf6ebd0;
+                    return (x/64+y/64)%2==0 ? 0x6e8793 : 0xe9ebde;
                 case 4:
                     bool vertical=(x/64+y/64)%2==0;
                     int u=vertical ? y:x, v=vertical ? x:y;
                     if (u%64<3 || v%32<3) return 0xdbbe93;
-                    return (v/32)%2==0 ? 0xc77555 : 0xb35c47;
+                    return (v/32)%2==0 ? 0x9b6551 : 0x854d40;
                 case 5:
                     if (x%32<2 || y%32<2) return 0xffe6d3;
-                    return (x/32+y/32)%2==0 ? 0xdf7770 : 0xc46366;
+                    return (x/32+y/32)%2==0 ? 0x88473d : 0x713b38;
                 default:
                     int plank=y/32;
                     if (y%32<2 || (x+plank*47)%128<2) return n==6?0x663827:0xa96a47;
-                    if (y%32==2) return n==6?0xca8a65:0xffdb94;
-                    return n==6 ? (plank%2==0?0x9c5b46:0xb26e49) : (plank%2==0?0xf5bd7f:0xe9a869);
+                    if (y%32==2) return n==6?0xca8a65:0xe0b687;
+                    return n==6 ? (plank%2==0?0x9c5b46:0xb26e49) : (plank%2==0?0xc99b68:0xc29262);
             }
         }
 

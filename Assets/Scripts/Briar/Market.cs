@@ -42,7 +42,7 @@ namespace Briar {
         public static readonly string[] Grades={"Apprentice","Partner","Master"};
         public static readonly string[] Talks={"Ask about sourdough","Talk about wildflowers","Ask how clocks tick"};
         public static readonly string[] Tips={
-            "A sweet crust needs cold butter. Berries go in last.",
+            "See those bubbles? That's how I know my starter is ready.",
             "Pick blossoms early in the morning, before the sun gets warm.",
             "Each tick lets the next tooth of a gear slip through."
         };
@@ -107,7 +107,8 @@ namespace Briar {
                 (kind==Errand.Shift || a.Stall==n))) reason="Already in the queue";
             if(reason!=null) {p.friends.Say(reason);return false;}
             p.QueueAction(Make(p,n,kind),PonyActionTrigger.Player);
-            p.friends.Say("Queued   /   "+Name(n,kind));
+            bool paused=Assets.Scripts.Controllers.TimeController.Instance.IsPaused();
+            p.friends.Say((paused?"Paused   /   P to resume   /   ":"Queued   /   ")+Name(n,kind));
             return true;
         }
         public IEnumerable<TileAction> GetActions(Pony p,TerrainTile tile) {
@@ -197,7 +198,10 @@ namespace Briar {
                 int minutes=Minutes+1;
                 data.Put("market.time",minutes);
                 if(minutes==1 && pony.TryGetComponent<OrchardVoice>(out var voice)) voice.Counter(false);
-                if(minutes==3) lot.GetComponent<MarketStreet>()?.Answer(Stall);
+                if(minutes==3) {
+                    lot.GetComponent<MarketStreet>()?.Answer(Stall);
+                    if(Kind==Errand.Chat && pony.IsSelected) lot.GetComponent<HearthHud>()?.Reply(Stall,Tips[Stall]);
+                }
                 if(minutes<Length) return false;
                 Settle();
                 return true;
@@ -257,7 +261,7 @@ namespace Briar {
                         pony.needs.Social+=.285f;
                         pony.needs.Fun+=.075f;
                         gain=10+pony.skills.Level(Skill.Charisma)/2+(pony.life.Nature==Temperament.Outgoing?4:0);
-                        result=Tips[n];
+                        result=Hosts[n]+"   /   Friendship +"+gain;
                         break;
                 }
                 s.affinity=Math.Min(100,s.affinity+gain);

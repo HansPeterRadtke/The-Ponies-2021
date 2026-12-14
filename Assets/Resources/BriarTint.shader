@@ -12,12 +12,13 @@ Shader "Briar/Glazed"
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
             #include "AutoLight.cginc"
-            struct Attributes { float4 vertex : POSITION; float3 normal : NORMAL; fixed4 color : COLOR; };
+            struct Attributes { float4 vertex : POSITION; float3 normal : NORMAL; fixed4 color : COLOR; float2 detail : TEXCOORD0; };
             struct Data {
                 float4 pos : SV_POSITION;
                 fixed4 color : COLOR;
                 float3 n : TEXCOORD0;
                 float3 view : TEXCOORD1;
+                float4 grain : TEXCOORD3;
                 SHADOW_COORDS(2)
             };
             fixed4 _Color;
@@ -26,6 +27,7 @@ Shader "Briar/Glazed"
                 Data o;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.color = v.color * _Color;
+                o.grain = float4(v.vertex.xyz,v.detail.x);
                 o.n = UnityObjectToWorldNormal(v.normal);
                 o.view = UnityWorldSpaceViewDir(mul(unity_ObjectToWorld,v.vertex).xyz);
                 TRANSFER_SHADOW(o)
@@ -41,6 +43,13 @@ Shader "Briar/Glazed"
                 half3 air = lerp(half3(1,1,1),_OrchardAir.rgb,_OrchardAir.a);
                 half3 key = min(_LightColor0.rgb,1.3);
                 half3 rgb = i.color.rgb * (.86 * bounce * air + .47 * key * shade);
+                if(i.grain.w>.5) {
+                    // Local coordinates keep the rings attached when furniture rotates.
+                    float3 p=i.grain.xyz;
+                    float h=55*(p.y+p.z)+2.35*sin(5*p.x+7*p.z)+.6*sin(14*p.x+3*p.y);
+                    float grain=sin(h)*.05+sin(2.74*h+.26*sin(11*p.x))*.033;
+                    rgb*=.99+grain*saturate(1.3-fwidth(h)*.25);
+                }
                 // Restrained edge light keeps wood, ceramic and cloth from looking glazed.
                 half edge = pow(1-saturate(dot(n,v)),2.65);
                 half rim = smoothstep(-.32,.81,dot(n,l)) * edge;

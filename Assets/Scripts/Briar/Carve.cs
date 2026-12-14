@@ -22,6 +22,14 @@ namespace Briar {
                 mesh.SetVertices(sculpt.vertices);
                 mesh.SetColors(sculpt.colors);
                 mesh.SetTriangles(sculpt.triangles, 0);
+                if(key.StartsWith("Briar ") || key.EndsWith(" kiosk") || key.StartsWith("Mill ")) {
+                    var detail = new Vector2[sculpt.vertices.Count];
+                    for (int i=0;i<detail.Length;i++) {
+                        var c= sculpt.colors[i];
+                        if(c.r>c.g*1.17f && c.g>c.b*1.13f && c.r<232) detail[i]=Vector2.right;
+                    }
+                    mesh.uv = detail;
+                }
                 mesh.RecalculateNormals();
                 mesh.RecalculateBounds();
                 Cache[key] = mesh;
@@ -47,6 +55,36 @@ namespace Briar {
                 int a = first + j, b = first + (j+1) % count;
                 triangles.Add(a-count); triangles.Add(a); triangles.Add(b-count);
                 triangles.Add(b-count); triangles.Add(a); triangles.Add(b);
+            }
+        }
+
+        // A folded blade. The ridge, tip and underside each catch a different amount of light.
+        internal void Leaf(int tint,Vector3 start,Vector3 tip,Vector3 halfWidth,float ridge) {
+            var c=Vector3.Lerp(start,tip,.45f);
+            var mid=c+Vector3.up*ridge;
+            for(int side=0;side<2;side++) {
+                int first=vertices.Count;
+                vertices.Add(start); vertices.Add(c-halfWidth); vertices.Add(tip); vertices.Add(c+halfWidth); vertices.Add(mid);
+                var color=new Color32((byte)(tint>>16),(byte)(tint>>8),(byte)tint,255);
+                for(int i=0;i<5;i++) colors.Add(color);
+                for(int j=0;j<4;j++) {
+                    int next=(j+1)%4;
+                    triangles.Add(first+4);
+                    triangles.Add(first+(side==0?j:next));
+                    triangles.Add(first+(side==0?next:j));
+                }
+            }
+        }
+
+        // Elliptical sections run along the muzzle, with a plane for the forehead
+        // and a narrower jaw. Each section specifies height, depth and two radii.
+        internal void Profile(int tint,params Vector4[] sections) {
+            for(int i=0;i<sections.Length;i++) {
+                var s=sections[i];
+                Ring(20,j=>{
+                    float a=2*Mathf.PI*j/20;
+                    return V(s.z*Mathf.Cos(a),s.x-s.w*Mathf.Sin(a),s.y);
+                },tint,i==0);
             }
         }
 
