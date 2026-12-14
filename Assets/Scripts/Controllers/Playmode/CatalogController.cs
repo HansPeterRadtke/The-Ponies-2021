@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Assets.Scripts.Util;
 using Controllers.Singletons;
 using Model.CatalogItems;
@@ -140,10 +140,10 @@ public class CatalogController : SingletonMonoBehaviour<CatalogController> {
                     PlaceholderHud.Style(button);
                     preview.raycastTarget = false;
                     var tag = Briar.SkillsDesk.Paper(button.transform,"Price",3,buttonSize.y-24,buttonSize.x-6,21,
-                        new Color32(13,45,54,231));
+                        new Color32(16,39,86,243));
                     PlaceholderHud.Label(tag, "$" + catalogItem.price);
                     var label = tag.GetComponentInChildren<Text>();
-                    label.color = new Color32(255,230,164,255);
+                    label.color = Briar.OrchardUI.Amber;
                     label.raycastTarget = false;
                 }
             }

@@ -1629,6 +1629,137 @@ namespace ThePonies.Tests {
             Assert.IsTrue(Assets.Scripts.Controllers.TimeController.Instance.IsPaused());
         }
 
+        [UnityTest]
+        public IEnumerator RightDragKeepsTheGrabbedPointAtThePointer() {
+            yield return OpenFreshCottage();
+            var view=Camera.main;
+            var rig=CameraController.Instance;
+            var holder=rig.holder;
+            var original=holder.position;
+            float sizeAtStart=view.orthographicSize;
+            var centre=view.pixelRect.center;
+            foreach(var turn in Enumerable.Range(0,4)) {
+                foreach(float size in new[]{1f,3.8f,7.21f,16f,32f}) {
+                    view.orthographicSize=size;
+                    foreach(var movement in new[]{new Vector2(90,0),new Vector2(0,110),new Vector2(-64,-94)}) {
+                        holder.position=new Vector3(30,original.y,30);
+                        var ray=view.ScreenPointToRay(centre);
+                        var ground=new Plane(Vector3.up,Vector3.zero);
+                        Assert.IsTrue(ground.Raycast(ray,out var distance));
+                        var grabbed=ray.GetPoint(distance);
+                        var end=centre+movement;
+                        holder.position+=CameraController.GroundDelta(view,centre,end);
+                        Assert.Less(Vector2.Distance(end,view.WorldToScreenPoint(grabbed)),.075f,
+                            "Incorrect drag at "+size+" facing "+turn+" delta "+movement);
+                        Assert.AreEqual(original.y,holder.position.y);
+                    }
+                }
+                rig.Rotate(true);
+            }
+            holder.position=original;
+            view.orthographicSize=sizeAtStart;
+        }
+
+        [UnityTest]
+        public IEnumerator WheelZoomKeepsThePointUnderThePointerAndRespectsLimits() {
+            yield return OpenFreshCottage();
+            var rig=CameraController.Instance;
+            var view=Camera.main;
+            rig.holder.position=new Vector3(31,rig.holder.position.y,31);
+            view.orthographicSize=6;
+            Vector2 pointer=view.pixelRect.center+new Vector2(62,-49);
+            var ray=view.ScreenPointToRay(pointer);
+            var point=ray.GetPoint(-ray.origin.y/ray.direction.y);
+            foreach(int direction in new[]{1,1,-1,-1}) {
+                rig.ZoomAt(direction,pointer);
+                Assert.Less(Vector2.Distance(pointer,view.WorldToScreenPoint(point)),.075f);
+            }
+            Assert.AreEqual(6f,view.orthographicSize,.001f);
+            for(int i=0;i<32;i++) rig.ZoomAt(1,pointer);
+            Assert.AreEqual(rig.minSize,view.orthographicSize);
+            for(int i=0;i<48;i++) rig.ZoomAt(-1,pointer);
+            Assert.AreEqual(rig.maxSize,view.orthographicSize);
+        }
+
+        [Test]
+        public void DashboardScalesWithHeightAndWidthIncluding4K() {
+            foreach(var screen in new[]{new Vector2Int(1024,640),new Vector2Int(1280,720),new Vector2Int(1920,1080),
+                new Vector2Int(2560,1440),new Vector2Int(3840,2160),new Vector2Int(3440,1080)}) {
+                float scale=UI.UiScaler.Scale(screen.x,screen.y);
+                Assert.LessOrEqual(1840*scale,screen.x+.01f);
+                Assert.LessOrEqual(1010*scale,screen.y+.01f);
+                Assert.Greater(scale,.5f);
+            }
+            Assert.Greater(UI.UiScaler.Scale(3840,2160),2f);
+            Assert.Less(UI.UiScaler.Scale(1920,720),UI.UiScaler.Scale(1920,1080));
+        }
+
+        [UnityTest]
+        public IEnumerator PortraitCancelsFloorObjectAndSocialMenusWithoutOrders() {
+            yield return OpenFreshCottage();
+            yield return null;
+            var hh=HouseholdController.Instance;
+            var p=hh.selectedPony;
+            var lot=PropertyController.Property;
+            var peer=lot.ponies.Values.First(other=>other!=p);
+            var bed=lot.propertyObjects.Values.First(o=>o.Type=="singleBed");
+            var point=Camera.main.pixelRect.center;
+            foreach(var choices in new[]{lot.GetTerrainTile(6,7).GetActions(p,false),bed.GetActions(p,false),peer.GetActions(p,false)}) {
+                Assert.IsNotEmpty(choices);
+                hh.ShowChoices(choices,point);
+                yield return null;
+                var menu=Object.FindAnyObjectByType<PieMenu>();
+                Assert.IsNotNull(menu);
+                var buttons=menu.GetComponentsInChildren<Button>();
+                Assert.AreEqual(choices.Count+1,buttons.Length);
+                var centre=buttons.Single(b=>b.name=="Dismiss choices");
+                Assert.IsNotNull(centre.image.sprite);
+                Assert.IsTrue(centre.image.raycastTarget);
+                Assert.IsTrue(menu.ConsumesRelease(point));
+                var rect=(RectTransform)centre.transform;
+                var actual=RectTransformUtility.WorldToScreenPoint(null,rect.TransformPoint(rect.rect.center));
+                Assert.Less(Vector2.Distance(actual,point),1f);
+                centre.onClick.Invoke();
+                Assert.IsTrue(menu.ConsumesRelease(point));
+                Assert.IsFalse(menu.gameObject.activeSelf);
+                yield return null;
+                Assert.IsTrue(menu==null);
+                Assert.IsEmpty(p.queuedActions);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ActionChoicesFitCornersAndCanOnlyQueueOnce() {
+            yield return OpenFreshCottage();
+            yield return null;
+            var hh=HouseholdController.Instance;
+            var actor=hh.selectedPony;
+            var floor=PropertyController.Property.GetTerrainTile(6,7);
+            var walk=floor.GetActions(actor,false).Single(a=>a.identifier=="goHere");
+            foreach(int x in new[]{2,Screen.width-2}) foreach(int y in new[]{2,Screen.height-2}) {
+                hh.ShowChoices(Enumerable.Repeat(walk,10).ToArray(),new Vector2(x,y));
+                yield return null;
+                var menu=Object.FindAnyObjectByType<PieMenu>();
+                Assert.IsTrue(menu.RepeatAtEdge(new Vector2(x,y)));
+                var hitAreas=new System.Collections.Generic.List<Rect>();
+                foreach(var button in menu.GetComponentsInChildren<Button>()) {
+                    var corners=new Vector3[4];
+                    ((RectTransform)button.transform).GetWorldCorners(corners);
+                    var r=Rect.MinMaxRect(corners[0].x,corners[0].y,corners[2].x,corners[2].y);
+                    Assert.IsTrue(r.xMin>=0 && r.yMin>=0 && r.xMax<=Screen.width && r.yMax<=Screen.height,r.ToString());
+                    Assert.IsFalse(hitAreas.Any(other=>r.Overlaps(other)),r.ToString());
+                    hitAreas.Add(r);
+                }
+                menu.Close();
+                yield return null;
+            }
+            hh.ShowChoices(new[]{walk},Camera.main.pixelRect.center);
+            var order=Object.FindAnyObjectByType<PieMenu>().GetComponentsInChildren<Button>().Single(b=>b.name!="Dismiss choices");
+            order.onClick.Invoke();
+            order.onClick.Invoke();
+            Assert.AreSame(walk,actor.queuedActions.Single());
+        }
+
         private static void CheckWall(Wall wall, Vector3 size) {
             var mesh = wall.meshFilter.sharedMesh;
             Assert.IsNotNull(mesh);

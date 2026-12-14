@@ -7,9 +7,9 @@ using UnityEngine.UI;
 
 namespace Briar {
     public sealed class SkillsDesk : MonoBehaviour {
-        private static readonly Color32 Ink=new Color32(19,53,60,255), Deep=new Color32(11,39,47,255),
-            Panel=new Color32(33,74,78,255), Light=new Color32(255,244,218,255), Dim=new Color32(189,220,210,255),
-            Accent=new Color32(255,201,105,255), Jade=new Color32(116,224,184,255), Active=new Color32(49,101,102,255);
+        private static readonly Color32 Ink=OrchardUI.Slate, Deep=OrchardUI.Rail,
+            Panel=OrchardUI.Switch, Light=OrchardUI.White, Dim=OrchardUI.Sky,
+            Accent=OrchardUI.Amber, Jade=OrchardUI.Green, Active=OrchardUI.Selected;
         private const int Width=562, Height=696;
         private Font face;
         private Button open,primary,secondary,schedule;
@@ -43,7 +43,7 @@ namespace Briar {
             var img=Box(parent,name,x,y,w,h).gameObject.AddComponent<Image>();
             img.color=color;
             img.raycastTarget=false;
-            OrchardUI.Round(img);
+            OrchardUI.Frame(img);
             return img;
         }
 
@@ -105,7 +105,7 @@ namespace Briar {
             Paper(meter,"Track",49,32,146,7,Panel);
             fill=Paper(meter,"XP",49,32,0,7,Jade);
             meter.gameObject.SetActive(false);
-            var border=Paper(open.transform.parent,"Skills journal",0,0,Width,Height,new Color32(230,189,111,255));
+            var border=Paper(open.transform.parent,"Skills journal",0,0,Width,Height,OrchardUI.Sky);
             border.raycastTarget=true;
             root=border.rectTransform;
             root.anchorMin=root.anchorMax=root.pivot=Vector2.one;

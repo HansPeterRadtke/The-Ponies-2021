@@ -41,12 +41,12 @@ Shader "Briar/Glazed"
                 half3 air = lerp(half3(1,1,1),_OrchardAir.rgb,_OrchardAir.a);
                 half3 key = min(_LightColor0.rgb,1.3);
                 half3 rgb = i.color.rgb * (.86 * bounce * air + .47 * key * shade);
-                // Warm reflected light under rounded edges and a soft, directional rim.
+                // Restrained edge light keeps wood, ceramic and cloth from looking glazed.
                 half edge = pow(1-saturate(dot(n,v)),2.65);
                 half rim = smoothstep(-.32,.81,dot(n,l)) * edge;
-                rgb += half3(1,.79,.51) * rim * .144 * key;
-                rgb += .084 * air * glow + .081 * key * shade * pow(saturate(dot(n,normalize(l+v))),24);
-                rgb = lerp(dot(rgb,half3(.2126,.7152,.0722)).xxx,rgb,1.063);
+                rgb += half3(1,.79,.51) * rim * .061 * key;
+                rgb += .037 * air * glow + .039 * key * shade * pow(saturate(dot(n,normalize(l+v))),24);
+                rgb = lerp(dot(rgb,half3(.2126,.7152,.0722)).xxx,rgb,.862);
                 return fixed4(lerp(rgb, i.color.rgb, 1-i.color.a), 1);
             }
             ENDCG

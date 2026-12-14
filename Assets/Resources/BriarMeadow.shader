@@ -64,13 +64,15 @@ Shader "Briar/Meadow" {
                     col=tex2D(_MainTex,p).rgb*(.9+.11*variation);
                 } else {
                     float mix=saturate(.68*variation+.75*(fleck-.75)-.086);
-                    col=lerp(half3(.25,.455,.299),half3(.495,.714,.323),mix);
+                    col=lerp(half3(.26,.423,.244),half3(.465,.625,.323),mix);
                     float2 cell=p*5;
                     float seed=hash(floor(cell));
                     float2 q=frac(cell)-.5;
                     q.y-=abs(q.x)*.58;
                     float blade=(1-smoothstep(.025,.16,abs(q.y)))*(1-smoothstep(.07,.34,abs(q.x)));
-                    col+=half3(.115,.111,.028)*blade*step(.85,seed);
+                    col+=half3(.059,.062,.015)*blade*step(.85,seed);
+                    // Vary the blade density at a smaller scale than the cloud shadows.
+                    col*=.954+.092*hash(floor(p*32));
                 }
                 float drift=cloud(p*.135+t*float2(.021,.012))+.36*cloud(p*.24-t*.008);
                 col*=lerp(1.055,.861,smoothstep(.43,1.1,drift));

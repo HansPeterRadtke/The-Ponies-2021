@@ -7,21 +7,21 @@ namespace UI {
 // The public HUD keeps the original button bindings but ships flat placeholder sprites.
 // Keep mod-provided stairs accessible and put the spare slot to use on one-floor lots.
 internal static class PlaceholderHud {
-    private static readonly Color32 Idle = new Color32(43, 102, 105, 255);
-    private static readonly Color32 Highlight = new Color32(10, 136, 128, 255);
+    private static readonly Color32 Idle = Briar.OrchardUI.Switch;
+    private static readonly Color32 Highlight = Briar.OrchardUI.Selected;
     private const string Caption = "Control caption";
 
     internal static void Install(HUDController hud) {
         foreach (var panel in hud.GetComponentsInChildren<Image>(true)) {
             if (panel.name.StartsWith("Panel_") || panel.name == "Menu") {
                 panel.sprite = null;
-                panel.color = new Color32(23, 58, 65, 249);
+                panel.color = new Color32(30, 63, 131, 249);
             }
             if (panel.name == "CalendarSymbol" || panel.name == "FriendsSymbol" || panel.name == "BitsSymbol")
                 panel.enabled = false;
             if (panel.name == "Icon" && panel.transform.parent.name == "Mood") {
                 panel.sprite = null;
-                panel.color = new Color32(23, 58, 65, 228);
+                panel.color = new Color32(30, 63, 131, 228);
                 Label(panel, "Mood");
             }
         }
@@ -29,22 +29,22 @@ internal static class PlaceholderHud {
             if (text.name == "FriendCount") text.enabled = false; // Static mock value in the public prefab.
         }
         var needs = HouseholdController.Instance.needsPanel;
-        needs.positiveColor = new Color32(112,222,165,255);
-        needs.neutralColor = new Color32(255,196,98,255);
+        needs.positiveColor = Briar.OrchardUI.Green;
+        needs.neutralColor = Briar.OrchardUI.Amber;
         needs.negativeColor = new Color32(255,109,102,255);
         foreach (var bar in new[] { needs.hungerFill, needs.energyFill, needs.funFill, needs.roomFill,
                                    needs.socialFill, needs.comfortFill, needs.hygieneFill, needs.bladderFill }) {
-            Briar.OrchardUI.Round(bar);
+            Briar.OrchardUI.Frame(bar);
             var well = bar.transform.parent.GetComponent<Image>();
             if (well && well.rectTransform.rect.height < 30) {
-                Briar.OrchardUI.Round(well);
-                well.color = new Color32(12, 39, 51, 255);
+                Briar.OrchardUI.Frame(well);
+                well.color = Briar.OrchardUI.Rail;
             }
         }
         foreach (var title in needs.GetComponentsInChildren<Text>(true)) {
             title.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             title.fontStyle = FontStyle.Bold;
-            title.color = new Color32(242, 242, 219, 255);
+            title.color = Briar.OrchardUI.White;
             title.resizeTextForBestFit = true;
             title.resizeTextMinSize = 10;
             title.resizeTextMaxSize = 18;
@@ -55,7 +55,7 @@ internal static class PlaceholderHud {
         tips.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         tips.fontSize = 21;
         tips.lineSpacing = 1.24f;
-        tips.color = new Color32(241, 238, 212, 255);
+        tips.color = Briar.OrchardUI.White;
         tips.raycastTarget = false;
         tips.alignment = TextAnchor.MiddleLeft;
         tips.gameObject.AddComponent<Briar.CottageGuide>();
@@ -64,7 +64,7 @@ internal static class PlaceholderHud {
         area.anchorMax = Vector2.one;
         area.offsetMin = new Vector2(464, 10);
         area.offsetMax = new Vector2(-30, -10);
-        hud.fundsText.color = new Color32(143, 251, 193, 255);
+        hud.fundsText.color = Briar.OrchardUI.Green;
         foreach (var button in hud.GetComponentsInChildren<Button>(true)) {
             var title = Title(button.name);
             if (title == null) continue;
@@ -131,7 +131,7 @@ internal static class PlaceholderHud {
 
     internal static void Style(Button button) {
         button.transition = Selectable.Transition.ColorTint;
-        Briar.OrchardUI.Round(button.image);
+        Briar.OrchardUI.Frame(button.image);
         button.image.color = Color.white;
         var colors = button.colors;
         colors.normalColor = Idle;

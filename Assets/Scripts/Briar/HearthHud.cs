@@ -11,10 +11,10 @@ using static Briar.SkillsDesk;
 
 namespace Briar {
     public sealed partial class HearthHud : MonoBehaviour {
-        private static readonly Color32 Ink=new Color32(16,45,54,255), Deep=new Color32(10,32,41,255),
-            Tile=new Color32(34,76,80,255), Select=new Color32(38,118,111,255),
-            Mint=new Color32(124,231,189,255), Cream=new Color32(255,244,218,255),
-            Gold=new Color32(255,201,101,255), Blush=new Color32(250,126,113,255), Dim=new Color32(184,216,207,255);
+        private static readonly Color32 Ink=OrchardUI.Slate, Deep=OrchardUI.Rail,
+            Tile=OrchardUI.Switch, Select=OrchardUI.Selected,
+            Mint=OrchardUI.Green, Cream=OrchardUI.White,
+            Gold=OrchardUI.Amber, Blush=new Color32(255,132,112,255), Dim=OrchardUI.Sky;
         private const float Width=1840, Height=235;
         private const TextAnchor Mid=TextAnchor.MiddleCenter;
         private HUDController hud;
@@ -74,7 +74,7 @@ namespace Briar {
             backdrop.color=Deep;
             strip=Box(basePanel,"Live controls",0,0,Width,Height);
             Anchored(strip,new Vector2(.5f,0));
-            Paper(strip,"Brass inlay",0,0,Width,4,Gold);
+            Paper(strip,"Panel edge",0,0,Width,4,Dim);
             Paper(strip,"Time panel",12,13,300,210,Ink);
             clock=T(strip,"",24,20,147,35,25,Cream);
             cash=T(strip,"",166,20,133,35,25,Mint,true,TextAnchor.MiddleRight);

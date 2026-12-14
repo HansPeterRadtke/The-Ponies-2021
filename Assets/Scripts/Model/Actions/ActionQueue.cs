@@ -26,9 +26,9 @@ public class ActionQueue : MonoBehaviour {
             RectTransform rectTransform = button.GetComponent<RectTransform>();
             if (Controllers.Playmode.HUDController.Instance.labelPlaceholderControls) {
                 rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 132f);
-                Briar.OrchardUI.Round(button.image);
+                Briar.OrchardUI.Frame(button.image);
                 button.image.color = action.canceled ? new Color32(161,65,56,247) :
-                    action.active ? new Color32(17,114,106,246) : new Color32(27,65,78,246);
+                    action.active ? Briar.OrchardUI.Selected : Briar.OrchardUI.Cobalt;
                 UI.PlaceholderHud.Label(button, action.canceled ? "Canceling" : action.name);
             }
             rectTransform.anchoredPosition = new Vector2(number % columns * (rectTransform.sizeDelta.x + WidthBetweenButtons), -68f * (number / columns));

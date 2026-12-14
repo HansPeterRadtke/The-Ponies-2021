@@ -119,7 +119,7 @@ namespace Briar {
             }
             var panel=new GameObject("Garden feedback",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
             panel.transform.SetParent(HUDController.Instance.transform,false);
-            panel.color=new Color32(23,58,65,235);
+            panel.color=new Color32(20,46,99,243);
             panel.raycastTarget=false;
             var rect=panel.rectTransform;
             rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(.5f,1);

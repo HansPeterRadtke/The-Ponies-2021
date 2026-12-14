@@ -5,8 +5,8 @@ using Item=Briar.CottageKit.Item;
 
 namespace Briar {
     public sealed class HouseDetails : MonoBehaviour {
-        private const int Wood=0x774139, Oak=0xbc7047, Pine=0x295a62, Leaf=0x41996c,
-            Green=0x63b39f, Gold=0xf5b54f, Porcelain=0xffefcf, Blue=0x418fa2, Pink=0xdc6573;
+        private const int Wood=0x774139, Oak=0x92603e, Pine=0x3c5064, Leaf=0x41996c,
+            Green=0x63b39f, Gold=0xd3a357, Porcelain=0xf2eee3, Blue=0x5a7899, Pink=0xb05867;
         private readonly Transform[] moving=new Transform[3];
         private readonly Transform[] fins=new Transform[3];
         private readonly Transform[] spray=new Transform[12];
@@ -18,7 +18,7 @@ namespace Briar {
                 case Item.CanopyBed:
                     b.Box(Wood,V(0,.334f,0),V(.94f,.217f,1.96f));
                     b.Box(0x973b57,V(0,.764f,-.932f),V(.953f,1.026f,.082f));
-                    b.Box(0xf39f8e,V(0,.854f,-.867f),V(.836f,.697f,.096f),.047f);
+                    b.Box(0xbc7e74,V(0,.854f,-.867f),V(.836f,.697f,.096f),.047f);
                     for(int i=-2;i<=2;i++) for(int j=0;j<3;j++)
                         b.Oval(Gold,V(i*.144f,.784f+j*.14f,-.815f),V(.026f,.027f,.016f),sides:8);
                     b.Box(Porcelain,V(0,.504f,0),V(.966f,.209f,1.818f),.102f);

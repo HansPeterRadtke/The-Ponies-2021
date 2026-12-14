@@ -32,11 +32,12 @@ A new Briar Cottage opens in Live mode with a kitchen, dining table, sitting are
 
 **Willow House** has an easel and mirror beside a courtyard fountain. **Maple Lodge** has chess and a workbench. Both gardens come with three kitchen boxes. Set each pony's name, kind, colours, accessory and temperament. **Move in and save** creates a separate property for that pair. **Back** leaves the address unused. Lot zero, the four building plots and the two new addresses (101 and 102) use separate saves. Press **F5** to save later changes.
 
-- Select a pony by name. Click the ground to walk or click an object to choose an action. Try preparing pancakes at the mint icebox, sitting at the table, or turning on the radio and dancing. Click the action at the top to cancel it.
+- Select a pony by name. Click the ground, an object or another pony to see your choices. Click the active pony's portrait in the centre of the menu to dismiss it without giving an order. Right-click and Esc also dismiss the menu. Try preparing pancakes at the icebox, sitting at the table, or turning on the radio and dancing. Click the action at the top to cancel it.
 - In **Buy**, pick a category and a thumbnail. Rotate with Q or E. Hold left Shift to place more than one. Select an existing item to move it or use Delete to sell it. Beds are under Seating. Baths and toilets are under Plumbing.
 - In **Build**, select **Walls**, then **Wall $20**. Drag across the ground to place a wall. Hold left Shift while dragging to enclose a room or left Ctrl to remove walls. The wall view cycles through **Cut**, **Full** and **Low**. Use **Full** to place a door or window with one clear tile on each side of the wall.
 - In Live mode, use **Tab** to switch ponies, **Home** to center the view and **P** to pause or resume at the previous speed. The help panel follows the selected pony and offers tips when needs run low.
-- Right-drag to pan and use the scroll wheel to zoom. The pointer switches from the system arrow to small action badges over the lot.
+- Hold the right mouse button and drag to move the ground with the pointer. The wheel zooms around the pointer. The + and - buttons zoom around the centre of the view. At the edge of a lot the camera stops moving. The pointer switches from the system arrow to small action badges over the lot.
+- Drag a window edge to resize the game, or double-click its title bar to maximize or restore it. The controls adapt to both the height and width of the window.
 - Under **Build**, select a thumbnail in **Terrain** or **Water**, then drag on clear ground. Hold Ctrl and drag to restore grass. Water blocks walking and furniture placement. **Move** returns to the furniture tool when there are no stair presets.
 - Under **Build > Roof**, drag a rectangle from 2 by 2 to 32 by 32 tiles. Choose slate, clay or the lantern pavilion. Ctrl-click within a roof to remove it. Press **R** or use the upper right button to look inside. **Build > Paint** includes four framed landscapes.
 - Save with **F5** or the **Save** button. On subsequent saves the previous version is kept as a sibling file with a `.bak` suffix. The Windows player stores homes under `SaveData/Property` beside the executable.
@@ -167,6 +168,8 @@ In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.
 
 - The home tests cover room and door access, household creation, separate schedules, sleep across midnight, naps, player overrides, washroom exits and daily feeding.
 - Save tests switch between German, French and English number formats and exercise a previously corrupted meal. Decimal values in save data always use a point.
+
+- Camera and menu tests cover screen alignment across rotations and zooms, short and 4K windows, portrait cancellation, screen edges and duplicate clicks.
 
 # License
 Upon agreement of all the former programmers who could be contacted, the project's codebase is provided under the GNU General Public License v3.0.

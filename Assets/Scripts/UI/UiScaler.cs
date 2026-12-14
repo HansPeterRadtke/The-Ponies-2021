@@ -5,13 +5,12 @@ using UnityEngine.UI;
 namespace UI {
 
 /// <summary>
-/// Simple temporary class for scaling down the UI on smaller resolutions.
-/// In the future, we might want to replace this with a better system, with for example folding.
+/// Keeps the live controls legible on high-density screens and short windows.
 /// </summary>
 public class UiScaler : SingletonMonoBehaviour<UiScaler> {
     public RectTransform canvasTransform;
     public CanvasScaler canvasScaler;
-    private int lastWidth;
+    private int lastWidth, lastHeight;
     private static float uiScale = 1f;
 
     /// <summary>
@@ -29,25 +28,22 @@ public class UiScaler : SingletonMonoBehaviour<UiScaler> {
     }
 
     private void Update() {
-        if (lastWidth != Screen.width) {
+        if (lastWidth != Screen.width || lastHeight != Screen.height) {
             UpdateSize();
         }
     }
 
     private void UpdateSize() {
         lastWidth = Screen.width;
-        if (lastWidth <= 1024) {
-            uiScale = 0.6f;
-        } else if (lastWidth <= 1280) {
-            uiScale = 0.7f;
-        } else if (lastWidth <= 1600) {
-            uiScale = 0.8f;
-        } else if (lastWidth <= 1920) {
-            uiScale = 0.85f;
-        } else {
-            uiScale = 1f;
-        }
+        lastHeight = Screen.height;
+        uiScale = Scale(lastWidth, lastHeight);
         canvasScaler.scaleFactor = uiScale;
+    }
+
+    public static float Scale(int width, int height) {
+        // The dashboard is 1840 units wide. A short window also needs space for
+        // the journal above it. Avoid jumps at old resolution thresholds.
+        return Mathf.Clamp(Mathf.Min(width / 1840f, height / 1010f), .38f, 3f);
     }
 
     /// <summary>
@@ -55,7 +51,7 @@ public class UiScaler : SingletonMonoBehaviour<UiScaler> {
     /// This is useful for converting mouse positions to canvas positions.
     /// </summary>
     public static Vector2 ScalePointToCanvas(Vector2 point) {
-        return point / uiScale;
+        return Vector2.Scale(point, CanvasSize / new Vector2(Mathf.Max(1,Screen.width), Mathf.Max(1,Screen.height)));
     }
 }
 

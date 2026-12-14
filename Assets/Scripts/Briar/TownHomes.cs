@@ -11,9 +11,8 @@ namespace Briar {
         public const int Willow=101, Maple=102;
         public static bool IsNewAddress(int id) => id==Willow || id==Maple;
         public static string Address(int id) => id==Willow?"Willow House":"Maple Lodge";
-        private static readonly Color32 Ink=new Color32(23,58,65,255), Deep=new Color32(14,39,50,255),
-            Tile=new Color32(41,88,96,255), Cream=new Color32(255,244,218,255), Mint=new Color32(140,224,193,255),
-            Gold=new Color32(255,201,101,255);
+        private static readonly Color32 Ink=OrchardUI.Slate, Deep=OrchardUI.Rail,
+            Tile=OrchardUI.Switch, Cream=OrchardUI.White, Mint=OrchardUI.Sky, Gold=OrchardUI.Amber;
         private static readonly string[] Labels={"Unicorn","Pegasus","Earth pony"};
         private static readonly string[] Keys={"Kind","Coat and mane","Accessory","Temperament"};
         private static readonly int[] Limits={3,6,6,5};
@@ -52,7 +51,7 @@ namespace Briar {
             UnityEngine.Events.UnityAction click,bool primary=false) {
             var panel=Box(p,key,x,y,w,h);
             var img=panel.gameObject.AddComponent<Image>();
-            OrchardUI.Round(img);
+            OrchardUI.Frame(img);
             var b=panel.gameObject.AddComponent<Button>();
             b.targetGraphic=img;
             b.navigation=new Navigation {mode=Navigation.Mode.None};
@@ -76,7 +75,7 @@ namespace Briar {
                 }
                 var b=Control(panel,"Address "+id,heading+"\n"+note,.085f,.417f+.099f*i,.83f,.089f,
                     ()=>{if(loader.PropertyExists(id)) GameController.Instance.EnterLot(id);else Begin(id);});
-                SkillsDesk.Tint(b,saved?new Color32(39,112,105,255):Tile);
+                SkillsDesk.Tint(b,saved?OrchardUI.Selected:Tile);
             }
             editor=Box(panel,"New household",0,0,1,1);
             editor.gameObject.AddComponent<Image>().color=Ink;
@@ -89,7 +88,7 @@ namespace Briar {
             var input=Box(editor,"Pony name",.06f,.239f,.88f,.076f);
             var field=input.gameObject.AddComponent<Image>();
             field.color=Cream;
-            OrchardUI.Round(field);
+            OrchardUI.Frame(field);
             nameBox=input.gameObject.AddComponent<InputField>();
             nameBox.targetGraphic=field;
             nameBox.textComponent=Caption(input,"",23,Ink);

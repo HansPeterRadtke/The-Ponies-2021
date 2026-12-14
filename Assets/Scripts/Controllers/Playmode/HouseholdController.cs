@@ -31,6 +31,7 @@ public class HouseholdController : SingletonMonoBehaviour<HouseholdController> {
     }
 
     public void SetSelectedPony(Pony pony) {
+        if (pieMenu) pieMenu.Close();
         if (selectedPony != null) {
             selectedPony.SetSelected(false);
         }
@@ -51,9 +52,8 @@ public class HouseholdController : SingletonMonoBehaviour<HouseholdController> {
     }
 
     private void Update() {
-        if ((Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape)) && pieMenu != null) {
-            Destroy(pieMenu.gameObject);
-        }
+        if (pieMenu && (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape)
+            || ModeController.Instance.CurrentMode != HudPanel.Live)) pieMenu.Close();
         if (ModeController.Instance.CurrentMode == HudPanel.Live && selectedPony != null) {
             HandlePlayerInteraction();
         }
@@ -65,6 +65,13 @@ public class HouseholdController : SingletonMonoBehaviour<HouseholdController> {
             cursorController.SetCursor(CursorType.Normal);
             return;
         }
+        if (pieMenu && Input.GetMouseButtonUp(0)) {
+            if (pieMenu.ConsumesRelease(Input.mousePosition)) return;
+            if (pieMenu.RepeatAtEdge(Input.mousePosition)) {
+                pieMenu.Close();
+                return;
+            }
+        }
         bool showHiddenActions = CheatsController.Instance.showHiddenActions;
         
         Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
@@ -73,7 +80,7 @@ public class HouseholdController : SingletonMonoBehaviour<HouseholdController> {
         bool found = Physics.Raycast(ray, out hit, 1000, interactionLayer);
         if (!blocked && hud && hud.PointAtMarket(ray,found ? hit.distance : float.PositiveInfinity)) {
             cursorController.SetCursor(CursorType.Interact);
-            if (Input.GetMouseButtonUp(0) && pieMenu) Destroy(pieMenu.gameObject);
+            if (Input.GetMouseButtonUp(0) && pieMenu) pieMenu.Close();
             return;
         }
         if (blocked || !found) {
@@ -108,30 +115,19 @@ public class HouseholdController : SingletonMonoBehaviour<HouseholdController> {
     }
 
     private void HandleHover(ICollection<PonyAction> actions) {
-        if (Input.GetMouseButtonUp(0)) {
-            if (pieMenu != null) {
-                Destroy(pieMenu.gameObject);
-            }
-            if (actions.Count == 0) {
-                SoundController.Instance.PlaySound(SoundType.Deny);
-                return;
-            }
-            pieMenu = Instantiate(pieMenuPrefab, transform.parent);
-            RectTransform pieTransform = pieMenu.GetComponent<RectTransform>();
-            Vector2 position = UiScaler.ScalePointToCanvas(Input.mousePosition);
-            Vector2 size = pieTransform.sizeDelta;
-            if (HUDController.Instance.labelPlaceholderControls && (actions.Count > 3 || actions.Any(a => a is SocialAction)))
-                size = new Vector2(508, 280);
-            
-            // Make sure the pie menu fits inside the screen
-            Vector2 canvasSize = UiScaler.CanvasSize;
-            position.x = Mathf.Clamp(position.x, size.x / 2, canvasSize.x - size.x / 2);
-            position.y = Mathf.Clamp(position.y, size.y / 2, canvasSize.y - size.y / 2);
-            
-            pieTransform.anchoredPosition = position;
-            pieMenu.Init(selectedPony, actions);
+        if (Input.GetMouseButtonUp(0)) ShowChoices(actions, Input.mousePosition);
+    }
+
+    public void ShowChoices(ICollection<PonyAction> actions, Vector2 pixel) {
+        if (pieMenu) pieMenu.Close();
+        if (actions.Count == 0) {
+            SoundController.Instance.PlaySound(SoundType.Deny);
+            return;
         }
+        pieMenu = Instantiate(pieMenuPrefab, transform.parent);
+        var rect = (RectTransform)pieMenu.transform;
+        rect.anchoredPosition = UiScaler.ScalePointToCanvas(pixel);
+        pieMenu.Init(selectedPony, actions);
     }
 }
-
 }

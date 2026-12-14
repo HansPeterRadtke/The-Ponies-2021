@@ -98,7 +98,7 @@ namespace Briar {
 
         internal void Box(int tint, Vector3 center, Vector3 size, float bevel=.025f, float yaw=0, float pitch=0, float roll=0) {
             Vector3 h = size * .5f;
-            float b = Mathf.Min(bevel,.96f*Mathf.Min(h.x,Mathf.Min(h.y,h.z)));
+            float b = Mathf.Min(bevel*.49f,.69f*Mathf.Min(h.x,Mathf.Min(h.y,h.z)));
             var q = Quaternion.Euler(pitch,yaw,roll);
             for (int row = 0; row<8; row++) {
                 int k = Mathf.Min(row,7-row);

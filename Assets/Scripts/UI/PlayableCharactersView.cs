@@ -62,8 +62,8 @@ public class PlayableCharactersView : MonoBehaviour {
                             rect.anchorMax = new Vector2(.866f, .972f);
                             rect.offsetMin = rect.offsetMax = Vector2.zero;
                             button.GetComponentInChildren<Text>().rectTransform.anchorMax = new Vector2(1f, .27f);
-                            button.image.color = new Color32(38, 118, 116, 255);
-                            Briar.OrchardUI.Round(button.image);
+                            button.image.color = Briar.OrchardUI.Selected;
+                            Briar.OrchardUI.Frame(button.image);
                         }
                         portraitImage.texture = rig.Portrait();
                     }

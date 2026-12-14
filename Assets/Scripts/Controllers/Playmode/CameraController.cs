@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Util;
+using Assets.Scripts.Util;
 using Model.Property;
 using UnityEngine;
 
@@ -52,12 +52,9 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
         float orthographicSize = camera.orthographicSize;
         Vector3 cameraPosition = holder.position;
 
-        // Drag movement
         if (Dragging) {
-            // Translate a screen-space delta once, independent of frame rate or window aspect.
-            Vector3 pixels = Input.mousePosition - previousMouse;
+            cameraPosition += GroundDelta(camera, previousMouse, Input.mousePosition);
             previousMouse = Input.mousePosition;
-            cameraPosition -= (camForward * pixels.y + camRight * pixels.x) * (2 * orthographicSize / Screen.height);
         }
 
         // Keyboard movement
@@ -76,17 +73,38 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
         cameraPosition += keyboardMovement.y * orthographicSize * camForward +
                           keyboardMovement.x * orthographicSize * camRight;
 
-        // Put camera within bounds
-        Property property = PropertyController.Instance.property;
-        holder.position = new Vector3(
-            Mathf.Clamp(cameraPosition.x, 0f, property.TerrainWidth),
-            cameraPosition.y,
-            Mathf.Clamp(cameraPosition.z, Briar.Market.Present(property) ? -6f : 0f, property.TerrainHeight)
-        );
-
-        // Scrolling
+        MoveWithinLot(cameraPosition);
         if (!HUDController.Instance.IsMouseOverGui() && Input.mouseScrollDelta.y != 0)
-            Zoom(Input.mouseScrollDelta.y > 0 ? 1 : -1);
+            ZoomAt(Input.mouseScrollDelta.y > 0 ? 1 : -1, Input.mousePosition);
+    }
+
+    // The projected height of a tile changes with pitch. Intersect both pointer
+    // rays with the lot so the point grabbed stays under the cursor on both axes.
+    private static Vector3 Ground(Camera view, Vector2 pixel) {
+        Ray ray = view.ScreenPointToRay(pixel);
+        if (Mathf.Abs(ray.direction.y) < .0001f) return Vector3.zero;
+        var point = ray.GetPoint(-ray.origin.y / ray.direction.y);
+        point.y = 0;
+        return point;
+    }
+
+    public static Vector3 GroundDelta(Camera view, Vector2 previous, Vector2 current) {
+        return Ground(view, previous) - Ground(view, current);
+    }
+
+    private void MoveWithinLot(Vector3 position) {
+        Property lot = PropertyController.Property;
+        holder.position = new Vector3(
+            Mathf.Clamp(position.x, 0f, lot.TerrainWidth), position.y,
+            Mathf.Clamp(position.z, Briar.Market.Present(lot) ? -6f : 0f, lot.TerrainHeight)
+        );
+    }
+
+    // The mouse wheel zooms about the pointer. The HUD buttons zoom about the view centre.
+    public void ZoomAt(int direction, Vector2 pixel) {
+        var before = Ground(camera, pixel);
+        Zoom(direction);
+        MoveWithinLot(holder.position + (before - Ground(camera, pixel)));
     }
 
     public void Rotate(bool counterClockwise) {

@@ -8,10 +8,8 @@ namespace Briar {
     // The title scene shares the same meshes as the lot, without creating any simulation objects.
     public sealed class CottageMenu : MonoBehaviour {
         private Camera view;
-        private static readonly Color32 Ink = new Color32(23,58,65,255);
-        private static readonly Color32 Mint = new Color32(148,227,204,255);
-        private static readonly Color32 Honey = new Color32(255,201,101,255);
-        private static readonly Color32 Cream = new Color32(255,248,225,255);
+        private static readonly Color32 Ink=OrchardUI.Rail, Mint=OrchardUI.Sky,
+            Honey=OrchardUI.Amber, Cream=OrchardUI.White;
 
         internal static void Install(Button[] buttons) {
             var canvas = buttons[0].GetComponentInParent<Canvas>().rootCanvas;
@@ -32,7 +30,7 @@ namespace Briar {
             banner.raycastTarget=false;
             Box(banner.rectTransform,0,.842f,1,1);
             Label(panel,"The Ponies",.718f,.83f,53,Cream);
-            Label(panel,"B U I L D   O N   A   L O T",.329f,.381f,14,Mint);
+            Label(panel,"BUILD ON A LOT",.329f,.381f,14,Mint);
             Label(panel,"Press M to toggle sound",.024f,.072f,15,Mint);
             for (int i=0;i<buttons.Length;i++) {
                 var button = buttons[i];
@@ -45,8 +43,8 @@ namespace Briar {
                 }
                 UI.PlaceholderHud.Style(button);
                 var colors = button.colors;
-                colors.normalColor = i==0 ? Honey : new Color32(42,94,99,255);
-                colors.selectedColor = colors.highlightedColor = i==0 ? Cream : new Color32(33,130,124,255);
+                colors.normalColor = i==0 ? Honey : OrchardUI.Switch;
+                colors.selectedColor = colors.highlightedColor = i==0 ? Cream : OrchardUI.Selected;
                 colors.pressedColor = Mint;
                 button.colors = colors;
                 Box(caption.rectTransform,.05f,.06f,.95f,.94f);
@@ -57,7 +55,7 @@ namespace Briar {
             var stage = camera.gameObject.AddComponent<CottageMenu>();
             stage.view=camera;
             camera.clearFlags=CameraClearFlags.SolidColor;
-            camera.backgroundColor=new Color32(168,222,221,255);
+            camera.backgroundColor=new Color32(171,201,228,255);
             camera.orthographic=true;
             camera.transform.rotation=Quaternion.Euler(22,0,0);
             stage.LateUpdate();

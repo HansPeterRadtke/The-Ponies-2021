@@ -7,52 +7,110 @@ using UnityEngine.UI;
 namespace Model.Actions {
 
 public class PieMenu : MonoBehaviour {
-    private const int ButtonDistance = 100;
-    
     public Button buttonPrefab;
-    private Pony pony;
-    private bool visit;
-    private ICollection<PonyAction> actions;
+    private readonly List<Button> choices = new List<Button>();
+    private RectTransform hub;
+    private Vector2 lastCanvas, origin;
+    private bool closed, social;
+    private const float StepX = 174, StepY = 62;
 
     public void Init(Pony pony, ICollection<PonyAction> actions) {
-        this.pony = pony;
-        this.actions = actions;
-        foreach (var choice in actions) {
-            if (choice is SocialAction social && social.target != pony &&
-                Controllers.Playmode.HUDController.Instance.labelPlaceholderControls) {
-                visit = true;
-                Briar.OrchardUI.Center(transform, pony, social.target);
+        Pony target = null;
+        foreach (var action in actions) {
+            if (action is SocialAction visit && visit.target != pony) {
+                target = visit.target;
                 break;
             }
         }
-        int index = 0;
-        foreach (PonyAction action in actions) {
-            CreateActionButton(action, index++, actions.Count);
+        social = target != null;
+        // Reuse the image in the original prefab so no square raycast blocker
+        // survives behind the portrait, even when there is just one action.
+        var button = Briar.OrchardUI.Center(GetComponentInChildren<Image>(), pony, target);
+        hub = (RectTransform)button.transform;
+        button.onClick.AddListener(Close);
+        foreach (var action in actions) {
+            Button choice = Instantiate(buttonPrefab, transform);
+            choices.Add(choice);
+            Text label = choice.GetComponentInChildren<Text>();
+            label.text = action.name;
+            Briar.OrchardUI.Format(choice, label, action.identifier == "briar.argue");
+            choice.onClick.AddListener(() => {
+                if (closed) return;
+                Close();
+                SoundController.Instance.PlaySound(SoundType.PieSelect);
+                pony.QueueAction(action, PonyActionTrigger.Player);
+            });
         }
+        var rect = (RectTransform)transform;
+        origin = rect.anchoredPosition / UI.UiScaler.CanvasSize;
+        Layout();
         SoundController.Instance.PlaySound(SoundType.PieAppear);
     }
 
-    private void CreateActionButton(PonyAction action, int index, int totalActions) {
-        Button button = Instantiate(buttonPrefab, transform);
-        RectTransform rectTransform = button.GetComponent<RectTransform>();
-        rectTransform.anchoredPosition = GetPositionInCircle(index, totalActions);
-        Text text = button.GetComponentInChildren<Text>();
-        text.text = action.name;
-        if (Controllers.Playmode.HUDController.Instance.labelPlaceholderControls)
-            Briar.OrchardUI.Format(button, text, action.identifier == "briar.argue");
-        button.onClick.AddListener(() => {
-            SoundController.Instance.PlaySound(SoundType.PieSelect);
-            pony.QueueAction(action, PonyActionTrigger.Player);
-            Destroy(gameObject);
-        });
+    public void Close() {
+        if (closed) return;
+        closed = true;
+        gameObject.SetActive(false);
+        Destroy(gameObject);
     }
 
-    private Vector2 GetPositionInCircle(int index, int totalActions) {
-        float radians = index * Mathf.PI * 2 / totalActions;
-        if (visit || (totalActions > 3 && Controllers.Playmode.HUDController.Instance.labelPlaceholderControls))
-            return new Vector2(Mathf.Sin(radians)*179, Mathf.Cos(radians)*109);
-        return new Vector2(Mathf.Sin(radians), Mathf.Cos(radians)) * ButtonDistance;
+    // PointerUp and the household's world raycast may run in either order.
+    public bool ConsumesRelease(Vector2 pixel) {
+        if (closed || RectTransformUtility.RectangleContainsScreenPoint(hub,pixel)) return true;
+        foreach (var choice in choices)
+            if (RectTransformUtility.RectangleContainsScreenPoint((RectTransform)choice.transform,pixel)) return true;
+        return false;
+    }
+
+    // At the outermost pixels we inset the portrait to keep it visible.
+    // A repeat click at that original point should still dismiss it.
+    public bool RepeatAtEdge(Vector2 pixel) {
+        if (closed) return false;
+        Vector2 anchor = Vector2.Scale(origin, new Vector2(Screen.width, Screen.height));
+        return (pixel-anchor).sqrMagnitude <= 36;
+    }
+
+    private void LateUpdate() {
+        if (hub && lastCanvas != UI.UiScaler.CanvasSize) Layout();
+    }
+
+    private void Layout() {
+        lastCanvas = UI.UiScaler.CanvasSize;
+        Vector2 centre = Vector2.Scale(origin, lastCanvas);
+        centre.x = Mathf.Clamp(centre.x, social ? 95 : 59, lastCanvas.x - (social ? 95 : 59));
+        centre.y = Mathf.Clamp(centre.y, social ? 96 : 59, lastCanvas.y - 59);
+        ((RectTransform)transform).anchoredPosition = centre;
+        // Keep the face at the click. Near an edge only the choices move.
+        var used = new HashSet<Vector2Int>();
+        int count = choices.Count;
+        for (int i = 0; i < count; i++) {
+            float angle = 2 * Mathf.PI * i / count;
+            Vector2 ideal = new Vector2(Mathf.Sin(angle)*179, Mathf.Cos(angle)*119);
+            float best = float.PositiveInfinity;
+            Vector2Int slot = default;
+            for (int x = -2; x <= 2; x++) {
+                for (int y = -4; y <= 4; y++) {
+                    if (x == 0 && Mathf.Abs(y) < 2) continue;
+                    var candidate = new Vector2Int(x,y);
+                    if (used.Contains(candidate)) continue;
+                    Vector2 offset = Offset(candidate);
+                    Vector2 at = centre + offset;
+                    if (at.x < 85 || at.x > lastCanvas.x - 85 || at.y < 30 || at.y > lastCanvas.y - 30) continue;
+                    float cost = (offset - ideal).sqrMagnitude;
+                    if (cost >= best) continue;
+                    best = cost;
+                    slot = candidate;
+                }
+            }
+            used.Add(slot);
+            ((RectTransform)choices[i].transform).anchoredPosition = Offset(slot);
+        }
+    }
+
+    private Vector2 Offset(Vector2Int cell) {
+        float x = cell.x * StepX;
+        if (social && cell.x != 0) x += Mathf.Sign(cell.x) * 12;
+        return new Vector2(x, cell.y * StepY);
     }
 }
-
 }
