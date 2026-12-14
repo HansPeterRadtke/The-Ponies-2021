@@ -15,14 +15,15 @@ namespace Briar {
             Tile=OrchardUI.Switch, Select=OrchardUI.Selected,
             Mint=OrchardUI.Green, Cream=OrchardUI.White,
             Gold=OrchardUI.Amber, Blush=new Color32(255,132,112,255), Dim=OrchardUI.Sky;
-        private const float Width=1840, Height=235;
+        private const float Width=1840, Height=166;
+        private const float NeedWidth=234;
         private const TextAnchor Mid=TextAnchor.MiddleCenter;
         private HUDController hud;
         private SkillsDesk desk;
         private Skies sky;
         private RectTransform canvas,strip,basePanel,journal;
-        private CanvasGroup screen;
-        private Text clock,cash,weather,caption,advice,mood,summary,friend,activeName,progress;
+        private CanvasGroup screen,legacyMenu,legacyPanels;
+        private Text clock,cash,weather,caption,advice,mood,summary,activeName,progress;
         private Text personality,bonus,friendship,targets,closetTitle,styleName;
         private Image sun;
         private Button follow,walls,tend,prize;
@@ -68,76 +69,148 @@ namespace Briar {
             canvas=(RectTransform)hud.transform;
             if(!hud.labelPlaceholderControls || PropertyController.Property.household==null) {enabled=false;return;}
             screen=hud.gameObject.AddComponent<CanvasGroup>();
+            // Keep the prefab bindings and live text updates without exposing a
+            // second taller control strip behind this compact dashboard.
+            legacyMenu=LegacyGroup("GUI/Menu");
+            legacyPanels=LegacyGroup("GUI/Panels");
             basePanel=Box(canvas,"Household dashboard",0,0,1,Height);
             Anchored(basePanel,new Vector2(.5f,0));
             var backdrop=basePanel.gameObject.AddComponent<Image>();
             backdrop.color=Deep;
             strip=Box(basePanel,"Live controls",0,0,Width,Height);
             Anchored(strip,new Vector2(.5f,0));
-            Chip(strip,"Top highlight",0,1,Width,2,Outfits.Ice);
-            Chip(strip,"Top rail",0,4,Width,4,Outfits.Indigo);
-            Chip(strip,"Foot rail",0,227,Width,3,Outfits.Indigo);
-            Paper(strip,"Time panel",12,13,300,210,Ink);
-            clock=T(strip,"",24,20,147,35,25,Cream);
-            cash=T(strip,"",166,20,133,35,25,Mint,true,TextAnchor.MiddleRight);
-            var climate=B(strip,"Weather",null,23,60,277,42,sky.Cycle);
-            sun=Paper(climate.transform,"Sky",9,4,34,34,Color.white);
+            Chip(strip,"Top highlight",0,0,Width,2,0x849bcd);
+            Chip(strip,"Top rail",0,2,Width,3,0x16398b);
+            Chip(strip,"Foot rail",0,Height-3,Width,3,0x16398b);
+            ControlHub();
+            RoundMode("Go live","Live",18,-42,74,0,()=>hud.ActivatePanel((int)HudPanel.Live));
+            RoundMode("Go buy","Buy",98,-22,66,1,()=>hud.ActivatePanel((int)HudPanel.Buy));
+            RoundMode("Go build","Build",170,-5,60,2,()=>hud.ActivatePanel((int)HudPanel.Build));
+            RoundMode("Go options","Options",236,9,56,3,()=>hud.ActivatePanel((int)HudPanel.Options));
+            var climate=B(strip,"Weather",null,300,14,123,43,sky.Cycle);
+            sun=Paper(climate.transform,"Sky",6,6,30,30,Color.white);
             sun.type=Image.Type.Simple;
-            weather=T(climate.transform,"",50,0,221,42,20,Cream);
+            weather=T(climate.transform,"",41,1,76,41,17,Cream,false,Mid);
+            B(strip,"Zoom in","+",18,65,43,40,()=>hud.Zoom(1));
+            B(strip,"Zoom out","-",66,65,43,40,()=>hud.Zoom(-1));
+            B(strip,"Rotate left","<",18,112,43,40,()=>hud.Rotate(false));
+            B(strip,"Rotate right",">",66,112,43,40,()=>hud.Rotate(true));
+            walls=B(strip,"Cutaway"," ",118,65,145,38,()=>WallVisibilityController.Instance.ToggleWallVisibility());
+            B(strip,"Photo mode","Photo  F8",270,65,153,38,()=>Photography(true));
+            clock=T(strip,"",119,106,144,28,22,Cream);
+            cash=T(strip,"",268,106,153,28,22,Mint,true,TextAnchor.MiddleRight);
             for(int i=0;i<4;i++) {
                 int n=i;
-                speeds[i]=B(strip,"Set speed "+n," ",23+i*70,110,66,42,()=>hud.SetSpeed(n));
+                speeds[i]=B(strip,"Set speed "+n," ",118+i*78,137,71,25,()=>hud.SetSpeed(n));
             }
-            B(strip,"Go buy","Buy",23,162,88,49,()=>hud.ActivatePanel((int)HudPanel.Buy));
-            B(strip,"Go build","Build",116,162,88,49,()=>hud.ActivatePanel((int)HudPanel.Build));
-            B(strip,"Go options","Options",209,162,90,49,()=>hud.ActivatePanel((int)HudPanel.Options));
-            Paper(strip,"Camera panel",320,13,157,210,Ink);
-            B(strip,"Zoom in","+",330,24,66,42,()=>hud.Zoom(1));
-            B(strip,"Zoom out","-",400,24,66,42,()=>hud.Zoom(-1));
-            B(strip,"Rotate left","<",330,72,66,42,()=>hud.Rotate(false));
-            B(strip,"Rotate right",">",400,72,66,42,()=>hud.Rotate(true));
-            walls=B(strip,"Cutaway"," ",330,120,136,42,()=>WallVisibilityController.Instance.ToggleWallVisibility());
-            B(strip,"Photo mode","Photo   F8",330,168,136,43,()=>Photography(true));
-            Paper(strip,"Residents",486,13,288,210,Ink);
+            Chip(strip,"Residents divider",435,10,2,146,0x526fa8);
+            activeName=T(strip,"",450,8,274,25,20,Cream);
             for(int i=0;i<2;i++) {
                 int n=i;
-                faces[i]=B(strip,"Resident "+i,null,496+136*i,23,131,141,()=>{
+                faces[i]=B(strip,"Resident "+i,null,450+138*i,38,132,88,()=>{
                     if(!members[n]) return;
                     if(members[n]==Actor) Center(); else HouseholdController.Instance.SetSelectedPony(members[n]);
                 });
-                heads[i]=Picture(faces[i].transform,14,2,104);
-                tags[i]=T(faces[i].transform,"",4,104,123,31,20,Cream,true,Mid);
+                heads[i]=Picture(faces[i].transform,34,1,64);
+                tags[i]=T(faces[i].transform,"",5,63,122,24,18,Cream,true,Mid);
             }
-            follow=B(strip,"Follow resident"," ",497,171,264,40,ToggleFollow);
+            follow=B(strip,"Follow resident"," ",450,132,270,29,ToggleFollow);
+            Chip(strip,"Details divider",735,10,2,146,0x526fa8);
+            var journalButton=B(strip,"Open journal","My day  J",751,18,181,42,ToggleBook);
+            Set(journalButton,"My day  J",Tile,Cream);
+            B(strip,"Dress up","Style",751,66,181,42,()=>Show(1));
+            B(strip,"Study book","Skills",751,114,181,42,desk.Toggle);
+            Chip(strip,"Needs divider",946,10,2,146,0x526fa8);
+            T(strip,"Needs",967,6,145,29,23,Cream,false);
+            mood=T(strip,"",1323,8,493,27,19,Mint,false,TextAnchor.MiddleRight);
             for(int i=0;i<8;i++) {
                 int n=i;
-                var cell=B(strip,"Care "+Care.Names[i],null,784+i%2*262,14+i/2*53,256,49,()=>Care.Help(Actor,n));
-                Tint(cell,Ink);
-                var sign=Paper(cell.transform,"Symbol",7,5,39,39,Color.white);
+                var cell=B(strip,"Care "+Care.Names[i],null,958+i%2*435,42+i/2*30,424,28,()=>Care.Help(Actor,n));
+                cell.image.sprite=null;
+                Tint(cell,Deep);
+                var sign=Paper(cell.transform,"Symbol",0,3,23,23,Color.white);
                 sign.type=Image.Type.Simple;sign.sprite=NeedArt.Symbol(i);
-                T(cell.transform,Care.Names[i],56,1,119,27,19,Cream);
-                values[i]=T(cell.transform,"",178,1,64,27,18,Mint,true,TextAnchor.MiddleRight);
-                Chip(cell.transform,"Gauge rim",54,29,189,15,0x849bcd);
-                Chip(cell.transform,"Well",54,29,188,14,0x061232);
-                bars[i]=Chip(cell.transform,"Value",56,31,122,10,Outfits.Green);
+                T(cell.transform,Care.Names[i],29,0,94,27,18,Cream,false);
+                values[i]=T(cell.transform,"",369,0,51,27,16,Mint,false,TextAnchor.MiddleRight);
+                Chip(cell.transform,"Gauge rim",124,8,NeedWidth+4,13,0x526fa8);
+                Chip(cell.transform,"Well",125,9,NeedWidth+2,11,0x061232);
+                bars[i]=Chip(cell.transform,"Value",126,10,NeedWidth,9,0x36e544);
                 for(int tick=1;tick<10;tick++)
-                    Chip(cell.transform,"Mark",56+tick*18.4f,31,1,10,0x112450);
+                    Chip(cell.transform,"Mark",126+tick*NeedWidth/10f,10,2,9,0x061232);
             }
-            Paper(strip,"Day card",1311,13,516,210,Ink);
-            Paper(strip,"Day header",1317,18,503,38,Deep);
-            activeName=T(strip,"",1329,20,308,34,24,Cream);
-            mood=T(strip,"",1635,21,172,33,20,Mint,true,TextAnchor.MiddleRight);
-            caption=T(strip,"",1329,56,477,29,21,Gold);
-            advice=T(strip,"",1329,87,477,40,19,Dim,false);
-            progress=T(strip,"",1329,127,275,29,19,Cream);
-            friend=T(strip,"",1573,127,233,29,18,Dim,true,TextAnchor.MiddleRight);
-            var journalButton=B(strip,"Open journal","My day   J",1328,165,228,45,ToggleBook);
-            Set(journalButton,"My day   J",Gold,Deep);
-            B(strip,"Dress up","Style",1565,165,111,45,()=>Show(1));
-            B(strip,"Study book","Skills",1685,165,124,45,desk.Toggle);
             MakeBook();
             MakeMarket();
             Layout();
+        }
+
+        private CanvasGroup LegacyGroup(string path) {
+            var panel=canvas.Find(path);
+            if(!panel) return null;
+            var group=panel.GetComponent<CanvasGroup>();
+            return group ? group : panel.gameObject.AddComponent<CanvasGroup>();
+        }
+        private static void LegacyVisible(CanvasGroup group,bool visible) {
+            if(!group) return;
+            group.alpha=visible?1:0;
+            group.interactable=group.blocksRaycasts=visible;
+        }
+
+        private static Sprite modeDisc,hubSprite;
+        private void RoundMode(string name,string label,float x,float y,float size,int kind,UnityEngine.Events.UnityAction click) {
+            var button=B(strip,name,null,x,y,size,size,click);
+            if(!modeDisc) {
+                const int side=96;
+                var pixels=new Texture2D(side,side,TextureFormat.RGBA32,false);
+                for(int py=0;py<side;py++) for(int px=0;px<side;px++) {
+                    float radius=Vector2.Distance(new Vector2(px,py),new Vector2(47.5f,47.5f));
+                    var colour=radius>43?new Color(.25f,.42f,.65f):radius>40?new Color(.7f,.86f,1):Color.white;
+                    colour.a=Mathf.Clamp01(46-radius);
+                    pixels.SetPixel(px,py,colour);
+                }
+                pixels.Apply(false,true);
+                modeDisc=Sprite.Create(pixels,new Rect(0,0,side,side),new Vector2(.5f,.5f),100);
+            }
+            button.image.sprite=modeDisc;
+            button.image.type=Image.Type.Simple;
+            Tint(button,kind==0?OrchardUI.Cobalt:Tile);
+            var glyph=Box(button.transform,"Mode symbol",size*.28f,size*.16f,size*.44f,size*.44f);
+            float unit=size*.44f/32;
+            void Line(float ax,float ay,float bx,float by) {
+                float length=Vector2.Distance(new Vector2(ax,ay),new Vector2(bx,by));
+                var edge=Chip(glyph,"Stroke",ax*unit,ay*unit,length*unit,2.4f*unit,0xd7e9ff).rectTransform;
+                edge.localEulerAngles=new Vector3(0,0,-Mathf.Atan2(by-ay,bx-ax)*Mathf.Rad2Deg);
+            }
+            if(kind==0) {
+                Line(2,15,16,2);Line(16,2,30,15);Line(7,12,7,30);Line(7,30,25,30);Line(25,30,25,12);
+                Line(13,30,13,20);Line(13,20,20,20);Line(20,20,20,30);
+            } else if(kind==1) {
+                Line(6,3,6,23);Line(6,23,27,23);Line(6,14,25,14);Line(25,14,25,23);
+                Line(8,23,8,31);Line(25,23,25,31);
+            } else if(kind==2) {
+                Line(4,29,24,8);Line(8,31,27,11);Line(18,3,30,15);Line(15,6,27,18);
+            } else {
+                for(int i=0;i<3;i++) Chip(glyph,"Menu dot",(3+i*11)*unit,13*unit,5*unit,5*unit,0xd7e9ff);
+            }
+            T(button.transform,label,3,size*.61f,size-6,size*.30f,kind==3?14:17,Cream,true,Mid);
+        }
+        private void ControlHub() {
+            const int width=440,height=216;
+            if(!hubSprite) {
+                var texture=new Texture2D(width,height,TextureFormat.RGBA32,false);
+                for(int py=0;py<height;py++) for(int px=0;px<width;px++) {
+                    float top=214-.001f*px*px;
+                    Color colour=Deep;
+                    if(py>top-3) colour=OrchardUI.Sky;
+                    else if(py>top-7) colour=OrchardUI.Cobalt;
+                    colour.a=Mathf.Clamp01(top-py);
+                    texture.SetPixel(px,py,colour);
+                }
+                texture.Apply(false,true);
+                hubSprite=Sprite.Create(texture,new Rect(0,0,width,height),new Vector2(.5f,.5f),100);
+            }
+            var hub=Box(strip,"Camera and mode surround",0,-50,width,height).gameObject.AddComponent<Image>();
+            hub.sprite=hubSprite;
+            hub.raycastTarget=false;
         }
 
         // Use the unoccupied catalog area to lead into complete categories from either mode.
@@ -267,8 +340,9 @@ namespace Briar {
             T(diary,"Household",22,278,275,34,22,Gold);
             tend=B(diary,"Tend box"," ",280,274,272,42,()=>Actor.life.AutoTend=!Actor.life.AutoTend);
             T(diary,"Auto tend sows berries and waters dry boxes with full free will. You choose when to pick the crop.",23,321,523,57,18,Dim,false);
-            T(diary,"Click a need to queue help. Meals at the icebox cost $10. Click the selected portrait to centre the camera.",23,382,522,56,18,Cream,false);
-            T(diary,"Tab   Switch pony          P   Pause          F8   Photo",23,440,523,26,17,Mint);
+            caption=T(diary,"",23,380,523,27,20,Gold);
+            advice=T(diary,"",23,408,523,39,18,Dim,false);
+            progress=T(diary,"",23,449,523,26,18,Mint,false);
             styleName=T(style,"",21,0,322,37,21,Gold);
             var custom=B(style,"Mix colors","Mix colors",364,0,186,37,()=>{channel=0;Show(3);});
             Set(custom,"Mix colors",Gold,Deep);
@@ -297,7 +371,7 @@ namespace Briar {
         private void Layout() {
             float scale=Mathf.Min(canvas.rect.width/Width,canvas.rect.height/860f);
             strip.localScale=Vector3.one*scale;
-            basePanel.sizeDelta=new Vector2(canvas.rect.width,Mathf.Max(230,Height*scale));
+            basePanel.sizeDelta=new Vector2(canvas.rect.width,Height*scale);
             // The whole strip is aligned to the bottom, leaving the lot clear above it.
             journal.localScale=Vector3.one*Mathf.Clamp((canvas.rect.height-97-basePanel.sizeDelta.y)/675,.48f,1);
         }
@@ -380,7 +454,7 @@ namespace Briar {
             clock.text=hud.timeText.text;
             cash.text=hud.fundsText.text;
             sun.sprite=NeedArt.Symbol(sky.Rain>.3f?9:8);
-            weather.text=sky.Forecast+"     F6";
+            weather.text=sky.Forecast;
             for(int i=0;i<4;i++)
                 Set(speeds[i],i==0?"II":i==1?"1x":i==2?"3x":"10x",speed==i?Mint:Tile,speed==i?Deep:Cream);
             Set(walls,"Walls   "+UI.PlaceholderHud.WallTitle(WallVisibilityController.Instance.wallVisibility),Tile,Cream);
@@ -403,7 +477,7 @@ namespace Briar {
                 float value=Mathf.Clamp01(Care.Value(a,i));
                 values[i].text=Mathf.RoundToInt(100*value)+"%";
                 bars[i].color=values[i].color=Gauge(value);
-                bars[i].rectTransform.sizeDelta=new Vector2(184*value,10);
+                bars[i].rectTransform.sizeDelta=new Vector2(NeedWidth*value,9);
                 bars[i].enabled=value>.001f;
             }
             float health=a.needs.GetMood();
@@ -425,7 +499,6 @@ namespace Briar {
             advice.text=tip??(life.Done==7 && !life.Claimed?"Collect your daily bonus in My day.":
                 task!=null?"Click a queued activity to cancel it.":"Click any need to help. Press Tab to switch ponies.");
             progress.text=life.Count+" / 3 wishes     "+a.skills.Credits+" / 6 credits";
-            friend.text=peer?peer.ponyName+"   "+a.friends.Status(peer)+"   "+a.friends.Score(peer):"";
             RefreshMarket();
             if(!Open) return;
             Portrait(portrait,a);
@@ -459,6 +532,8 @@ namespace Briar {
         private void LateUpdate() {
             bool live=ModeController.Instance.CurrentMode==HudPanel.Live && Actor;
             Browse(ModeController.Instance.CurrentMode);
+            LegacyVisible(legacyMenu,!live);
+            LegacyVisible(legacyPanels,!live);
             if(basePanel.gameObject.activeSelf!=live) basePanel.gameObject.SetActive(live);
             if(!live) { CloseBook(); CloseMarket(true); Photography(false); Following=false; return; }
             var focus=EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;

@@ -1,0 +1,189 @@
+{
+  "model_repository": "onnx-community/Kokoro-82M-v1.0-ONNX",
+  "revision": "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
+  "license": "apache-2.0",
+  "checked_model_sha": "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
+  "files": [
+    {
+      "path": "onnx/model.onnx",
+      "bytes": 325532232,
+      "sha256": "8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb",
+      "hub_size": 325532232,
+      "hub_blob_id": "eb62e9670f5a2a719ae2a7e954acc62ca2c83c9d",
+      "hub_lfs": {
+        "sha256": "8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb",
+        "size": 325532232,
+        "pointerSize": 134
+      },
+      "verified_pinned_hub_content": true
+    },
+    {
+      "path": "tokenizer.json",
+      "bytes": 3497,
+      "sha256": "77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34",
+      "hub_size": 3497,
+      "hub_blob_id": "4280f55fc1c32211bc9bb4d55545759a00054ecd",
+      "hub_lfs": null,
+      "verified_pinned_hub_content": true
+    },
+    {
+      "path": "voices/af_bella.bin",
+      "bytes": 522240,
+      "sha256": "f69d836209b78eb8c66e75e3cda491e26ea838a3674257e9d4e5703cbaf55c8b",
+      "hub_size": 522240,
+      "hub_blob_id": "365633a9291e723da03eef8d4a044bdde938285f",
+      "hub_lfs": {
+        "sha256": "f69d836209b78eb8c66e75e3cda491e26ea838a3674257e9d4e5703cbaf55c8b",
+        "size": 522240,
+        "pointerSize": 131
+      },
+      "verified_pinned_hub_content": true
+    },
+    {
+      "path": "voices/af_heart.bin",
+      "bytes": 522240,
+      "sha256": "d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b",
+      "hub_size": 522240,
+      "hub_blob_id": "e256d26664ef513affbcf7bace1246bbcffea5c3",
+      "hub_lfs": {
+        "sha256": "d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b",
+        "size": 522240,
+        "pointerSize": 131
+      },
+      "verified_pinned_hub_content": true
+    },
+    {
+      "path": "voices/af_kore.bin",
+      "bytes": 522240,
+      "sha256": "9be5221b6a941c04b561959b8ff0b06e809444dcc4ab7e75a7b23606f691819e",
+      "hub_size": 522240,
+      "hub_blob_id": "6b4042256fec935d32b9552d542d57f3a1f85c20",
+      "hub_lfs": {
+        "sha256": "9be5221b6a941c04b561959b8ff0b06e809444dcc4ab7e75a7b23606f691819e",
+        "size": 522240,
+        "pointerSize": 131
+      },
+      "verified_pinned_hub_content": true
+    },
+    {
+      "path": "voices/af_nicole.bin",
+      "bytes": 522240,
+      "sha256": "cd2191ab31b914ed7b318416b0e4440fdf392ddad9106a060819aa600a64f59a",
+      "hub_size": 522240,
+      "hub_blob_id": "672a558c7b1bb5ba3c3b5bd8b3684fda3fc3af92",
+      "hub_lfs": {
+        "sha256": "cd2191ab31b914ed7b318416b0e4440fdf392ddad9106a060819aa600a64f59a",
+        "size": 522240,
+        "pointerSize": 131
+      },
+      "verified_pinned_hub_content": true
+    },
+    {
+      "path": "voices/af_sarah.bin",
+      "bytes": 522240,
+      "sha256": "4409fbc125afabacc615d94db5398d847006a737b0247d6892b7a9a0007a2f0a",
+      "hub_size": 522240,
+      "hub_blob_id": "73133faa5c39d9c86c4133f63b8f06fec15d4732",
+      "hub_lfs": {
+        "sha256": "4409fbc125afabacc615d94db5398d847006a737b0247d6892b7a9a0007a2f0a",
+        "size": 522240,
+        "pointerSize": 131
+      },
+      "verified_pinned_hub_content": true
+    },
+    {
+      "path": "voices/af_sky.bin",
+      "bytes": 522240,
+      "sha256": "4435255c9744f3f31659e0d714ab7689bf65d9e77ec1cce060f083912614f0b9",
+      "hub_size": 522240,
+      "hub_blob_id": "ad74f167c9c89528657b5ede844603fbab1e7396",
+      "hub_lfs": {
+        "sha256": "4435255c9744f3f31659e0d714ab7689bf65d9e77ec1cce060f083912614f0b9",
+        "size": 522240,
+        "pointerSize": 131
+      },
+      "verified_pinned_hub_content": true
+    },
+    {
+      "path": "voices/am_fenrir.bin",
+      "bytes": 522240,
+      "sha256": "c27989f741f7ee34d273a39d8a595cc0837d35f5ced9a29b7cc162614616df43",
+      "hub_size": 522240,
+      "hub_blob_id": "8f11b76a4bee997e468e1658237134e4bcd84e28",
+      "hub_lfs": {
+        "sha256": "c27989f741f7ee34d273a39d8a595cc0837d35f5ced9a29b7cc162614616df43",
+        "size": 522240,
+        "pointerSize": 131
+      },
+      "verified_pinned_hub_content": true
+    },
+    {
+      "path": "voices/am_puck.bin",
+      "bytes": 522240,
+      "sha256": "fcf73c989033e9233e0b98713eca600c8c74dcc1614b37009d5450ff4a2274a0",
+      "hub_size": 522240,
+      "hub_blob_id": "501a49dee17309d44af14812508ba6d957f132fa",
+      "hub_lfs": {
+        "sha256": "fcf73c989033e9233e0b98713eca600c8c74dcc1614b37009d5450ff4a2274a0",
+        "size": 522240,
+        "pointerSize": 131
+      },
+      "verified_pinned_hub_content": true
+    },
+    {
+      "path": "voices/bf_emma.bin",
+      "bytes": 522240,
+      "sha256": "669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73",
+      "hub_size": 522240,
+      "hub_blob_id": "436db46f637565323f32e25974a45bedc737d54d",
+      "hub_lfs": {
+        "sha256": "669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73",
+        "size": 522240,
+        "pointerSize": 131
+      },
+      "verified_pinned_hub_content": true
+    },
+    {
+      "path": "voices/bf_isabella.bin",
+      "bytes": 522240,
+      "sha256": "3754352c4aaa46d17f27654ab7518d65b62ad6163a0f55a5f4330c2da2c4e94f",
+      "hub_size": 522240,
+      "hub_blob_id": "a4fb02a24bf46b8b31a550a5c98a6061d1f7e61b",
+      "hub_lfs": {
+        "sha256": "3754352c4aaa46d17f27654ab7518d65b62ad6163a0f55a5f4330c2da2c4e94f",
+        "size": 522240,
+        "pointerSize": 131
+      },
+      "verified_pinned_hub_content": true
+    },
+    {
+      "path": "voices/jf_tebukuro.bin",
+      "bytes": 522240,
+      "sha256": "29c6c0561b4288d59639677bebe7533c919743d5ea68d0d2ae992644beea6696",
+      "hub_size": 522240,
+      "hub_blob_id": "e7121307fb63c7c14606b160d1592fad03debbf7",
+      "hub_lfs": {
+        "sha256": "29c6c0561b4288d59639677bebe7533c919743d5ea68d0d2ae992644beea6696",
+        "size": 522240,
+        "pointerSize": 131
+      },
+      "verified_pinned_hub_content": true
+    }
+  ],
+  "python": "3.12.3 (main, Nov  6 2025, 13:44:16) [GCC 13.3.0]",
+  "platform": "Linux-6.17.9-76061709-generic-x86_64-with-glibc2.39",
+  "packages": {
+    "numpy": "2.2.6",
+    "scipy": "1.16.3",
+    "pyworld": "0.3.5",
+    "onnx": "1.20.1",
+    "onnxruntime": "1.22.1"
+  },
+  "imported_onnxruntime_version": "1.22.1",
+  "onnxruntime_file": "/data/tmp/pony-lark-261214/packages/onnxruntime/__init__.py",
+  "onnxruntime_providers": [
+    "AzureExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "note": "Inspection only: no synthesis or inference performed during audit."
+}

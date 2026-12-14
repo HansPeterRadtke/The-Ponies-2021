@@ -36,7 +36,7 @@ namespace Briar {
             Box(build.rectTransform,.085f,.017f,.591f,.085f);
             Format(build,15,Mint);
             build.alignment=TextAnchor.MiddleLeft;
-            build.text="FERN     /     M   Sound";
+            build.text="LARK     /     M   Sound";
             var exit=new GameObject("Exit to desktop",typeof(RectTransform),typeof(Image),typeof(Button)).GetComponent<Button>();
             exit.transform.SetParent(panel,false);
             exit.targetGraphic=exit.GetComponent<Image>();

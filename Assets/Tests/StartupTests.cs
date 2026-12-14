@@ -509,13 +509,14 @@ namespace ThePonies.Tests {
         }
 
         [UnityTest]
-        public IEnumerator BothSpeechBanksDecodeAndPreviewWithoutSpendingTime() {
+        public IEnumerator SixSpeechBanksDecodeAndPreviewWithoutSpendingTime() {
             yield return OpenFreshCottage();
             var lot = PropertyController.Property;
             var button = HUDController.Instance.GetComponentsInChildren<Button>().Single(b => b.name == "Voice  V");
             long before = lot.GameTime;
-            Assert.AreEqual(36, Briar.OrchardVoice.Available(0));
-            Assert.AreEqual(36, Briar.OrchardVoice.Available(1));
+            Assert.AreEqual(0, Briar.OrchardVoice.Available(-1));
+            Assert.AreEqual(0, Briar.OrchardVoice.Available(6));
+            for(int bank=0;bank<6;bank++) Assert.AreEqual(48, Briar.OrchardVoice.Available(bank));
             var selected = HouseholdController.Instance.selectedPony;
             foreach (var actor in lot.ponies.Values) {
                 HouseholdController.Instance.SetSelectedPony(actor);
@@ -524,6 +525,8 @@ namespace ThePonies.Tests {
                 button.onClick.Invoke();
                 var first = actor.GetComponents<AudioSource>().Single(s => s.clip != null);
                 Assert.IsTrue(first.clip.name.StartsWith(actor.ponyName));
+                Assert.AreEqual(actor.ponyName,voice.VoiceName);
+                Assert.That(first.pitch,Is.InRange(.99f,1.01f));
                 Assert.Greater(first.clip.length, .45f);
                 var samples = new float[first.clip.samples];
                 Assert.IsTrue(first.clip.GetData(samples, 0));
@@ -563,6 +566,108 @@ namespace ThePonies.Tests {
             Assert.AreEqual("", second.CurrentLine);
             Assert.AreEqual(0, actor.friends.Score(peer));
             clock.SetSpeed(0);
+        }
+
+        [UnityTest]
+        public IEnumerator MarketKeepersUseThreeDistinctNaturalVoices() {
+            yield return OpenFreshCottage();
+            var lot=PropertyController.Property;
+            var actor=HouseholdController.Instance.selectedPony;
+            var clock=Assets.Scripts.Controllers.TimeController.Instance;
+            actor.needs.SetAll(.9f);
+            for(int n=0;n<3;n++) {
+                actor.TilePosition=new Vector2Int(Market.Centre(n),0);
+                Assert.IsTrue(Market.Queue(actor,n,Errand.Chat));
+                for(int tick=0;tick<5;tick++) actor.OnTick();
+                var host=GameObject.Find(Market.Hosts[n]);
+                Assert.NotNull(host);
+                var voice=host.GetComponent<OrchardVoice>();
+                Assert.NotNull(voice);
+                Assert.AreEqual(Market.Hosts[n],voice.VoiceName);
+                var source=host.GetComponents<AudioSource>().Single(a=>a.clip!=null);
+                StringAssert.StartsWith(Market.Hosts[n]+" Trade ",source.clip.name);
+                Assert.That(source.pitch,Is.InRange(.99f,1.01f));
+                Assert.Greater(source.clip.length,.25f);
+                foreach(var queued in actor.queuedActions.ToArray()) actor.CancelAction(queued);
+                actor.OnTick();
+                yield return null;
+            }
+            clock.SetSpeed(0);
+        }
+
+        [UnityTest]
+        public IEnumerator DialoguePausesAndResumesWithoutChangingVocalPitch() {
+            yield return OpenFreshCottage();
+            var lot=PropertyController.Property;
+            var actor=HouseholdController.Instance.selectedPony;
+            var peer=lot.ponies.Values.First(p=>p!=actor);
+            actor.TilePosition=new Vector2Int(6,6);
+            peer.TilePosition=new Vector2Int(8,6);
+            var voice=actor.GetComponent<OrchardVoice>();
+            var joke=peer.GetActions(actor,false).Single(a=>a.identifier=="briar.joke");
+            actor.QueueActionFirst(joke);
+            var clock=Assets.Scripts.Controllers.TimeController.Instance;
+            clock.SetSpeed(1);
+            float limit=Time.realtimeSinceStartup+9f;
+            while(Time.realtimeSinceStartup<limit && voice.LinesSpoken==0) yield return null;
+            Assert.AreEqual(1,voice.LinesSpoken);
+            var source=actor.GetComponents<AudioSource>().Single(a=>a.clip!=null);
+            Assert.That(source.pitch,Is.InRange(.99f,1.01f));
+            float pitch=source.pitch;
+            clock.SetSpeed(0);
+            yield return null;
+            float stopped=source.time;
+            yield return new WaitForSecondsRealtime(.25f);
+            Assert.AreEqual(stopped,source.time,.03f);
+            Assert.IsFalse(source.isPlaying);
+            Assert.IsNotEmpty(voice.CurrentLine);
+            clock.SetSpeed(2);
+            yield return null;
+            Assert.IsTrue(source.isPlaying);
+            Assert.AreEqual(pitch,source.pitch);
+            clock.SetSpeed(0);
+            yield return null;
+            long beforeCancel=lot.GameTime;
+            actor.CancelAction(joke);
+            yield return null;
+            yield return null;
+            Assert.IsEmpty(voice.CurrentLine);
+            Assert.IsEmpty(peer.GetComponent<OrchardVoice>().CurrentLine);
+            Assert.IsFalse(source.isPlaying);
+            Assert.AreEqual(beforeCancel,lot.GameTime,"Cancellation must not require a simulation tick");
+            Assert.IsTrue(voice.Greet(),"A canceled conversation must not block a paused greeting");
+            StringAssert.Contains(" Hello ",source.clip.name);
+            Assert.AreEqual(beforeCancel,lot.GameTime);
+            actor.OnTick();
+        }
+
+        [UnityTest]
+        public IEnumerator CompactLiveHudHidesLegacyControlsAndRestoresOtherModes() {
+            yield return OpenFreshCottage();
+            // Landscape adds the dashboard during Start; its own Start follows next frame.
+            yield return null;
+            yield return null;
+            var hud=HUDController.Instance;
+            var menu=hud.transform.Find("GUI/Menu").GetComponent<CanvasGroup>();
+            var panels=hud.transform.Find("GUI/Panels").GetComponent<CanvasGroup>();
+            Assert.NotNull(menu);
+            Assert.NotNull(panels);
+            void Check(bool visible) {
+                foreach(var group in new[]{menu,panels}) {
+                    Assert.AreEqual(visible?1:0,group.alpha);
+                    Assert.AreEqual(visible,group.interactable);
+                    Assert.AreEqual(visible,group.blocksRaycasts);
+                    Assert.IsTrue(group.gameObject.activeSelf,"Data bindings must continue updating");
+                }
+            }
+            Check(false);
+            foreach(var mode in new[]{HudPanel.Buy,HudPanel.Build,HudPanel.Options,HudPanel.Live}) {
+                hud.ActivatePanel((int)mode);
+                yield return null;
+                yield return null;
+                Assert.AreEqual(mode,ModeController.Instance.CurrentMode);
+                Check(mode!=HudPanel.Live);
+            }
         }
 
         [UnityTest]

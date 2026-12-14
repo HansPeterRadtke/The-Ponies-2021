@@ -7,13 +7,16 @@ namespace Briar {
     // Banks are baked offline. The animation reads the envelope of the actual take,
     // so mouth motion follows vowels even when the playback pitch varies.
     public sealed class OrchardVoice : MonoBehaviour {
-        internal enum Line { Hello, Answer, Tease, Laugh, Admire, Glad, Protest, Grumble, Sorry, Quiet, Curious, Rest }
-        public const int Takes = 36;
+        internal enum Line { Hello, Answer, Tease, Laugh, Admire, Glad, Protest, Grumble, Sorry, Quiet, Curious, Rest, Gather, Taste, Lesson, Trade }
+        public const int Takes = 48;
+        public const int VoiceCount = 6;
+        private const float SlotSeconds = 2f;
+        private static readonly string[] Names = { "Sorrel", "Clover", "Lyric", "Pip", "Marigold", "Chime" };
         private sealed class Take {
             internal AudioClip clip;
             internal float[] mouth;
         }
-        private static readonly Take[][] Banks = new Take[2][];
+        private static readonly Take[][] Banks = new Take[VoiceCount][];
         private Take[] bank;
         private readonly int[] last = new int[Takes/3];
         private readonly System.Random random = new System.Random(Guid.NewGuid().GetHashCode());
@@ -29,61 +32,76 @@ namespace Briar {
         internal Line Tone { get; private set; }
         internal bool Talking => speech && (speech.isPlaying || held);
         public string CurrentLine => Talking && take!=null ? take.clip.name : "";
+        public string VoiceName { get; private set; }
         public float Mouth { get; private set; }
         public int LinesSpoken { get; private set; }
         public int Footfalls { get; private set; }
         public static int Available(int voice) => Load(voice)?.Length ?? 0;
 
         private static Take[] Load(int index) {
+            if(index<0 || index>=VoiceCount) return null;
             if(Banks[index]!=null && Banks[index][0].clip) return Banks[index];
-            string id=index==0?"Sorrel":"Clover";
+            string id=Names[index];
             var src=Resources.Load<AudioClip>("BriarSpeech/"+id);
-            if(!src || src.channels!=1 || Mathf.Abs(src.length-Takes*1.6f)>.04f) {
-                Debug.LogError("Missing or short speech bank for "+id);
+            if(!src) {
+                Debug.LogError("Missing speech bank for "+id);
                 return null;
             }
-            int rate=src.frequency;
-            int samples=Mathf.RoundToInt(rate*1.6f);
             var results=new Take[Takes];
-            var data=new float[samples];
-            for(int i=0;i<Takes;i++) {
-                if(!src.GetData(data,i*samples)) {
-                    Debug.LogError("Cannot decode speech bank for "+id);
+            bool complete=false;
+            try {
+                if(src.channels!=1 || Mathf.Abs(src.length-Takes*SlotSeconds)>.04f) {
+                    Debug.LogError("Invalid speech bank for "+id);
                     return null;
                 }
-                int end=samples-1;
-                while(end>0 && Mathf.Abs(data[end])<.003f) end--;
-                int length=Mathf.Min(end+rate/38,samples);
-                if(length<rate/8) { Debug.LogError("Silent take "+id+" "+i); return null; }
-                var sound=AudioClip.Create(id+" "+(Line)(i/3)+" "+(i%3+1),length,1,rate,false);
-                var pcm=new float[length];
-                Array.Copy(data,pcm,length);
-                sound.SetData(pcm,0);
-                int step=Mathf.Max(1,rate/60);
-                var env=new float[length/step+1];
-                for(int j=0;j<length;j++) env[j/step]+=Mathf.Abs(pcm[j]);
-                for(int j=0;j<env.Length;j++) env[j]=Mathf.Clamp01(env[j]*7.6f/step);
-                results[i]=new Take {clip=sound,mouth=env};
+                int rate=src.frequency;
+                int samples=Mathf.RoundToInt(rate*SlotSeconds);
+                var data=new float[samples];
+                for(int i=0;i<Takes;i++) {
+                    if(!src.GetData(data,i*samples)) {
+                        Debug.LogError("Cannot decode speech bank for "+id);
+                        return null;
+                    }
+                    int end=samples-1;
+                    while(end>0 && Mathf.Abs(data[end])<.003f) end--;
+                    int length=Mathf.Min(end+rate/38,samples);
+                    if(length<rate/8) { Debug.LogError("Silent take "+id+" "+i); return null; }
+                    var sound=AudioClip.Create(id+" "+(Line)(i/3)+" "+(i%3+1),length,1,rate,false);
+                    var pcm=new float[length];
+                    Array.Copy(data,pcm,length);
+                    sound.SetData(pcm,0);
+                    int step=Mathf.Max(1,rate/60);
+                    var env=new float[length/step+1];
+                    for(int j=0;j<length;j++) env[j/step]+=Mathf.Abs(pcm[j]);
+                    for(int j=0;j<env.Length;j++) env[j]=Mathf.Clamp01(env[j]*7.6f/step);
+                    results[i]=new Take {clip=sound,mouth=env};
+                }
+                Banks[index]=results;
+                complete=true;
+                return results;
+            } finally {
+                // Only trimmed takes remain resident; a failed decode leaves no partial bank.
+                Resources.UnloadAsset(src);
+                if(!complete) foreach(var item in results) if(item!=null && item.clip) Destroy(item.clip);
             }
-            // The smaller trimmed takes are now independent of the full bank.
-            Resources.UnloadAsset(src);
-            Banks[index]=results;
-            return results;
         }
 
-        private float pitch=1;
         internal void InitHost(int n) {
+            if(n<0 || n>=3) throw new ArgumentOutOfRangeException(nameof(n));
             speech=Soundscape.Channel(gameObject,36);
             effect=Soundscape.Channel(gameObject,96);
-            bank=Load(n==1?0:1);
-            pitch=n==0?1.14f:n==1?.91f:.81f;
+            VoiceName=Names[n+3];
+            bank=Load(n+3);
             for(int i=0;i<last.Length;i++) last[i]=-1;
         }
         internal void Init(Pony pony) {
+            if(!pony) throw new ArgumentNullException(nameof(pony));
             actor=pony;
             speech=Soundscape.Channel(gameObject,32);
             effect=Soundscape.Channel(gameObject,96);
-            bank=Load(pony.race==PonyRace.Pegasus?0:1);
+            int index=pony.race==PonyRace.Pegasus?0:pony.race==PonyRace.Unicorn?2:1;
+            VoiceName=Names[index];
+            bank=Load(index);
             for(int i=0;i<last.Length;i++) last[i]=-1;
         }
 
@@ -99,16 +117,18 @@ namespace Briar {
             speech.clip=take.clip;
             voiceLevel=speech.volume=level;
             speech.mute=false;
-            speech.pitch=pitch*(.978f+.044f*(float)random.NextDouble())*(!preview && Time.timeScale>1?1.06f:1);
+            // Each bank already has its own vocal character. Keep formants and timing natural.
+            speech.pitch=.99f+.02f*(float)random.NextDouble();
             speech.Play();
             LinesSpoken++;
         }
 
         internal void Counter(bool reply) {
-            if(!Talking) Say(reply?Line.Answer:Line.Hello,.67f);
+            if(!Talking) Say(reply?Line.Trade:Line.Hello,.67f);
         }
         public bool Greet() {
-            if(!actor || actor.friends.speaking!=null || current=="singleBedSleep" || bank==null) return false;
+            if(!actor || (actor.friends.speaking!=null && !actor.friends.speaking.canceled) ||
+               current=="singleBedSleep" || bank==null) return false;
             Say(Line.Hello,.81f,true);
             return true;
         }
@@ -120,14 +140,14 @@ namespace Briar {
             bool fast=Time.timeScale>1.1f;
             bool shortTurn=Time.timeScale>4;
             if(shortTurn) {
-                if(me && stage<=2 && !Talking) Say(Line.Curious,.71f);
+                if(me && stage<=2 && !Talking) Say(Line.Glad,.71f);
                 return;
             }
             bool joke=talk.identifier=="briar.joke";
             bool tense=talk.identifier=="briar.argue";
             bool soft=talk.identifier=="briar.trust" || talk.identifier=="briar.amends";
             if(fast) {
-                if(me && stage==1) Say(tense?Line.Grumble:soft?Line.Rest:Line.Curious,.72f);
+                if(me && stage==1) Say(tense?Line.Grumble:soft?Line.Rest:Line.Glad,.72f);
                 if(!me && stage==4) Say(tense?Line.Grumble:joke?Line.Laugh:Line.Glad,.72f);
                 return;
             }
@@ -140,6 +160,9 @@ namespace Briar {
 
         internal void Perform(string action,bool contact) {
             var talk=actor?actor.friends.speaking:null;
+            // CancelAction can run while the simulation is paused. Do not wait
+            // for the next game tick to clear friends.speaking and stop the clip.
+            if(talk!=null && talk.canceled) talk=null;
             bool paused=Time.timeScale<=0;
             if(talk!=conversation) {
                 if(conversation!=null && conversation.canceled && !audition) { speech.Stop(); held=false; }
@@ -160,25 +183,29 @@ namespace Briar {
                     if(!Talking) Say(Line.Rest,.38f);
                 }
                 if(action=="stereoDance" && !Talking) Say(Line.Glad,.48f);
-                var lesson=actor.currentAction as Lessons.Lesson;
+                var lesson=actor ? actor.currentAction as Lessons.Lesson : null;
                 if(action=="briar.read" || (lesson!=null && action!=null && lesson.Mode==Session.Study)) {
                     Play(Soundscape.Sound.Page,.46f);
                     nextEffect=Time.unscaledTime+4;
+                    if(!Talking) Say(Line.Lesson,.45f);
                 }
-                if(action!=null && lesson!=null && lesson.Mode!=Session.Study && lesson.Subject==Skill.Charisma && !Talking)
-                    Say(Line.Hello,.53f);
+                if(action!=null && lesson!=null && lesson.Mode!=Session.Study && !Talking)
+                    Say(Line.Lesson,.53f);
                 if(action?.StartsWith("briar.cook.")==true) Play(Soundscape.Sound.Rustle,.42f);
                 if(action=="briar.garden.water") Play(Soundscape.Sound.Splash,.37f);
                 else if(action=="briar.apple" || action=="briar.harvest" || action?.StartsWith("briar.garden.")==true)
                     Play(Soundscape.Sound.Rustle,.52f);
                 if((action=="singleBedSleep" || action==AtHome.Nap) && !Talking) Say(Line.Rest,.38f);
-                if(action=="briar.apple" && !Talking) Say(Line.Glad,.46f);
+                if((action=="foodEat" || action=="briar.apple" || action=="briar.garden.eat" || action?.StartsWith("briar.picnic.")==true) && !Talking)
+                    Say(Line.Taste,.46f);
+                if((action=="briar.harvest" || action=="briar.garden.berry" || action=="briar.garden.water" || action=="briar.garden.pack") && !Talking)
+                    Say(Line.Gather,.48f);
             }
             if(!paused && Time.unscaledTime>=nextEffect && (action=="briar.read" || action=="bathUse" || action=="shower" || action==AtHome.Brush)) {
                 Play(action=="shower"?Soundscape.Sound.Splash:action=="briar.read"?Soundscape.Sound.Page:Soundscape.Sound.Drip,.27f);
                 nextEffect=Time.unscaledTime+3.1f+random.Next(4);
             }
-            if(!paused && contact && Time.unscaledTime>=nextFoot) {
+            if(!paused && actor && contact && Time.unscaledTime>=nextFoot) {
                 var at=actor.TilePosition;
                 bool hard=PropertyController.Property.GetFloorTile(at.x,at.y);
                 Play(hard?Soundscape.Sound.Clip:Soundscape.Sound.Pat,hard?.29f:.23f);
