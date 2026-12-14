@@ -31,12 +31,12 @@ namespace Briar {
             Box(banner.rectTransform,0,.842f,1,1);
             Label(panel,"The Ponies",.718f,.83f,53,Cream);
             Label(panel,"BUILD ON A LOT",.329f,.381f,14,Mint);
-            var build=new GameObject("Mill edition",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
+            var build=new GameObject("Prism edition",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
             build.transform.SetParent(panel,false);
             Box(build.rectTransform,.085f,.017f,.591f,.085f);
             Format(build,15,Mint);
             build.alignment=TextAnchor.MiddleLeft;
-            build.text="MILL     /     M   Sound";
+            build.text="PRISM     /     M   Sound";
             var exit=new GameObject("Exit to desktop",typeof(RectTransform),typeof(Image),typeof(Button)).GetComponent<Button>();
             exit.transform.SetParent(panel,false);
             exit.targetGraphic=exit.GetComponent<Image>();
@@ -69,7 +69,7 @@ namespace Briar {
             camera.clearFlags=CameraClearFlags.SolidColor;
             camera.backgroundColor=new Color32(171,201,228,255);
             camera.orthographic=true;
-            camera.transform.rotation=Quaternion.Euler(22,0,0);
+            camera.transform.rotation=Quaternion.Euler(30,26,0);
             stage.LateUpdate();
             var garden=CreateGarden();
             camera.gameObject.AddComponent<TownHomes>().Install(panel,garden);
@@ -102,7 +102,7 @@ namespace Briar {
 
         private void LateUpdate() {
             view.orthographicSize=Mathf.Max(2.62f,4.87f/view.aspect);
-            transform.position=V(-.36f*view.orthographicSize*view.aspect,1.015f,0)-transform.forward*14;
+            transform.position=V(0,1.012f,0)-transform.right*(.36f*view.orthographicSize*view.aspect)-transform.forward*14;
         }
 
         private static Transform CreateGarden() {
@@ -129,17 +129,17 @@ namespace Briar {
             Part(garden,"Mill cottages",Vector3.zero,b=>{
                 for(int i=-3;i<=3;i++) {
                     float x=i*2.37f, y=1.12f+.21f*(i%2);
-                    int tint=(i&1)==0?0x926d54:0xd9bb8a;
+                    int tint=(i&1)==0?0x88573e:Outfits.Straw;
                     b.Box(tint,V(x,y,4.52f),V(2.35f,y*2,1.76f));
                     b.Box(0x50443e,V(x,y*2,3.588f),V(2.36f,.119f,.132f));
                     b.Box(0x463d36,V(x-1.11f,y,3.59f),V(.101f,y*2,.104f));
                     for(int s=-1;s<=1;s+=2) {
-                        b.Box(i%2==0?0x6a483d:0x3e4c57,V(x,2*y+.381f,4.52f+s*.525f),
+                        b.Box(i%2==0?0x7e4038:Outfits.Indigo,V(x,2*y+.381f,4.52f+s*.525f),
                             V(2.41f,.112f,1.356f),pitch:s*37);
                         float px=x+s*.545f;
                         b.Box(0x594434,V(px,y+.23f,3.585f),V(.638f,.936f,.157f));
                         for(int k=-1;k<=1;k+=2) for(int j=0;j<3;j++)
-                            b.Box(0xa6c0c6,V(px+k*.139f,y-.046f+j*.269f,3.497f),V(.239f,.237f,.016f));
+                            b.Box(Outfits.Ice,V(px+k*.139f,y-.046f+j*.269f,3.497f),V(.239f,.237f,.016f));
                         b.Box(0xe4cfae,V(px,y-.254f,3.526f),V(.766f,.085f,.281f));
                     }
                     b.Box(0x884d3d,V(x-.819f,2*y+.669f,4.24f),V(.29f,.881f,.31f));

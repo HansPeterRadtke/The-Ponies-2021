@@ -1855,6 +1855,86 @@ namespace ThePonies.Tests {
             Assert.AreEqual(position,holder.position);
         }
 
+        [UnityTest]
+        public IEnumerator EveryMeasuredColourIsSelectableInTheWardrobe() {
+            yield return OpenFreshCottage();
+            yield return null;
+            var hud=HUDController.Instance;
+            var life=HouseholdController.Instance.selectedPony.life;
+            Button Find(string id) => hud.GetComponentsInChildren<Button>().Single(b=>b.name==id);
+            Find("Dress up").onClick.Invoke();
+            Find("Mix colors").onClick.Invoke();
+            int[] colours={
+                0xE0ADF2,0x394883,0x753F99,0xFA5AA1,0xFBC474,0xF7F1B5,0xDAA969,
+                0xA9E4FB,0xFA585B,0xF88045,0x71C85D,0x33A6E3,0x77429A,0xF2F3F8,
+                0x7162B1,0xFAF5B4,0xF8C3DF,0xF9C4E0,0xF85AA1,0xD49ED7,0x62D166
+            };
+            Assert.AreEqual(colours.Length,hud.GetComponentsInChildren<Button>().Count(b=>b.name.StartsWith("Dye ")));
+            foreach(int rgb in colours) {
+                var button=Find("Dye "+rgb.ToString("X6"));
+                Color32 chip=button.transform.Find("sRGB").GetComponent<Image>().color;
+                Assert.AreEqual(rgb,(chip.r<<16)|(chip.g<<8)|chip.b);
+                button.onClick.Invoke();
+                Assert.AreEqual(rgb,life.Colour(0));
+            }
+            Find("Tint Scarf").onClick.Invoke();
+            Find("Dye F88045").onClick.Invoke();
+            Assert.AreEqual(0xF88045,life.Colour(3));
+            Find("Reset one").onClick.Invoke();
+            Assert.AreEqual(0,life.Paint.scarf);
+            Assert.AreEqual(colours.Last(),life.Colour(0));
+            Find("Reset all").onClick.Invoke();
+            Assert.IsFalse(life.Paint.Custom);
+            Find("Finish colors").onClick.Invoke();
+            Assert.IsTrue(Find("Mix colors"));
+        }
+
+        [UnityTest]
+        public IEnumerator PaintFollowsTheResidentAndSurvivesSavingAndChangingHats() {
+            yield return OpenFreshCottage();
+            var actor=HouseholdController.Instance.selectedPony;
+            var peer=PropertyController.Property.ponies.Values.First(other=>other!=actor);
+            var life=actor.life;
+            int[] dyes={0xF2F3F8,0xF88045,0xFA585B,0x753F99};
+            var filters=actor.model.Find("Pose").GetComponentsInChildren<MeshFilter>(true);
+            var meshes=filters.Select(f=>f.sharedMesh).ToArray();
+            for(int i=0;i<4;i++) life.Recolour(i,dyes[i]);
+            life.Dress(life.Palette,2);
+            var snapshot=life.Save();
+            life.Recolour(0,0xFAF5B4);
+            Assert.AreEqual(0xF2F3F8,snapshot.paint.coat);
+            Assert.IsFalse(peer.life.Paint.Custom);
+            life.Load(JsonUtility.FromJson<LifeRecord>(JsonUtility.ToJson(snapshot)));
+            life.Dress(life.Palette,0);
+            for(int i=0;i<4;i++) {
+                Assert.AreEqual(dyes[i],life.Colour(i));
+                Assert.IsTrue(meshes.Any(m=>m.colors32.Any(c=>((c.r<<16)|(c.g<<8)|c.b)==dyes[i])));
+            }
+            CollectionAssert.AreEqual(meshes,filters.Select(f=>f.sharedMesh).ToArray());
+            life.Dress(4,1);
+            Assert.IsFalse(life.Paint.Custom);
+            Assert.AreEqual(1,life.Accessory);
+        }
+
+        [UnityTest]
+        public IEnumerator ExistingAndInvalidColourRecordsUsePresetDefaults() {
+            yield return OpenFreshCottage();
+            var life=HouseholdController.Instance.selectedPony.life;
+            life.Load(JsonUtility.FromJson<LifeRecord>("{\"palette\":2,\"accessory\":3}"));
+            Assert.IsFalse(life.Paint.Custom);
+            Assert.AreEqual(0xA9E4FB,life.Colour(0));
+            Assert.AreEqual(3,life.Accessory);
+            var record=life.Save();
+            record.paint=new CoatPaint {coat=-1,mane=0x203040,stripe=0x394883,scarf=0x1000000};
+            life.Load(record);
+            Assert.AreEqual(0xA9E4FB,life.Colour(0));
+            Assert.AreEqual(0x7162B1,life.Colour(1));
+            Assert.AreEqual(0x394883,life.Colour(2));
+            Assert.AreEqual(0xF88045,life.Colour(3));
+            life.Recolour(2,-1);
+            Assert.AreEqual(0x394883,life.Colour(2));
+        }
+
         private static void CheckWall(Wall wall, Vector3 size) {
             var mesh = wall.meshFilter.sharedMesh;
             Assert.IsNotNull(mesh);

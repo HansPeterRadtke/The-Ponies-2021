@@ -2,12 +2,118 @@ using UnityEngine;
 namespace Briar {
     internal static class NeedArt {
         internal static readonly Color32[] Tints={
-            new Color32(255,154,121,255),new Color32(180,172,255,255),
-            new Color32(248,191,111,255),new Color32(255,146,181,255),
-            new Color32(110,208,244,255),new Color32(151,221,192,255),
-            new Color32(137,188,255,255),new Color32(192,219,120,255),
-            new Color32(255,205,105,255),new Color32(141,198,231,255)
+            Outfits.RGB(Outfits.Orange),Outfits.RGB(Outfits.Lilac),
+            Outfits.RGB(Outfits.Honey),Outfits.RGB(Outfits.Orchid),
+            Outfits.RGB(Outfits.Ice),Outfits.RGB(Outfits.Pink),
+            Outfits.RGB(Outfits.Blue),Outfits.RGB(Outfits.Green),
+            Outfits.RGB(Outfits.Lemon),Outfits.RGB(Outfits.Ice)
         };
+        // Draw at native pixel resolution. Each button scales its sprite as one unit.
+        internal enum Tool { Kitchen,Market,Skills,Voice,Clock,Roof,Save }
+        private static readonly Sprite[] Tools=new Sprite[7];
+        internal static Sprite Badge(Tool tool) {
+            int id=(int)tool;
+            if(Tools[id]) return Tools[id];
+            const int size=16;
+            var map=new Color32[size*size];
+            var ink=OrchardUI.Rail;
+            var white=OrchardUI.White;
+            var gold=Outfits.RGB(Outfits.Honey);
+            var red=Outfits.RGB(Outfits.Coral);
+            var blue=Outfits.RGB(Outfits.Blue);
+            var ice=OrchardUI.Sky;
+            void Bar(int x,int y,int width,int height,Color32 paint) {
+                for(int row=y;row<y+height;row++) for(int col=x;col<x+width;col++)
+                    map[row*size+col]=paint;
+            }
+            switch(tool) {
+                case Tool.Kitchen:
+                    Bar(1,8,7,3,ink);
+                    Bar(3,0,3,10,ink);
+                    for(int i=1;i<=5;i+=2) Bar(i,10,1,5,white);
+                    Bar(1,9,5,2,white);
+                    Bar(3,1,2,9,ice);
+                    Bar(10,6,5,7,ink);
+                    Bar(12,0,3,8,ink);
+                    Bar(10,7,3,6,white);
+                    Bar(11,13,2,2,white);
+                    Bar(12,1,2,14,gold);
+                    break;
+                case Tool.Market:
+                    Bar(1,0,14,12,ink);
+                    Bar(2,1,12,3,gold);
+                    Bar(2,5,1,4,white);
+                    Bar(13,5,1,4,white);
+                    for(int i=0;i<5;i++) {
+                        var fabric=i%2==0?red:white;
+                        Bar(3+2*i,13,2,2,fabric);
+                        Bar(2+2*i+i/2,11,3,2,fabric);
+                        Bar(i*3,9,3,2,fabric);
+                        Bar(1+i*3,8,1,1,fabric);
+                    }
+                    break;
+                case Tool.Skills:
+                    Bar(0,2,16,11,ink);
+                    Bar(6,1,4,2,ink);
+                    for(int i=0;i<2;i++) {
+                        int x=1+i*7;
+                        Bar(x,3,7,10,gold);
+                        Bar(x,5,6,9,white);
+                        for(int row=7;row<13;row+=2) Bar(x+1,row,4,1,blue);
+                    }
+                    Bar(7,3,1,10,ink);
+                    Bar(11,2,2,4,red);
+                    break;
+                case Tool.Voice:
+                    Bar(0,5,6,6,ink);
+                    Bar(1,6,4,5,ice);
+                    for(int i=0;i<5;i++) Bar(i+4,6-i,1,5+2*i,gold);
+                    for(int i=0;i<2;i++) {
+                        int x=10+i*3;
+                        Bar(x,10+i,1,1,white);
+                        Bar(x+1,7-i,1,3+2*i,white);
+                        Bar(x,6-i,1,1,white);
+                    }
+                    break;
+                case Tool.Clock:
+                    for(int y=0;y<16;y++) for(int x=0;x<16;x++) {
+                        int r=(x-8)*(x-8)+(y-8)*(y-8);
+                        if(r<=55) Bar(x,y,1,1,r<30?white:r<44?gold:ink);
+                    }
+                    Bar(7,7,2,6,ink);
+                    Bar(8,7,4,2,ink);
+                    Bar(7,7,2,2,red);
+                    break;
+                case Tool.Roof:
+                    Bar(2,1,12,8,ink);
+                    Bar(3,2,10,6,white);
+                    Bar(6,2,4,5,blue);
+                    Bar(11,10,2,4,gold);
+                    for(int i=0;i<8;i++) {
+                        Bar(i,6+i,16-i*2,2,ink);
+                        Bar(i,8+i,16-i*2,1,red);
+                    }
+                    break;
+                case Tool.Save:
+                    Bar(1,0,14,14,ink);
+                    Bar(1,14,12,1,ink);
+                    Bar(2,1,12,12,blue);
+                    Bar(2,13,11,1,blue);
+                    Bar(4,9,8,5,ice);
+                    Bar(9,10,2,4,ink);
+                    Bar(4,1,8,6,white);
+                    Bar(5,5,6,1,red);
+                    Bar(5,3,5,1,blue);
+                    break;
+            }
+            var tex=new Texture2D(size,size,TextureFormat.RGBA32,false) {
+                name=tool.ToString(),filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp
+            };
+            tex.SetPixels32(map);
+            tex.Apply(false,true);
+            return Tools[id]=Sprite.Create(tex,new Rect(0,0,size,size),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect);
+        }
+
         private static readonly Sprite[] Cache=new Sprite[10];
         internal static Sprite Symbol(int id) {
             if(Cache[id]) return Cache[id];

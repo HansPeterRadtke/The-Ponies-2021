@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Util;
+using Assets.Scripts.Util;
 using UnityEngine;
 
 namespace Assets.Scripts.Controllers {
@@ -159,7 +159,8 @@ public class DayCycleController:SingletonMonoBehaviour<DayCycleController> {
         dirLight.color=Color.Lerp(dirLight.color,new Color(1f,.49f,.24f),sunset);
         dirLight.intensity=Mathf.Lerp(.49f,s.dayLightIntensity,Daylight)+.18f*(sunset+dawn);
         dirLight.intensity*=1-.4f*rain;
-        dirLight.shadowStrength=Mathf.Lerp(.37f,.58f,Daylight)*(1-.69f*rain);
+        dirLight.shadows=LightShadows.Hard;
+        dirLight.shadowStrength=Mathf.Lerp(.39f,.66f,Daylight)*(1-.69f*rain);
         dirLight.shadowNormalBias=.28f;
         dirLight.shadowBias=.032f;
         var sky=Color.Lerp(s.nightSkyTintColor,s.daySkyTintColor,Daylight);

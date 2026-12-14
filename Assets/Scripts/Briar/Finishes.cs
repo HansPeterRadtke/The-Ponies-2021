@@ -61,17 +61,17 @@ namespace Briar {
             switch(n) {
                 case 2:
                     int r=Mathf.Abs(x-64)+Mathf.Abs(y-64);
-                    if (Mathf.Abs(r-54)<3 || r<10) return 0xe9a64e;
-                    if (Mathf.Abs(r-41)<2 || (Mathf.Abs(x-64)<3 || Mathf.Abs(y-64)<3) && r<36) return 0xd3c18d;
+                    if (Mathf.Abs(r-54)<3 || r<10) return Outfits.Honey;
+                    if (Mathf.Abs(r-41)<2 || (Mathf.Abs(x-64)<3 || Mathf.Abs(y-64)<3) && r<36) return Outfits.Straw;
                     if (Mathf.Abs(r-87)<2 || r>105 && r<111) return 0xbe7953;
                     int a=Mathf.Abs(x-64)-13, b=Mathf.Abs(y-64)-13;
                     if(a*a+b*b<41) return 0xffc478;
-                    if((x%64-32)*(x%64-32)+(y%64-32)*(y%64-32)<57) return 0x7ab5ac;
+                    if((x%64-32)*(x%64-32)+(y%64-32)*(y%64-32)<57) return Outfits.Ice;
                     if (Mathf.Abs(r-30)<2 || r>116) return 0xf7debb;
-                    return r<30 ? 0x7a4141 : 0x344656;
+                    return r<30 ? Outfits.Plum : Outfits.Indigo;
                 case 3:
                     if (x%64<3 || y%64<3) return 0xfff6df;
-                    return (x/64+y/64)%2==0 ? 0x6e8793 : 0xe9ebde;
+                    return (x/64+y/64)%2==0 ? 0x537188 : Outfits.Pearl;
                 case 4:
                     bool vertical=(x/64+y/64)%2==0;
                     int u=vertical ? y:x, v=vertical ? x:y;
@@ -100,19 +100,19 @@ namespace Briar {
                 if (x<19 || x>108 || y<108 || y>218 || Mathf.Abs(x-64)<3 || Mathf.Abs(y-162)<3) return 0xffefcb;
                 if (y<132+11*Mathf.Sin(x*.07f)) return 0x8bc175;
                 if (y<154+10*Mathf.Sin(x*.07f+3)) return 0x639c83;
-                return (x-81)*(x-81)+(y-191)*(y-191)<196 ? 0xffe79d:0x9edce4;
+                return (x-81)*(x-81)+(y-191)*(y-191)<196 ? Outfits.Lemon:Outfits.Ice;
             }
             if (n==12 || n==11) {
                 int row=y/32;
                 int u=(x+16*(row%2))%32-16, v=y%32-16;
                 bool sprig=Mathf.Abs(u-v)<2 && Mathf.Abs(v)<8 || (u+4)*(u+4)+(v-3)*(v-3)<14 ||
                     (u-4)*(u-4)+(v+3)*(v+3)<14;
-                return n==12 ? (sprig ? 0x71b79f:0x91cebb) : (sprig ? 0xeaba80:0xffdfa1);
+                return n==12 ? (sprig ? 0x83a6b0:0xc2ded5) : (sprig ? Outfits.Honey:Outfits.Straw);
             }
-            if (n==13) return (x/16)%2==0 ? 0xce9869 : 0xffce8f;
-            if (n==14) return 0xe9a39c;
-            if (n==16) return 0x466481;
-            return 0xffdfa1;
+            if (n==13) return (x/16)%2==0 ? 0xce9869 : Outfits.Honey;
+            if (n==14) return Outfits.Blush;
+            if (n==16) return Outfits.Indigo;
+            return Outfits.Straw;
         }
 
         static Texture2D Swatch(int n,string name) {

@@ -12,6 +12,7 @@ namespace Briar {
     [Serializable]
     public sealed class LifeRecord {
         public int nature, palette, accessory, day, wishes, stars, lastClaim, streak, harvests;
+        public CoatPaint paint;
         public bool tend, routine, feedFish;
         public int bed, sleep, wake, restedUntil, brushed;
         public MarketRecord market=new MarketRecord();
@@ -39,6 +40,7 @@ namespace Briar {
         public HomeLife(Pony pony) { owner=pony; }
         public void Load(LifeRecord previous) {
             record=previous?.Snapshot()??new LifeRecord();
+            record.paint.Validate();
             record.nature=Mathf.Clamp(record.nature,0,Names.Length-1);
             record.palette=Mathf.Clamp(record.palette,0,Outfits.Colours.Length-1);
             record.accessory=Mathf.Clamp(record.accessory,0,Outfits.Hats.Length-1);
@@ -53,6 +55,20 @@ namespace Briar {
             set => record.nature=Mathf.Clamp((int)value,0,Names.Length-1);
         }
         public int Palette => record.palette;
+        public CoatPaint Paint => record.paint;
+        public int Colour(int channel) => Outfits.Colour(Palette,owner.race==PonyRace.Pegasus,Paint,channel);
+        public void Recolour(int channel,int rgb) {
+            if(channel<0 || channel>3 || (rgb!=0 && Outfits.Valid(rgb)==0)) return;
+            record.paint.Set(channel,rgb);
+            RefreshLook();
+        }
+        public void ResetColours() {
+            record.paint=default;
+            RefreshLook();
+        }
+        private void RefreshLook() {
+            if(owner.TryGetComponent<MeadowPony>(out var rig)) rig.Dress();
+        }
         public int Accessory => record.accessory;
         public bool AutoTend { get=>record.tend; set=>record.tend=value; }
         public bool Routine {get=>record.routine;set=>record.routine=value;}
@@ -96,9 +112,10 @@ namespace Briar {
             return true;
         }
         public void Dress(int palette,int accessory) {
+            if(palette!=Palette) record.paint=default;
             record.palette=Mathf.Clamp(palette,0,Outfits.Colours.Length-1);
             record.accessory=Mathf.Clamp(accessory,0,Outfits.Hats.Length-1);
-            if(owner.TryGetComponent<MeadowPony>(out var rig)) rig.Dress();
+            RefreshLook();
         }
     }
 

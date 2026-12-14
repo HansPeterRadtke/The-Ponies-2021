@@ -64,7 +64,7 @@ Shader "Briar/Meadow" {
                     col=tex2D(_MainTex,p).rgb*(.9+.11*variation);
                 } else {
                     float mix=saturate(.68*variation+.75*(fleck-.75)-.086);
-                    col=lerp(half3(.26,.423,.244),half3(.465,.625,.323),mix);
+                    col=lerp(half3(.25,.448,.195),half3(.472,.675,.268),mix);
                     float2 cell=p*5;
                     float seed=hash(floor(cell));
                     float2 q=frac(cell)-.5;
@@ -72,10 +72,13 @@ Shader "Briar/Meadow" {
                     float blade=(1-smoothstep(.025,.16,abs(q.y)))*(1-smoothstep(.07,.34,abs(q.x)));
                     col+=half3(.059,.062,.015)*blade*step(.85,seed);
                     // Vary the blade density at a smaller scale than the cloud shadows.
-                    col*=.954+.092*hash(floor(p*32));
+                    col*=.902+.157*hash(floor(p*32))+.047*hash(floor(p*57));
+                    // A mown lawn shows the lot's tile cadence without obscuring the turf.
+                    float2 tile=floor(p);
+                    col*=.972+.044*fmod(abs(tile.x+tile.y),2)+.013*hash(tile);
                 }
                 float drift=cloud(p*.135+t*float2(.021,.012))+.36*cloud(p*.24-t*.008);
-                col*=lerp(1.055,.861,smoothstep(.43,1.1,drift));
+                col*=lerp(1.026,.939,smoothstep(.43,1.1,drift));
                 float2 drops=p*1.9;
                 float age=frac(t*1.6+hash(floor(drops)));
                 float band=abs(length(frac(drops)-.5)-age*.4);

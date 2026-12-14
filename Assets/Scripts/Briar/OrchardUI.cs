@@ -5,25 +5,24 @@ using UnityEngine.UI;
 
 namespace Briar {
     public static class OrchardUI {
-        // The public menu prefab uses cobalt #092E87 and white text. Lighter
-        // controls and a deeper recessed surface keep the same hue family.
-        internal static readonly Color32 Cobalt = new Color32(9,46,135,255),
-            Rail = new Color32(12,38,103,255), Slate = new Color32(25,65,154,255),
-            Switch = new Color32(55,96,180,255), Selected = new Color32(72,128,212,255),
-            Sky = new Color32(184,216,255,255), White = new Color32(248,251,255,255),
-            Amber = new Color32(255,227,75,255), Green = new Color32(100,244,64,255);
+        internal static readonly Color32 Cobalt = new Color32(22,57,139,255),
+            Rail = new Color32(10,25,76,255), Slate = Outfits.RGB(Outfits.Indigo),
+            Switch = new Color32(53,92,179,255), Selected = new Color32(72,113,193,255),
+            Sky = Outfits.RGB(Outfits.Ice), White = Outfits.RGB(Outfits.Pearl),
+            Amber = Outfits.RGB(Outfits.Straw), Green = Outfits.RGB(Outfits.Leaf);
         private static Sprite panel, disk;
         private static Sprite Panel {
             get {
                 if(panel) return panel;
                 const int size=24;
                 var t=new Texture2D(size,size,TextureFormat.RGBA32,false) {
-                    name="Inset edge", wrapMode=TextureWrapMode.Clamp
+                    name="Inset edge", filterMode=FilterMode.Point, wrapMode=TextureWrapMode.Clamp
                 };
                 for(int y=0;y<size;y++) for(int x=0;x<size;x++) {
                     int left=Mathf.Min(x,size-1-y), right=Mathf.Min(size-1-x,y);
                     int edge=Mathf.Min(left,right);
-                    float value=edge==0 ? (left<right?1:.4f) : edge==1 ? (left<right?.98f:.52f) : .78f+.16f*y/(size-1);
+                    float value=edge==0 ? .29f : edge==1 ? (left<right?1:.46f) :
+                        edge==2 ? (left<right?.98f:.65f) : .88f;
                     const float alpha=1;
                     t.SetPixel(x,y,new Color(value,value,value,alpha));
                 }

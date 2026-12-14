@@ -1,47 +1,121 @@
-using System.Collections.Generic;
 using UnityEngine;
 using static Briar.Carve;
 
 namespace Briar {
-    internal static class Outfits {
-        internal static readonly string[] Colours={"Natural","Mulberry","Sea glass","Chestnut","Twilight","Apricot"};
-        internal static readonly string[] Hats={"Bare","Daisies","Beret","Sun hat","Specs","Bow"};
-        // Coat, shade, main mane, locks, glints, neckerchief, muzzle.
-        private static readonly int[][] Dyes={
-            new[]{0xe58a4a,0xb85135,0x702e35,0xad4740,0xe07146,0x0fa69d,0xffca94},
-            new[]{0xbe83ae,0x884674,0x55274e,0x903462,0xf4828a,0x51c4ab,0xffcbd3},
-            new[]{0x74beb6,0x459997,0x164254,0x146773,0x48a694,0xff944e,0xc3e6cf},
-            new[]{0xac694a,0x804332,0x331f36,0x633442,0x945144,0x479cb4,0xeab387},
-            new[]{0x868acd,0x515e9b,0x2d2c61,0x5352a1,0x9a8ded,0xe99942,0xc5c7f5},
-            new[]{0xf3b682,0xc8855d,0x87314b,0xc94b61,0xf68175,0x2a9494,0xffecd4},
-            new[]{0x7796ac,0x475976,0x283551,0x42537a,0x7087aa,0xef5262,0xd9dfe0}
-        };
-        private static readonly Dictionary<(Mesh,int),Mesh> Swatches=new Dictionary<(Mesh,int),Mesh>();
-        internal static Mesh Tint(Mesh original,int palette) {
-            if(palette==0) return original;
-            var key=(original,palette);
-            if(Swatches.TryGetValue(key,out var copy) && copy) return copy;
-            var colors=original.colors32;
-            bool changed=false;
-            for(int i=0;i<colors.Length;i++) {
-                var c=colors[i];
-                if(c.a==0) continue;
-                int id=(c.r<<16)+(c.g<<8)+c.b;
-                int j=System.Array.IndexOf(Dyes[0],id);
-                if(j<0) j=System.Array.IndexOf(Dyes[6],id);
-                if(j<0) continue;
-                int tint=Dyes[palette][j];
-                colors[i]=new Color32((byte)(tint>>16),(byte)(tint>>8),(byte)tint,255);
-                changed=true;
+    // Store the RGB value so old households survive a reordering of the swatch grid.
+    // Zero inherits the corresponding colour of the current preset.
+    [System.Serializable]
+    public struct CoatPaint {
+        public int coat,mane,stripe,scarf;
+        public bool Custom => (coat|mane|stripe|scarf)!=0;
+        internal void Set(int part,int rgb) {
+            switch(part) {
+                case 0: coat=rgb; break;
+                case 1: mane=rgb; break;
+                case 2: stripe=rgb; break;
+                case 3: scarf=rgb; break;
             }
-            if(!changed) return Swatches[key]=original;
-            copy=Object.Instantiate(original);
-            copy.name=original.name+" / "+Colours[palette];
-            copy.colors32=colors;
-            return Swatches[key]=copy;
+        }
+        internal void Validate() {
+            coat=Outfits.Valid(coat);
+            mane=Outfits.Valid(mane);
+            stripe=Outfits.Valid(stripe);
+            scarf=Outfits.Valid(scarf);
+        }
+    }
+
+    internal static class Outfits {
+        // Measured sRGB, no gamma conversion. Source palette.json SHA-256
+        // 948211259bba2ec91ad295a4ab2d9c4ddc37fd0ea6b9fef473289687a72a08bb
+        internal const int Lilac=0xe0adf2;
+        internal const int Indigo=0x394883;
+        internal const int Plum=0x753f99;
+        internal const int Orchid=0xfa5aa1;
+        internal const int Honey=0xfbc474;
+        internal const int Straw=0xf7f1b5;
+        internal const int Tan=0xdaa969;
+        internal const int Ice=0xa9e4fb;
+        internal const int Coral=0xfa585b;
+        internal const int Orange=0xf88045;
+        internal const int Green=0x71c85d;
+        internal const int Blue=0x33a6e3;
+        internal const int Violet=0x77429a;
+        internal const int Pearl=0xf2f3f8;
+        internal const int Iris=0x7162b1;
+        internal const int Lemon=0xfaf5b4;
+        internal const int Blush=0xf8c3df;
+        internal const int Pink=0xf9c4e0;
+        internal const int Rose=0xf85aa1;
+        internal const int Mauve=0xd49ed7;
+        internal const int Leaf=0x62d166;
+        internal static readonly int[] Swatches={
+            Pearl,Lemon,Straw,Honey,Tan,Orange,Coral,
+            Blush,Pink,Rose,Orchid,Mauve,Lilac,Plum,
+            Green,Leaf,Ice,Blue,Indigo,Iris,Violet
+        };
+        internal static int Valid(int rgb) => System.Array.IndexOf(Swatches,rgb)>=0?rgb:0;
+        internal static Color32 RGB(int rgb) => new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
+        internal static readonly string[] Colours={"Natural","Mulberry","Sea glass","Chestnut","Iris","Apricot"};
+        internal static readonly string[] Hats={"Bare","Daisies","Beret","Sun hat","Specs","Bow"};
+
+        // Distinct colour keys in the shared geometry identify the seven dyeable regions.
+        internal static readonly int[] Tags={0xe58a4a,0xb85135,0x702e35,0xad4740,0xe07146,0x0fa69d,0xffca94};
+        // Coat, mane, stripe, neckerchief. The last row is the cool natural coat.
+        private static readonly int[,] Sets={
+            {Honey,Plum,Orchid,Blue},
+            {Lilac,Indigo,Iris,Lemon},
+            {Ice,Iris,Blue,Orange},
+            {Tan,Indigo,Plum,Coral},
+            {Pearl,Indigo,Blue,Leaf},
+            {Pink,Violet,Rose,Green},
+            {Ice,Indigo,Violet,Coral}
+        };
+        internal static int Colour(int preset,bool warm,CoatPaint paint,int field) {
+            int custom=field==0?paint.coat:field==1?paint.mane:field==2?paint.stripe:paint.scarf;
+            return custom!=0 ? custom : Sets[preset==0 && !warm?6:preset,field];
+        }
+        internal static Color32[] Dyes(int preset,bool warm,CoatPaint paint) {
+            Color32 coat=RGB(Colour(preset,warm,paint,0));
+            Color32 mane=RGB(Colour(preset,warm,paint,1));
+            Color32 stripe=RGB(Colour(preset,warm,paint,2));
+            return new[]{coat,Color32.Lerp(coat,RGB(Indigo),.34f),mane,stripe,
+                Color32.Lerp(stripe,RGB(Pearl),.27f),RGB(Colour(preset,warm,paint,3)),
+                Color32.Lerp(coat,RGB(Pearl),.52f)};
+        }
+
+        // Per-model working copy, independent of other residents and of the mesh cache.
+        // Repeated clicks update this buffer instead of caching every possible colour combination.
+        internal sealed class DyeMesh {
+            private readonly Mesh mesh;
+            private readonly Color32[] pixels;
+            private readonly int[] regions;
+            internal DyeMesh(MeshFilter part) {
+                var source=part.sharedMesh;
+                pixels=source.colors32;
+                regions=new int[pixels.Length];
+                bool found=false;
+                for(int i=0;i<pixels.Length;i++) {
+                    var c=pixels[i];
+                    int rgb=(c.r<<16)|(c.g<<8)|c.b;
+                    regions[i]=c.a==0?-1:System.Array.IndexOf(Tags,rgb);
+                    found|=regions[i]>=0;
+                }
+                if(!found) return;
+                mesh=Object.Instantiate(source);
+                mesh.name=source.name+" / wardrobe";
+                mesh.MarkDynamic();
+                part.sharedMesh=mesh;
+            }
+            internal void Paint(Color32[] dye) {
+                if(!mesh) return;
+                for(int i=0;i<pixels.Length;i++)
+                    if(regions[i]>=0) pixels[i]=dye[regions[i]];
+                mesh.colors32=pixels;
+            }
+            internal void Release() { if(mesh) Object.Destroy(mesh); }
         }
         internal static void Draw(Carve b,int kind) {
-            const int red=0xc23757, berry=0x822641, honey=0xffbd51, cream=0xfff1b6;
+            const int red=Coral, berry=Plum, honey=Honey, cream=Straw;
             void Bloom(Vector3 c,float radius,int color) {
                 for(int k=0;k<8;k++) {
                     var q=Quaternion.Euler(0,0,k*45);
@@ -53,8 +127,8 @@ namespace Briar {
                 for(int i=-3;i<=3;i++) {
                     float d=i/3f;
                     var c=V(.295f*d,.391f-.158f*d*d,.316f-.173f*d*d);
-                    b.Oval(0x519650,c,V(.113f,.045f,.061f),roll:-i*19);
-                    Bloom(c+V(0,.014f,.039f),.078f,i%2==0?cream:0xff8194);
+                    b.Oval(Green,c,V(.113f,.045f,.061f),roll:-i*19);
+                    Bloom(c+V(0,.014f,.039f),.078f,i%2==0?cream:Rose);
                 }
             } else if(kind==2) {
                 b.Oval(berry,V(.038f,.387f,.038f),V(.358f,.075f,.331f),-9,0,-12,24);
@@ -62,10 +136,10 @@ namespace Briar {
                 b.Post(berry,V(.09f,.531f,.062f),V(.119f,.614f,.065f),.029f,.026f);
                 Bloom(V(.263f,.369f,.333f),.079f,cream);
             } else if(kind==3) {
-                b.Post(0xe4a350,V(0,.381f,.037f),V(0,.425f,.037f),.542f,.548f,32);
-                b.Post(0xffcf79,V(0,.423f,.036f),V(0,.624f,.026f),.326f,.251f,28);
-                b.Post(0x358987,V(0,.424f,.037f),V(0,.493f,.034f),.329f,.31f,30);
-                b.Oval(0xfac26b,V(0,.615f,.026f),V(.248f,.036f,.247f),sides:24);
+                b.Post(Tan,V(0,.381f,.037f),V(0,.425f,.037f),.542f,.548f,32);
+                b.Post(Honey,V(0,.423f,.036f),V(0,.624f,.026f),.326f,.251f,28);
+                b.Post(Blue,V(0,.424f,.037f),V(0,.493f,.034f),.329f,.31f,30);
+                b.Oval(Straw,V(0,.615f,.026f),V(.248f,.036f,.247f),sides:24);
                 Bloom(V(.226f,.486f,.278f),.09f,cream);
             } else if(kind==4) {
                 for(int s=-1;s<=1;s+=2) {
@@ -81,7 +155,7 @@ namespace Briar {
                 var c=V(.18f,.389f,.236f);
                 for(int s=-1;s<=1;s+=2) {
                     b.Oval(0x932b55,c+V(.119f*s,.035f*s,0),V(.128f,.116f,.044f),roll:s*18);
-                    b.Oval(0xf45c7f,c+V(.111f*s,.058f*s,.015f),V(.123f,.103f,.051f),roll:s*24);
+                    b.Oval(Orchid,c+V(.111f*s,.058f*s,.015f),V(.123f,.103f,.051f),roll:s*24);
                     b.Sweep(red,c,c+V(.04f*s,-.072f,0),c+V(.104f*s,-.136f,.031f),
                         c+V(.165f*s,-.192f,.018f),Vector3.right,.046f,.024f);
                 }

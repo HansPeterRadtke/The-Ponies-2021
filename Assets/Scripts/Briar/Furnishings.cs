@@ -4,10 +4,10 @@ using Item = Briar.CottageKit.Item;
 
 namespace Briar {
     internal static class Furnishings {
-        const int Ink=0x342c3e, Oak=0x945f3c, Bark=0x543b32, Honey=0xc99657, Pine=0x35485a,
-            Mint=0x9cb7a6, Porcelain=0xf3efe4, Rose=0xe75153, Brass=0xf5b54d, Ocean=0x743e39,
-            Light=0x1ffe595, Leaf=0x439460, Lime=0x8db058;
-        static readonly int[] Spines = {Rose,Ocean,Brass,Pine,Mint,0x964060,Porcelain};
+        const int Ink=0x342c3e, Oak=0x945f3c, Bark=0x543b32, Honey=Outfits.Tan, Pine=0x263855,
+            Mint=Outfits.Ice, Porcelain=Outfits.Pearl, Rose=Outfits.Coral, Brass=Outfits.Honey, Ocean=Outfits.Indigo,
+            Light=0x1ffe595, Leaf=0x439460, Lime=Outfits.Green;
+        static readonly int[] Spines = {Rose,Ocean,Brass,Pine,Mint,Outfits.Plum,Porcelain};
 
         private static void Legs(Carve b,float x,float z,float h) {
             for(int i=-1;i<=1;i+=2)
@@ -49,9 +49,9 @@ namespace Briar {
                     b.Box(Pine,V(0,.253f,0),V(1.893f,.29f,.899f),.122f);
                     b.Box(Ocean,V(0,.648f,-.326f),V(1.89f,.809f,.263f),.13f,pitch:-8);
                     for(int i=-1;i<=1;i+=2) {
-                        b.Box(0x96534c,V(i*.393f,.456f,.07f),V(.775f,.226f,.76f),.102f);
+                        b.Box(0x52699a,V(i*.393f,.456f,.07f),V(.775f,.226f,.76f),.102f);
                         b.Box(Ocean,V(i*.864f,.531f,.013f),V(.218f,.48f,.91f),.106f);
-                        b.Box(i<0 ? 0xceac77 : 0x7c8554,V(i*.58f,.73f,-.09f),V(.36f,.378f,.211f),.1f,14*i,-14,12*i);
+                        b.Box(i<0 ? Outfits.Straw : Outfits.Iris,V(i*.58f,.73f,-.09f),V(.36f,.378f,.211f),.1f,14*i,-14,12*i);
                         b.Oval(Porcelain,V(.58f*i,.736f,.025f),V(.039f,.039f,.017f),sides:8);
                     }
                     break;
@@ -77,7 +77,7 @@ namespace Briar {
                     b.Box(Pine,V(0,.46f,0),V(.92f,.902f,.755f));
                     for(int i=-1;i<=1;i+=2) {
                         b.Box(Mint,V(i*.223f,.49f,.389f),V(.425f,.75f,.07f));
-                        b.Box(0x789987,V(i*.223f,.44f,.421f),V(.332f,.537f,.026f));
+                        b.Box(0x749ab1,V(i*.223f,.44f,.421f),V(.332f,.537f,.026f));
                         b.Oval(Brass,V(i*.09f,.69f,.466f),V(.043f,.043f,.042f));
                     }
                     b.Box(Porcelain,V(0,.96f,0),V(.997f,.114f,.89f));

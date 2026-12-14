@@ -59,7 +59,7 @@ namespace Briar {
             if(pony && SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null &&
                pony.TryGetComponent<MeadowPony>(out var rig)) dest.texture=rig.Portrait();
         }
-        private static Color Gauge(float value) => value<.28f?Blush:value<.57f?Gold:Mint;
+        private static Color Gauge(float value) => value<.28f?Outfits.RGB(Outfits.Coral):value<.44f?Outfits.RGB(Outfits.Honey):Mint;
         private static void Anchored(RectTransform r,Vector2 point) { r.anchorMin=r.anchorMax=r.pivot=point; r.anchoredPosition=Vector2.zero; }
         private void Start() {
             desk=GetComponent<SkillsDesk>();
@@ -74,7 +74,9 @@ namespace Briar {
             backdrop.color=Deep;
             strip=Box(basePanel,"Live controls",0,0,Width,Height);
             Anchored(strip,new Vector2(.5f,0));
-            Paper(strip,"Panel edge",0,0,Width,4,Dim);
+            Chip(strip,"Top highlight",0,1,Width,2,Outfits.Ice);
+            Chip(strip,"Top rail",0,4,Width,4,Outfits.Indigo);
+            Chip(strip,"Foot rail",0,227,Width,3,Outfits.Indigo);
             Paper(strip,"Time panel",12,13,300,210,Ink);
             clock=T(strip,"",24,20,147,35,25,Cream);
             cash=T(strip,"",166,20,133,35,25,Mint,true,TextAnchor.MiddleRight);
@@ -115,10 +117,14 @@ namespace Briar {
                 sign.type=Image.Type.Simple;sign.sprite=NeedArt.Symbol(i);
                 T(cell.transform,Care.Names[i],56,1,119,27,19,Cream);
                 values[i]=T(cell.transform,"",178,1,64,27,18,Mint,true,TextAnchor.MiddleRight);
-                Paper(cell.transform,"Well",55,30,187,11,Deep);
-                bars[i]=Paper(cell.transform,"Value",55,30,122,11,Mint);
+                Chip(cell.transform,"Gauge rim",54,29,189,15,0x849bcd);
+                Chip(cell.transform,"Well",54,29,188,14,0x061232);
+                bars[i]=Chip(cell.transform,"Value",56,31,122,10,Outfits.Green);
+                for(int tick=1;tick<10;tick++)
+                    Chip(cell.transform,"Mark",56+tick*18.4f,31,1,10,0x112450);
             }
             Paper(strip,"Day card",1311,13,516,210,Ink);
+            Paper(strip,"Day header",1317,18,503,38,Deep);
             activeName=T(strip,"",1329,20,308,34,24,Cream);
             mood=T(strip,"",1635,21,172,33,20,Mint,true,TextAnchor.MiddleRight);
             caption=T(strip,"",1329,56,477,29,21,Gold);
@@ -171,6 +177,67 @@ namespace Briar {
             shop.localScale=Vector3.one*Mathf.Clamp01(room/981);
         }
 
+        private RectTransform mixer;
+        private int channel;
+        private readonly string[] parts={"Coat","Mane","Stripe","Scarf"};
+        private readonly Button[] partButtons=new Button[4], swatches=new Button[Outfits.Swatches.Length];
+        private readonly Image[] chip=new Image[4];
+        private Text code;
+        private Image sample;
+
+        // Plain UI images bypass the scene's daylight, shadow and material tints.
+        private static Image Chip(Transform parent,string name,float x,float y,float w,float h,int rgb) {
+            var image=Box(parent,name,x,y,w,h).gameObject.AddComponent<Image>();
+            image.raycastTarget=false;
+            image.color=Outfits.RGB(rgb);
+            return image;
+        }
+        private void MakeMixer() {
+            mixer=Box(journal,"Colour mixer",0,190,572,475);
+            T(mixer,"Custom colors",21,0,320,41,23,Gold);
+            B(mixer,"Back to presets","Back to style",364,0,186,41,()=>Show(1));
+            for(int i=0;i<parts.Length;i++) {
+                int k=i;
+                int x=20+134*i;
+                var b=B(mixer,"Tint "+parts[i],parts[i],x,53,128,56,()=>{channel=k;Refresh();});
+                partButtons[i]=b;
+                var label=b.GetComponentInChildren<Text>();
+                label.rectTransform.sizeDelta=new Vector2(120,39);
+                chip[i]=Chip(b.transform,"Current "+parts[i],9,38,110,10,0);
+            }
+            Paper(mixer,"Paint box",20,121,532,195,Deep);
+            for(int i=0;i<swatches.Length;i++) {
+                int rgb=Outfits.Swatches[i];
+                var b=B(mixer,"Dye "+rgb.ToString("X6"),null,26+74*(i%7),127+61*(i/7),72,60,()=>{
+                    Actor.life.Recolour(channel,rgb);
+                    Refresh();
+                });
+                swatches[i]=b;
+                Chip(b.transform,"sRGB",6,6,60,48,rgb);
+            }
+            sample=Chip(mixer,"Active color",22,332,58,43,0);
+            code=T(mixer,"",96,328,280,52,22,Cream);
+            B(mixer,"Reset one","Reset color",383,329,167,48,()=>Actor.life.Recolour(channel,0));
+            B(mixer,"Reset all","Reset all colors",21,390,219,55,()=>Actor.life.ResetColours());
+            var done=B(mixer,"Finish colors","Done",390,390,160,55,()=>Show(1));
+            Set(done,"Done",Gold,Deep);
+            T(mixer,"F5 saves the household, including your colors.",22,450,528,29,17,Dim,false);
+            mixer.gameObject.SetActive(false);
+        }
+
+        private void RefreshMixer(HomeLife life) {
+            int active=life.Colour(channel);
+            for(int i=0;i<parts.Length;i++) {
+                bool on=i==channel;
+                Set(partButtons[i],parts[i],on?Gold:Tile,on?Deep:Cream);
+                chip[i].color=Outfits.RGB(life.Colour(i));
+            }
+            for(int i=0;i<swatches.Length;i++)
+                Tint(swatches[i],Outfits.Swatches[i]==active?Gold:Tile);
+            sample.color=Outfits.RGB(active);
+            code.text=parts[channel]+"     #"+active.ToString("X6");
+        }
+
         private void MakeBook() {
             var edge=Paper(canvas,"Resident journal",0,0,572,675,Gold);
             edge.raycastTarget=true;
@@ -202,12 +269,14 @@ namespace Briar {
             T(diary,"Auto tend sows berries and waters dry boxes with full free will. You choose when to pick the crop.",23,321,523,57,18,Dim,false);
             T(diary,"Click a need to queue help. Meals at the icebox cost $10. Click the selected portrait to centre the camera.",23,382,522,56,18,Cream,false);
             T(diary,"Tab   Switch pony          P   Pause          F8   Photo",23,440,523,26,17,Mint);
-            T(style,"Coat and mane",21,3,242,35,23,Gold);
-            styleName=T(style,"",255,3,294,35,19,Dim,true,TextAnchor.MiddleRight);
+            styleName=T(style,"",21,0,322,37,21,Gold);
+            var custom=B(style,"Mix colors","Mix colors",364,0,186,37,()=>{channel=0;Show(3);});
+            Set(custom,"Mix colors",Gold,Deep);
+            MakeMixer();
             for(int i=0;i<6;i++) {
                 int k=i;
                 int x=20+(i%3)*179,y=i/3*48;
-                dyes[i]=B(style,"Palette "+i," ",x,42+y,173,43,()=>Actor.life.Dress(k,Actor.life.Accessory));
+                dyes[i]=B(style,"Palette "+i," ",x,42+y,173,43,()=>{if(k==Actor.life.Palette) Actor.life.ResetColours(); else Actor.life.Dress(k,Actor.life.Accessory);});
                 outfits[i]=B(style,"Wear "+i," ",x,186+y,173,43,()=>Actor.life.Dress(Actor.life.Palette,k));
             }
             T(style,"Accessories",21,146,532,34,23,Gold);
@@ -241,6 +310,7 @@ namespace Briar {
             journal.gameObject.SetActive(true);
             diary.gameObject.SetActive(tab==0);
             style.gameObject.SetActive(tab==1);
+            mixer.gameObject.SetActive(tab==3);
             routine.gameObject.SetActive(tab==2);
             Refresh();
         }
@@ -333,7 +403,7 @@ namespace Briar {
                 float value=Mathf.Clamp01(Care.Value(a,i));
                 values[i].text=Mathf.RoundToInt(100*value)+"%";
                 bars[i].color=values[i].color=Gauge(value);
-                bars[i].rectTransform.sizeDelta=new Vector2(187*value,11);
+                bars[i].rectTransform.sizeDelta=new Vector2(184*value,10);
                 bars[i].enabled=value>.001f;
             }
             float health=a.needs.GetMood();
@@ -363,7 +433,8 @@ namespace Briar {
             summary.text=life.Stars+" stars     /     "+life.Harvests+" harvests     /     "+life.Streak+" day streak";
             friendship.text=peer?peer.ponyName+"     "+a.friends.Status(peer)+"     Yours "+a.friends.Score(peer)+"    Theirs "+peer.friends.Score(a):"";
             Set(tabs[0],"My day",page==0?Gold:Tile,page==0?Deep:Cream);
-            Set(tabs[1],"Style",page==1?Gold:Tile,page==1?Deep:Cream);
+            Set(tabs[1],"Style",page==1||page==3?Gold:Tile,page==1||page==3?Deep:Cream);
+            if(page==3) { RefreshMixer(life);return; }
             Set(tabs[2],"Routine",page==2?Gold:Tile,page==2?Deep:Cream);
             if(page==2) {RefreshRoutine();return;}
             if(page==0) {
@@ -377,7 +448,7 @@ namespace Briar {
             } else {
                 personality.text=HomeLife.Names[(int)life.Nature];
                 bonus.text=HomeLife.Descriptions[(int)life.Nature];
-                styleName.text=Outfits.Colours[life.Palette]+"    /    "+Outfits.Hats[life.Accessory];
+                styleName.text=(life.Paint.Custom?"Custom":Outfits.Colours[life.Palette])+"    /    "+Outfits.Hats[life.Accessory];
                 for(int i=0;i<6;i++) {
                     Set(outfits[i],Outfits.Hats[i],i==life.Accessory?Mint:Tile,i==life.Accessory?Deep:Cream);
                     Set(dyes[i],Outfits.Colours[i],i==life.Palette?Mint:Tile,i==life.Palette?Deep:Cream);

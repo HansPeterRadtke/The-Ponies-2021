@@ -101,21 +101,21 @@ namespace Briar {
         }
 
         private void Start() {
-            viewButton=Control("Roof view",-182,Toggle);
-            lightButton=Control("Clock  L",-350,CycleLight);
+            viewButton=Control(NeedArt.Tool.Roof,"Roof view",-182,Toggle);
+            lightButton=Control(NeedArt.Tool.Clock,"Clock  L",-350,CycleLight);
             gameObject.AddComponent<Firelight>();
             gameObject.AddComponent<Atmosphere>();
             gameObject.AddComponent<Skies>();
             gameObject.AddComponent<Soundscape>();
             gameObject.AddComponent<GardenFlight>();
-            Control("Voice  V",-518,PreviewVoice);
+            Control(NeedArt.Tool.Voice,"Voice  V",-518,PreviewVoice);
             var journal=gameObject.AddComponent<SkillsDesk>();
-            journal.Initialize(Control("Skills  K",-686,journal.Toggle));
-            Control("Save  F5",-14,QuickSave);
+            journal.Initialize(Control(NeedArt.Tool.Skills,"Skills  K",-686,journal.Toggle));
+            Control(NeedArt.Tool.Save,"Save  F5",-14,QuickSave);
             var controls=gameObject.AddComponent<HearthHud>();
             if(Market.Present(lot)) {
-                Control("Market  N",-854,controls.VisitMarket);
-                Control("Kitchen  U",-1022,controls.OpenKitchen);
+                Control(NeedArt.Tool.Market,"Market  N",-854,controls.VisitMarket);
+                Control(NeedArt.Tool.Kitchen,"Kitchen  U",-1022,controls.OpenKitchen);
             }
             var panel=new GameObject("Garden feedback",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
             panel.transform.SetParent(HUDController.Instance.transform,false);
@@ -131,7 +131,7 @@ namespace Briar {
             ShowRoofs(false);
         }
 
-        private Button Control(string caption,float right,UnityEngine.Events.UnityAction action) {
+        private Button Control(NeedArt.Tool tool,string caption,float right,UnityEngine.Events.UnityAction action) {
             var button=new GameObject(caption,typeof(RectTransform),typeof(Image),typeof(Button)).GetComponent<Button>();
             button.targetGraphic=button.GetComponent<Image>();
             var rect=button.image.rectTransform;
@@ -141,6 +141,18 @@ namespace Briar {
             rect.anchoredPosition=new Vector2(right,-14);
             UI.PlaceholderHud.Style(button);
             UI.PlaceholderHud.Label(button,caption);
+            var title=button.GetComponentInChildren<Text>();
+            title.rectTransform.offsetMin=new Vector2(39,1);
+            title.rectTransform.offsetMax=new Vector2(-4,-1);
+            title.horizontalOverflow=HorizontalWrapMode.Wrap;
+            title.resizeTextMaxSize=19;
+            var badge=new GameObject("Icon",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
+            badge.transform.SetParent(rect,false);
+            badge.rectTransform.anchorMin=badge.rectTransform.anchorMax=new Vector2(0,.5f);
+            badge.rectTransform.sizeDelta=new Vector2(32,32);
+            badge.rectTransform.anchoredPosition=new Vector2(23,0);
+            badge.raycastTarget=false;
+            badge.sprite=NeedArt.Badge(tool);
             button.onClick.AddListener(action);
             return button;
         }

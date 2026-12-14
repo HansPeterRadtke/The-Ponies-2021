@@ -11,18 +11,24 @@ namespace Briar {
         private readonly List<int> triangles = new List<int>();
         private static readonly Dictionary<string, Mesh> Cache = new Dictionary<string, Mesh>();
         private static Material glaze;
+        private bool faceted;
 
         internal static Vector3 V(float x, float y, float z) => new Vector3(x,y,z);
 
         internal static Transform Part(Transform parent, string key, Vector3 offset, Action<Carve> draw) {
             if (!Cache.TryGetValue(key, out var mesh) || !mesh) {
-                var sculpt = new Carve();
+                var sculpt = new Carve { faceted=key.StartsWith("Sorrel ") || key.StartsWith("Dapple ")
+                    || key.StartsWith("Frost ") || key.StartsWith("Wear ") };
                 draw(sculpt);
                 mesh = new Mesh { name = key };
                 mesh.SetVertices(sculpt.vertices);
                 mesh.SetColors(sculpt.colors);
                 mesh.SetTriangles(sculpt.triangles, 0);
-                if(key.StartsWith("Briar ") || key.EndsWith(" kiosk") || key.StartsWith("Mill ")) {
+                if(sculpt.faceted) {
+                    var detail=new Vector2[sculpt.vertices.Count];
+                    for(int i=0;i<detail.Length;i++) detail[i]=Vector2.up;
+                    mesh.uv=detail;
+                } else if(key.StartsWith("Briar ") || key.EndsWith(" kiosk") || key.StartsWith("Mill ")) {
                     var detail = new Vector2[sculpt.vertices.Count];
                     for (int i=0;i<detail.Length;i++) {
                         var c= sculpt.colors[i];
@@ -81,8 +87,9 @@ namespace Briar {
         internal void Profile(int tint,params Vector4[] sections) {
             for(int i=0;i<sections.Length;i++) {
                 var s=sections[i];
-                Ring(20,j=>{
-                    float a=2*Mathf.PI*j/20;
+                const int planes=12;
+                Ring(planes,j=>{
+                    float a=2*Mathf.PI*j/planes;
                     return V(s.z*Mathf.Cos(a),s.x-s.w*Mathf.Sin(a),s.y);
                 },tint,i==0);
             }
@@ -91,6 +98,7 @@ namespace Briar {
         // Radii, not diameters. Use fewer rings for small detailing.
         internal void Oval(int tint, Vector3 center, Vector3 radii, float pitch=0, float yaw=0, float roll=0, int sides=14) {
             var rotation = Quaternion.Euler(pitch,yaw,roll);
+            sides=Mathf.Min(sides,faceted?10:16);
             int rows = sides/2 + 1;
             for (int k = 0; k <= rows; k++) {
                 float phi = Mathf.PI * (k/(float)rows - .5f);
@@ -103,6 +111,7 @@ namespace Briar {
         }
 
         internal void Post(int tint, Vector3 from, Vector3 to, float baseRadius, float topRadius, int sides=12) {
+            if(faceted) sides=Mathf.Min(sides,8);
             var axis = to - from;
             var rotation = Quaternion.FromToRotation(Vector3.up,axis);
             for (int i = 0; i < 6; i++) {
@@ -120,13 +129,15 @@ namespace Briar {
         // the oval cross-section oriented consistently through each bend.
         internal void Sweep(int tint,Vector3 start,Vector3 a,Vector3 b,Vector3 end,
             Vector3 across,float width,float depth,int rows=14,int sides=10) {
+            if(faceted) { rows=Mathf.Min(rows,10);sides=Mathf.Min(sides,7); }
             for(int i=0;i<=rows;i++) {
                 float t=(float)i/rows,s=1-t;
                 var center=start*(s*s*s)+a*(3*s*s*t)+b*(3*s*t*t)+end*(t*t*t);
                 var along=((a-start)*(s*s)+(b-a)*(2*s*t)+(end-b)*(t*t)).normalized;
                 var normal=Vector3.Cross(along,across).normalized;
                 across=Vector3.Cross(normal,along);
-                float r=i==0 || i==rows ? 0 : Mathf.Pow(Mathf.Sin(Mathf.PI*t),.59f)*(1.26f-.55f*t);
+                float r=i==0 || i==rows ? 0 : faceted ? Mathf.Min(1,t*5.2f)*(1.28f-.94f*t) :
+                    Mathf.Pow(Mathf.Sin(Mathf.PI*t),.59f)*(1.26f-.55f*t);
                 Ring(sides,j=>{
                     float angle=2*Mathf.PI*j/sides;
                     return center+r*(width*Mathf.Cos(angle)*across-depth*Mathf.Sin(angle)*normal);
@@ -136,20 +147,34 @@ namespace Briar {
 
         internal void Box(int tint, Vector3 center, Vector3 size, float bevel=.025f, float yaw=0, float pitch=0, float roll=0) {
             Vector3 h = size * .5f;
-            float b = Mathf.Min(bevel*.49f,.69f*Mathf.Min(h.x,Mathf.Min(h.y,h.z)));
-            var q = Quaternion.Euler(pitch,yaw,roll);
-            for (int row = 0; row<8; row++) {
-                int k = Mathf.Min(row,7-row);
-                float y = (row<4 ? -1 : 1)*(h.y-(k==3 ? b : k==2 ? b*.28f : 0));
-                float r = k==3 ? b : k==2 ? .72f*b : .05f*b;
-                Ring(12, j => {
-                    int corner = j/3;
-                    float a = Mathf.PI * (corner*.5f + j%3*.25f);
-                    float x = (corner==0 || corner==3 ? 1 : -1)*(h.x-b);
-                    float z = (corner<2 ? 1 : -1)*(h.z-b);
-                    if (k==0) return center+q*V(0,y,0);
-                    return center + q*V(x+r*Mathf.Cos(a),y,z+r*Mathf.Sin(a));
-                },tint,row==0);
+            var q=Quaternion.Euler(pitch,yaw,roll);
+            var color=new Color32((byte)(tint>>16),(byte)(tint>>8),(byte)tint,tint>0xffffff?(byte)0:(byte)255);
+            // Give each face its own normals. Only larger padded items get clipped corners.
+            void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d) {
+                int i=vertices.Count;
+                vertices.Add(center+q*a); vertices.Add(center+q*b);
+                vertices.Add(center+q*c); vertices.Add(center+q*d);
+                for(int j=0;j<4;j++) colors.Add(color);
+                triangles.Add(i);triangles.Add(i+1);triangles.Add(i+2);
+                triangles.Add(i+2);triangles.Add(i+3);triangles.Add(i);
+            }
+            Vector3 x=Vector3.right*h.x,y=Vector3.up*h.y,z=Vector3.forward*h.z;
+            float cut=bevel>.04f ? Mathf.Min(.22f*bevel,Mathf.Min(h.x,h.z)*.25f) : 0;
+            Vector3 inset=Vector3.right*cut;
+            Face(-x+inset+y-z,-x+inset+y+z,x-inset+y+z,x-inset+y-z);
+            Face(-x+inset-y-z,x-inset-y-z,x-inset-y+z,-x+inset-y+z);
+            for(int sign=-1;sign<=1;sign+=2) {
+                var a=(x-inset)*sign;
+                var b=z*sign;
+                var c=(z-Vector3.forward*cut)*sign;
+                var d=x*sign;
+                Face(-a-y+b,a-y+b,a+y+b,-a+y+b);
+                Face(d-y+c,d-y-c,d+y-c,d+y+c);
+                if(cut<=0) continue;
+                Face(a-y+b,d-y+c,d+y+c,a+y+b);
+                Face(d-y-c,a-y-b,a+y-b,d+y-c);
+                Face(a+y-b,a+y+b,d+y+c,d+y-c);
+                Face(a-y-b,d-y-c,d-y+c,a-y+b);
             }
         }
     }
