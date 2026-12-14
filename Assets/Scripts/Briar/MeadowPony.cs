@@ -21,7 +21,7 @@ namespace Briar {
         private Vector3 previous;
         private RenderTexture portrait;
         private float clock, stride, moving, crouch;
-        private const int Ink=0x302336, Cream=0xffedc9, Boot=0x473043;
+        private const int Cream=0xffedc9;
 
         internal static void Fit(Pony owner) {
             var rig = owner.gameObject.AddComponent<MeadowPony>();
@@ -34,8 +34,8 @@ namespace Briar {
             model.localScale = Vector3.one;
             owner.HoofSlot.transform.localPosition = V(0,.72f,.921f);
             var collider = model.GetComponent<BoxCollider>();
-            collider.center = V(0,.64f,.08f);
-            collider.size = V(.64f,1.26f,1.04f);
+            collider.center = V(0,.83f,.114f);
+            collider.size = V(.75f,1.66f,1.28f);
             owner.Rotation = owner.race == PonyRace.Pegasus ? ObjectRotation.SouthEast : ObjectRotation.SouthWest;
 
             rig.Build(model,owner.race);
@@ -72,6 +72,39 @@ namespace Briar {
         }
         internal void Reply() { if(keeper && voice) voice.Counter(true); }
 
+        // Angular distance along the cheek, in head space. Each layer has the
+        // same curvature and a small separation to avoid flicker at side angles.
+        private static Vector3 Cheek(int side,float across,float height,float lift) {
+            float angle=side*(.714f+across/.36f);
+            float ring=Mathf.Sqrt(Mathf.Max(0,1-height*height/(.34f*.34f)));
+            return V((.36f+lift)*Mathf.Sin(angle)*ring,height,(.346f+lift)*Mathf.Cos(angle)*ring);
+        }
+
+        private static void DrawEye(Carve b,int side,bool sunny,bool magic) {
+            const int ink=0x1181328;
+            const int paper=0x1fffefe;
+            int edge=sunny?0x1115d68:magic?0x150296d:0x1284479;
+            int mid=sunny?0x11ac7b2:magic?0x1b862ca:0x146a9de;
+            int baseTint=sunny?0x18cf0be:magic?0x1f6b6ff:0x19eeafe;
+            void Oval(int tint,float x,float y,float w,float h,float lift) {
+                b.Patch(tint,(u,v)=>Cheek(side,x+u*w*side+v*.013f,y+v*h,lift));
+            }
+            Oval(ink,0,.026f,.137f,.16f,.006f);
+            Oval(paper,-.001f,.019f,.129f,.147f,.0095f);
+            Oval(edge,-.031f,.022f,.091f,.138f,.013f);
+            Oval(mid,-.031f,.009f,.082f,.122f,.016f);
+            Oval(baseTint,-.031f,-.031f,.073f,.079f,.019f);
+            Oval(0x10f1020,-.038f,.04f,.065f,.107f,.022f);
+            Oval(paper,-.065f,.092f,.032f,.037f,.025f);
+            Oval(paper,-.011f,.027f,.016f,.018f,.026f);
+            for(int i=0;i<2;i++) {
+                float x=.092f+i*.022f, y=.133f-i*.035f;
+                b.Sweep(ink,Cheek(side,x,y,.01f),Cheek(side,x+.054f,y+.014f,.012f),
+                    Cheek(side,x+.066f,y+.027f,.018f),Cheek(side,x+.081f,y+.063f-i*.011f,.021f),
+                    Vector3.up,.013f,.009f,10,8);
+            }
+        }
+
         private void Build(Transform model, PonyRace race) {
             bool sunny = race == PonyRace.Pegasus;
             string id = sunny ? "Sorrel" : "Dapple";
@@ -80,7 +113,6 @@ namespace Briar {
             var tags=Outfits.Tags;
             int coat=tags[0],shade=tags[1],hair=tags[2],lockColor=tags[3];
             int sheen=tags[4],scarf=tags[5];
-            int iris=sunny?0x167273:0x996227;
             root = new GameObject("Pose").transform;
             root.SetParent(model,false);
             body = Part(root,id+" barrel",Vector3.zero,b => {
@@ -89,7 +121,7 @@ namespace Briar {
                     new Vector4(.694f,-.197f,.279f,.26f),new Vector4(.672f,.041f,.249f,.247f),
                     new Vector4(.714f,.24f,.253f,.292f),new Vector4(.729f,.39f,.189f,.222f),
                     new Vector4(.773f,.465f,0,0));
-                b.Post(coat,V(0,.691f,.228f),V(0,1.237f,.401f),.239f,.162f,10);
+                b.Post(coat,V(0,.691f,.228f),V(0,1.237f,.401f),.227f,.165f,20);
                 b.Oval(hair,V(0,1.01f,.071f),V(.149f,.328f,.143f),26);
                 b.Oval(lockColor,V(.044f,.95f,.054f),V(.135f,.265f,.14f),34);
                 b.Oval(scarf,V(0,.958f,.32f),V(.228f,.063f,.229f),24);
@@ -106,125 +138,134 @@ namespace Briar {
                 b.Oval(0xffeda2,V(-.014f,.878f,.589f),V(.019f,.019f,.009f),sides:8);
                 for (int sign=-1;sign<=1;sign+=2) {
                     if (sunny) {
-                        for (int j=0;j<3;j++)
-                            b.Oval(j==0?tags[6]:shade,V(sign*(.286f+j*.018f),.72f+j*.058f,-.06f),
-                                V(.063f,.077f,.237f+j*.033f),12+j*4,sign*6,0,12);
+                        for (int j=0;j<3;j++) {
+                            var axis=V(sign*(.324f+j*.008f),.71f+j*.065f,-.035f-.052f*j);
+                            b.Oval(coat,axis,V(.056f,.062f,.174f+.039f*j),9+j*3,sign*4,0,20);
+                        }
+                        b.Oval(coat,V(sign*.354f,.786f,.116f),V(.068f,.107f,.14f),12,sign*10,0,18);
                     } else {
-                        for (int j=0;j<5;j++)
-                            b.Oval(tags[6],V(sign*(.292f-j*.005f),.717f+(j%2)*.07f,-.26f+j*.078f),
-                                V(.035f,.038f,.04f),sides:8);
+                        // A painted four-leaf sprig curves around the rump.
+                        Vector3 Flank(float dy,float dz,float lift) {
+                            float y=.762f+dy, z=-.299f+dz;
+                            float dx=z<-.36f?.66f*(z+.36f):-.1f*(z+.36f);
+                            float r=.295f+dx;
+                            float t=(y-.692f)/(.282f+dx);
+                            return V(sign*(r*Mathf.Sqrt(1-t*t)+lift),y,z);
+                        }
+                        for(int j=0;j<4;j++) {
+                            float angle=j*Mathf.PI*.5f+.31f;
+                            float a=Mathf.Cos(angle),q=Mathf.Sin(angle);
+                            b.Patch(j%2==0?0x125897c:0x14eb592,(u,v)=>{
+                                float r=.047f+.052f*u*sign;
+                                float w=.039f*v;
+                                return Flank(r*a-w*q,r*q+w*a,.006f);
+                            },18,4);
+                        }
+                        b.Patch(0x1fbc474,(u,v)=>Flank(u*.023f*sign,v*.023f,.011f),16,2);
                     }
                 }
             });
-            head = Part(body,id+" head",V(0,1.224f,.42f),b => {
-                b.Profile(coat, new Vector4(.012f,-.292f,0,0),
-                    new Vector4(.01f,-.24f,.218f,.211f),new Vector4(.008f,-.13f,.311f,.304f),
-                    new Vector4(0,.044f,.325f,.319f),new Vector4(-.022f,.16f,.278f,.288f),
-                    new Vector4(-.045f,.224f,.234f,.253f),new Vector4(-.086f,.283f,.193f,.201f),
-                    new Vector4(-.153f,.406f,.153f,.139f),new Vector4(-.187f,.47f,.115f,.093f),
-                    new Vector4(-.195f,.487f,0,0));
-                b.Profile(tags[6],
-                    new Vector4(-.185f,.325f,0,0),new Vector4(-.186f,.415f,.16f,.122f),
-                    new Vector4(-.207f,.48f,.159f,.118f),new Vector4(-.215f,.534f,.122f,.092f),
-                    new Vector4(-.217f,.549f,0,0));
-                b.Sweep(Cream,V(0,.255f,.16f),V(0,.196f,.256f),V(.005f,-.024f,.39f),
-                    V(0,-.11f,.476f),Vector3.right,.043f,.018f);
+            head = Part(body,id+" head",V(0,1.244f,.42f),b => {
+                b.Oval(coat,Vector3.zero,V(.36f,.34f,.346f),sides:32);
+                // The bridge ends under the eyes. Broad cheeks carry into a
+                // short rounded muzzle with a shallow chin and a lifted smile.
+                b.Profile(coat,
+                    new Vector4(-.139f,.145f,0,0),new Vector4(-.144f,.202f,.217f,.139f),
+                    new Vector4(-.153f,.252f,.208f,.133f),new Vector4(-.165f,.309f,.190f,.121f),
+                    new Vector4(-.17f,.362f,.177f,.109f),new Vector4(-.17f,.40f,.156f,.094f),
+                    new Vector4(-.17f,.428f,.121f,.074f),new Vector4(-.17f,.444f,.077f,.053f),
+                    new Vector4(-.17f,.452f,.042f,.032f),new Vector4(-.17f,.456f,0,0));
                 for (int s=-1;s<=1;s+=2) {
-                    b.Oval(Boot,V(s*.097f,-.18f,.533f),V(.024f,.017f,.015f),0,s*21,s*22,10);
-                    for (int j=0;j<3;j++)
-                        b.Oval(Cream,V(s*(.261f+j*.014f),-.09f+j*.012f,.211f-j*.017f),V(.007f,.007f,.007f),sides:8);
-                    b.Oval(hair,V(s*.297f,.118f,-.077f),V(.058f,.162f,.148f),-20,0,-s*9);
-                    b.Post(Boot,V(s*.053f,-.254f,.544f),V(s*.133f,-.247f,.503f),.008f,.009f,8);
+                    b.Oval(0x1663953,V(s*.111f,-.139f,.429f),V(.018f,.012f,.008f),-13,s*39,s*27,14);
+                    Vector3[] curve={
+                        V(0,-.214f,.451f),V(.049f*s,-.218f,.444f),V(.088f*s,-.216f,.434f),
+                        V(.123f*s,-.209f,.415f),V(.151f*s,-.194f,.393f),V(.168f*s,-.174f,.369f)
+                    };
+                    for(int j=1;j<curve.Length;j++) b.Post(0x1553048,curve[j-1],curve[j],.0075f,.0075f,8);
+                    b.Oval(hair,V(s*.298f,.113f,-.129f),V(.078f,.192f,.141f),-20,0,-s*9,20);
                 }
-                b.Post(Boot,V(-.056f,-.254f,.544f),V(.056f,-.254f,.544f),.008f,.008f);
-                b.Oval(hair,V(0,.24f,-.037f),V(.294f,.133f,.306f),-5);
+                b.Oval(hair,V(0,.248f,-.077f),V(.338f,.155f,.328f),-7,0,0,24);
                 if(sunny) {
-                    b.Sweep(hair,V(.167f,.315f,-.16f),V(.285f,.47f,.187f),V(-.104f,.312f,.408f),
-                        V(-.332f,.123f,.122f),Vector3.right,.166f,.104f,10,7);
-                    b.Sweep(lockColor,V(.102f,.291f,-.116f),V(.097f,.529f,.263f),V(-.228f,.302f,.381f),
-                        V(-.34f,.074f,.127f),Vector3.right,.093f,.066f,10,6);
-                    b.Sweep(sheen,V(.038f,.387f,.018f),V(.006f,.541f,.29f),V(-.26f,.295f,.335f),
-                        V(-.323f,.147f,.19f),Vector3.right,.026f,.022f,19);
-                    b.Sweep(hair,V(.087f,.282f,.061f),V(.305f,.278f,.156f),V(.294f,.19f,.18f),
-                        V(.356f,.141f,.092f),Vector3.up,.075f,.061f);
+                    b.Sweep(hair,V(.257f,.245f,-.108f),V(.286f,.445f,.184f),V(-.113f,.232f,.421f),
+                        V(-.311f,.171f,.118f),Vector3.up,.157f,.098f,20,14,lockColor,sheen,3);
+                    b.Sweep(hair,V(.087f,.308f,.062f),V(.307f,.34f,.134f),V(.352f,.213f,.111f),
+                        V(.377f,.041f,-.013f),Vector3.up,.086f,.068f,16);
                 } else {
-                    for(int j=0;j<4;j++) {
-                        float x=j*.123f-.185f;
-                        b.Sweep(j%2==0?hair:lockColor,V(x*.65f,.285f,-.098f),
-                            V(x-.14f,.497f,.145f),V(x+.122f,.23f,.391f-Mathf.Abs(x)*.53f),
-                            V(x+.078f,.168f+.34f*Mathf.Abs(x),.314f-Mathf.Abs(x)*.54f),Vector3.right,.123f,.091f,20);
+                    b.Sweep(hair,V(-.293f,.129f,-.054f),V(-.225f,.551f,.091f),
+                        V(.232f,.37f,.331f),V(.372f,.077f,.068f),Vector3.up,.198f,.171f,21,14,lockColor,sheen,-6);
+                    b.Sweep(hair,V(-.207f,.259f,.152f),V(-.12f,.384f,.34f),
+                        V(.102f,.168f,.351f),V(.141f,.205f,.26f),Vector3.up,.107f,.101f,17);
+                }
+                if (race==PonyRace.Unicorn) {
+                    b.Post(coat,V(0,.239f,.219f),V(0,.563f,.345f),.085f,.024f,16);
+                    b.Oval(coat,V(0,.563f,.345f),V(.024f,.024f,.024f));
+                    for(int i=1;i<=3;i++) {
+                        float r=.092f-.015f*i;
+                        b.Oval(shade,V(0,.241f+.076f*i,.219f+.029f*i),V(r,.01f,r),20,0,14);
                     }
-                    b.Sweep(sheen,V(.012f,.387f,.052f),V(-.042f,.467f,.214f),V(.146f,.302f,.357f),
-                        V(.139f,.236f,.328f),Vector3.right,.024f,.018f,20);
-                }
-                if (race==PonyRace.Unicorn)
-                    b.Post(Outfits.Straw,V(0,.22f,.231f),V(0,.567f,.351f),.077f,.004f);
-            });
-            head.localScale=V(.731f,.775f,1.027f);
-            eyes = Part(head,id+" eyes",V(0,.04f,0),b => {
-                for (int s=-1;s<=1;s+=2) {
-                    b.Oval(Ink,V(s*.211f,0,.222f),V(.079f,.081f,.041f),0,s*44,0,18);
-                    b.Oval(0xfff9eb,V(s*.217f,-.006f,.23f),V(.067f,.068f,.037f),0,s*44);
-                    b.Oval(iris,V(s*.222f,-.008f,.244f),V(.056f,.062f,.03f),0,s*44);
-                    b.Oval(0x191528,V(s*.229f,.007f,.255f),V(.042f,.05f,.023f),0,s*44);
-                    b.Oval(0x1ffffff,V(s*.234f,.031f,.277f),V(.012f,.012f,.012f),sides:10);
                 }
             });
-            lips=Part(head,id+" speaking",V(0,-.256f,.543f),b=>{
-                b.Oval(0x482130,Vector3.zero,V(.094f,.052f,.022f),pitch:-21,sides:16);
-                b.Oval(0xe27176,V(0,-.021f,.017f),V(.061f,.019f,.009f),pitch:-21,sides:12);
+            head.localScale=V(1.02f,1.02f,1);
+            eyes=Part(head,id+" eyes",Vector3.zero,b=>{
+                for(int s=-1;s<=1;s+=2) DrawEye(b,s,sunny,race==PonyRace.Unicorn);
+            });
+            lips=Part(head,id+" speaking",V(0,-.217f,.449f),b=>{
+                b.Oval(0x1482130,Vector3.zero,V(.094f,.052f,.019f),pitch:-21,sides:20);
+                b.Oval(0x1e27176,V(0,-.021f,.017f),V(.061f,.019f,.009f),pitch:-21,sides:16);
             });
             lips.localScale=V(1,.025f,1);
             for(int i=0;i<2;i++) {
                 int s=i==0?-1:1;
-                brows[i]=Part(head,id+" brow "+s,V(s*.217f,.181f,.206f),b=>{
-                    b.Sweep(hair,V(-.078f,0,0),V(-.042f,.041f,.021f),V(.042f,.031f,.021f),
-                        V(.078f,0,0),Vector3.up,.014f,.012f,9,7);
+                brows[i]=Part(head,id+" brow "+s,V(s*.198f,.197f,.205f),b=>{
+                    b.Sweep(0x149314b,V(-.067f,0,0),V(-.024f,.028f,.018f),V(.037f,.023f,.019f),
+                        V(.067f,0,0),Vector3.up,.011f,.008f,10,7);
                 });
                 brows[i].localRotation=Quaternion.Euler(0,s*43,0);
             }
-            blink=Part(head,id+" resting",V(0,.026f,0),b=>{
+            blink=Part(head,id+" resting",Vector3.zero,b=>{
                 for(int sign=-1;sign<=1;sign+=2) {
-                    var q=Quaternion.Euler(0,sign*44,0);
-                    var center=V(sign*.223f,0,.259f);
-                    for(int i=-2;i<2;i++)
-                        b.Post(Ink,center+q*V(i*.048f,i*i*.007f,0),
-                            center+q*V((i+1)*.048f,(i+1)*(i+1)*.007f,0),.012f,.012f,8);
+                    Vector3 Lash(int j)=>Cheek(sign,j*.029f,-.011f+.0024f*j*j,.011f);
+                    for(int j=-4;j<4;j++) b.Post(0x1181328,Lash(j),Lash(j+1),.012f,.012f,8);
+                    b.Post(0x1181328,Lash(3),Cheek(sign,.15f,.009f,.019f),.012f,.005f,8);
                 }
             });
             blink.gameObject.SetActive(false);
             for(int i=0;i<2;i++) {
                 int s=i==0?-1:1;
-                ears[i]=Part(head,id+" ear "+s,V(s*.168f,.217f,-.055f),b=>{
-                    b.Oval(coat,V(s*.03f,.087f,0),V(.079f,.169f,.065f),-12,0,-s*19);
-                    b.Post(coat,V(.03f*s,.134f,-.009f),V(.113f*s,.344f,-.085f),.078f,.006f,9);
-                    b.Oval(0xe69780,V(s*.04f,.118f,.063f),V(.042f,.107f,.019f),-12,0,-s*19);
+                ears[i]=Part(head,id+" ear "+s,V(s*.227f,.226f,-.116f),b=>{
+                    b.Oval(coat,V(s*.054f,.137f,-.039f),V(.107f,.19f,.074f),-16,s*14,-s*24,24,.29f);
+                    b.Oval(shade,V(s*.07f,.153f,.013f),V(.062f,.125f,.032f),-16,s*14,-s*24,20,.24f);
                 });
             }
             tail = Part(body,id+" tail",V(0,.787f,-.476f),b => {
-                b.Sweep(hair,V(0,.008f,.057f),V(0,.197f,-.65f),V(.063f,-.678f,-.28f),
-                    V(.075f,-.599f,-.61f),Vector3.right,.145f,.14f,13,7);
-                for(int j=-1;j<2;j++) {
-                    float x=.12f*j;
-                    b.Sweep(j==0?lockColor:hair,V(0,.038f,.009f),V(x*1.63f,.198f,-.701f),
-                        V(x*1.94f,-.69f,-.366f),V(x-.06f,-.482f+j*.059f,-.667f),Vector3.right,.086f,.072f,10,6);
+                b.Sweep(hair,V(0,.016f,.105f),V(0,.316f,-.697f),V(.03f,-.73f,-.343f),
+                    V(.091f,-.574f,-.785f),Vector3.right,.205f,.193f,21,16);
+                for(int s=-1;s<=1;s+=2) {
+                    b.Sweep(lockColor,V(.026f*s,.049f,.035f),V(.294f*s,.286f,-.718f),
+                        V(.219f*s,-.638f,-.333f),V(.102f*s,-.559f,-.728f),Vector3.up,.064f,.066f,21);
+                    b.Sweep(hair,V(.035f*s,0,.065f),V(.14f*s,.116f,-.546f),
+                        V(.169f*s,-.871f,-.273f),V(.075f*s,-.467f,-.622f),Vector3.right,.106f,.129f,18,12);
                 }
-                b.Sweep(sheen,V(0,.089f,-.062f),V(.053f,.199f,-.777f),V(.048f,-.623f,-.397f),
-                    V(-.06f,-.5f,-.67f),Vector3.right,.03f,.027f,29);
+                b.Sweep(sheen,V(0,.082f,-.086f),V(.042f,.212f,-.888f),V(.054f,-.499f,-.553f),
+                    V(.085f,-.562f,-.771f),Vector3.right,.049f,.029f,21);
             });
             for (int i=0;i<4;i++) {
                 bool rear = i>=2;
                 float z = rear ? -.31f : .226f;
                 legs[i] = Part(root,id+(rear?" haunch":" shoulder"),V(i%2==0?-.158f:.158f,.64f,z),b => {
-                    b.Oval(coat,V(0,-.09f,0),V(.103f,.233f,rear?.152f:.108f),rear?-9:0);
-                    b.Post(coat,V(0,-.342f,0),V(0,-.125f,0),.06f,.101f);
+                    b.Oval(coat,V(0,-.071f,0),V(rear?.133f:.115f,.245f,rear?.178f:.116f),rear?-9:0,sides:20);
+                    b.Post(coat,V(0,-.32f,0),V(0,-.101f,0),.081f,.106f,18);
                 });
                 fetlocks[i] = Part(legs[i],id+" sock",V(0,-.298f,0),b => {
-                    b.Post(Cream,V(0,-.23f,0),V(0,-.004f,0),.074f,.061f);
-                    b.Post(shade,V(0,-.225f,0),V(0,-.188f,0),.077f,.076f);
+                    b.Oval(coat,Vector3.zero,V(.081f,.079f,.081f),sides:16);
+                    b.Post(coat,V(0,-.226f,0),V(0,.014f,0),.103f,.081f,18);
                 });
                 hooves[i]=Part(fetlocks[i],id+" hoof",V(0,-.217f,0),b=>{
-                    b.Post(Boot,V(0,-.125f,.022f),V(0,.006f,0),.096f,.074f);
+                    b.Upright(coat,new Vector4(-.125f,.014f,0,0),
+                        new Vector4(-.125f,.014f,.111f,.13f),new Vector4(-.111f,.014f,.119f,.138f),
+                        new Vector4(-.079f,.012f,.117f,.131f),new Vector4(-.022f,.004f,.107f,.111f),
+                        new Vector4(.012f,0,.101f,.101f),new Vector4(.055f,0,.079f,.079f),
+                        new Vector4(.081f,0,0,0));
                 });
             }
             root.localScale=V(.94f,1.08f,1.04f);
@@ -304,6 +345,7 @@ namespace Briar {
             if (!portrait) portrait = new RenderTexture(288,288,24) { name="Household portrait",antiAliasing=2,filterMode=FilterMode.Bilinear };
             var bust = Instantiate(head, V(-32,0,-32), Quaternion.Euler(0,151,0));
             bust.GetChild(0).localScale = Vector3.one;
+            bust.GetChild(0).gameObject.SetActive(true);
             var eyeLids=bust.Find(blink.name);
             if(eyeLids) eyeLids.gameObject.SetActive(false);
             int layer = LayerMask.NameToLayer("Preview");
@@ -313,11 +355,11 @@ namespace Briar {
             lens.cullingMask=1<<layer;
             lens.orthographic=true;
             bool tall=headwear==2 || headwear==3 || headwear==5;
-            lens.orthographicSize=tall?.56f:.49f;
+            lens.orthographicSize=tall?.633f:.527f;
             lens.clearFlags=CameraClearFlags.SolidColor;
             lens.backgroundColor=new Color(0,0,0,0);
             lens.transform.rotation=Quaternion.Euler(8,0,0);
-            lens.transform.position=bust.position+Vector3.up*(tall?.128f:.073f)-lens.transform.forward*3;
+            lens.transform.position=bust.position+Vector3.up*(tall?.149f:.095f)-lens.transform.forward*3;
             lens.farClipPlane=5;
             lens.targetTexture=portrait;
             // Portrait colours remain legible at night. Only the preview camera uses neutral light.
@@ -367,7 +409,7 @@ namespace Briar {
         private Transform blanket, suds, pages,can,spout,brush;
         private void Water(bool active) {
             if(active && !can) {
-                can=Part(head,"Copper watering can",V(0,-.213f,.441f),b=>{
+                can=Part(head,"Copper watering can",V(0,-.239f,.396f),b=>{
                     b.Post(0x488579,V(0,-.24f,.071f),V(0,-.096f,.071f),.116f,.098f);
                     b.Post(0xf0af5c,V(0,-.115f,.071f),V(0,-.091f,.071f),.109f,.106f);
                     b.Sweep(0xd48547,V(0,-.144f,.161f),V(0,.085f,.168f),V(0,.073f,-.062f),V(0,-.122f,-.018f),
@@ -413,7 +455,7 @@ namespace Briar {
                 var subject=session!=null && session.Mode!=Session.Study?(Skill?)session.Subject:extra;
                 bool active=subject==(Skill)i && subject!=Skill.Charisma && subject!=Skill.Body;
                 if(active && !implements[i]) implements[i]=Part(head,"Practice "+subject,
-                    V(0,-.211f,.423f),b=>Studio.DrawTool(b,(Skill)i));
+                    V(0,-.213f,.418f),b=>Studio.DrawTool(b,(Skill)i));
                 var tool=implements[i];
                 if(!tool) continue;
                 if(tool.gameObject.activeSelf!=active) tool.gameObject.SetActive(active);
@@ -551,22 +593,22 @@ namespace Briar {
             if(action=="briar.pause" || action==AtHome.Watch) nod-=.82f+.34f*Mathf.Sin(clock*2);
             if(action==AtHome.Wash || action==AtHome.Feed) nod+=1.38f+.793f*Mathf.Sin(clock*3);
             if(action==AtHome.Brush) nod+=.61f+.23f*Mathf.Cos(clock*11);
-            if(action==AtHome.Brush && !brush) brush=Part(head,"Toothbrush",V(0,-.26f,.533f),b=>{
+            if(action==AtHome.Brush && !brush) brush=Part(head,"Toothbrush",V(0,-.22f,.439f),b=>{
                 b.Post(0xe56870,V(-.12f,0,.042f),V(.23f,0,.042f),.019f,.027f);
                 b.Box(Cream,V(-.07f,.027f,.036f),V(.103f,.04f,.04f));
                 for(int j=0;j<6;j++) b.Oval(0xfafaf2,V(-.091f+j*.018f,.06f,.036f),V(.019f,.016f,.019f),sides:8);
             });
             if(brush) {
                 brush.gameObject.SetActive(action==AtHome.Brush);
-                brush.localPosition=V(.07f*Mathf.Sin(clock*13),-.26f,.533f);
+                brush.localPosition=V(.07f*Mathf.Sin(clock*13),-.22f,.439f);
             }
             if(meal>=0) nod+=1.36f+Mathf.Sin(clock*4.8f);
             if((training!=null && !reading) || trade.HasValue) nod+=.61f+.56f*Mathf.Sin(4.2f*clock);
             float bob=.013f*Mathf.Sin(2.7f*clock)+.039f*moving*Mathf.Abs(Mathf.Cos(stride*Mathf.PI*2));
             body.localPosition=V(.045f*dance,crouch+bob+.067f*Mathf.Abs(dance)-.056f*moving-.04f*soak,.387f*soak);
             body.localRotation=Quaternion.Euler(sleep*5-34*soak,0,dance*9+sleep*5);
-            head.localPosition=V(0,1.224f-sleep*.393f+.019f*nod,.42f+.044f*chat);
-            head.localRotation=Quaternion.Euler(5+(reading?21:0)+3*Mathf.Sin(2*clock)+fold*12+18*soak+12*Mathf.Abs(dance)+nod*8-12*Mathf.Max(expression,0),
+            head.localPosition=V(0,1.244f-sleep*.393f+.019f*nod,.42f+.044f*chat);
+            head.localRotation=Quaternion.Euler(-2+(reading?26:0)+3*Mathf.Sin(2*clock)+fold*12+18*soak+12*Mathf.Abs(dance)+nod*8-12*Mathf.Max(expression,0),
                 8*Mathf.Sin(clock*1.7f)+sleep*27,3*Mathf.Sin(clock)-sleep*15+chat*5);
             tail.localRotation=Quaternion.Euler(-7+6*Mathf.Cos(clock*2.7f),15*Mathf.Sin(clock*2.5f)+69*sleep,0);
             for(int i=0;i<2;i++) {

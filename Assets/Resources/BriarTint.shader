@@ -17,7 +17,7 @@ Shader "Briar/Glazed"
                 float4 pos : SV_POSITION;
                 fixed4 color : COLOR;
                 float3 n : TEXCOORD0;
-                float4 world : TEXCOORD1;
+                float3 world : TEXCOORD1;
                 float4 grain : TEXCOORD3;
                 SHADOW_COORDS(2)
             };
@@ -29,19 +29,12 @@ Shader "Briar/Glazed"
                 o.color = v.color * _Color;
                 o.grain = float4(v.vertex.xyz,v.detail.x);
                 o.n = UnityObjectToWorldNormal(v.normal);
-                o.world = float4(mul(unity_ObjectToWorld,v.vertex).xyz,v.detail.y);
+                o.world = mul(unity_ObjectToWorld,v.vertex).xyz;
                 TRANSFER_SHADOW(o)
                 return o;
             }
             fixed4 frag(Data i) : SV_Target {
-                // The pony meshes carry a flag in the second texture coordinate.
-                // Blend the geometric face normal with a little vertex light for moving joints.
                 half3 n=normalize(i.n);
-                float3 face=cross(ddy(i.world.xyz),ddx(i.world.xyz));
-                face*=rsqrt(max(dot(face,face),1e-18));
-                face=dot(n,face)<0?-face:face;
-                half figure=i.world.w;
-                n=normalize(lerp(n,face,.78*figure));
                 half3 air = lerp(half3(1,1,1),_OrchardAir.rgb,_OrchardAir.a);
                 half3 key=min(_LightColor0.rgb,1.12);
                 half light=saturate(dot(n,_WorldSpaceLightPos0.xyz)*.68+.32);
@@ -49,11 +42,7 @@ Shader "Briar/Glazed"
                 half ramp=lerp(light,floor(light*5+.5)/5,.62);
                 half3 ambient=lerp(half3(.39,.355,.39),half3(.765,.79,.83),n.y*.5+.5);
                 half3 surface=ambient*air+.42*key*ramp*cast;
-                // Keep the character dyes saturated in daylight and readable in a room.
-                half level=dot(air,half3(.27,.58,.15));
-                half value=saturate(.79+.099*n.y+.20*ramp*cast+.042*n.x);
-                half3 pigment=value*lerp(air,level.xxx,.57);
-                half3 rgb=i.color.rgb*lerp(surface,pigment,figure);
+                half3 rgb=i.color.rgb*surface;
                 if(i.grain.w>.5) {
                     // Local coordinates keep the rings attached when furniture rotates.
                     float3 p=i.grain.xyz;

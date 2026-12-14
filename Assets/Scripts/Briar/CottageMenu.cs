@@ -31,12 +31,12 @@ namespace Briar {
             Box(banner.rectTransform,0,.842f,1,1);
             Label(panel,"The Ponies",.718f,.83f,53,Cream);
             Label(panel,"BUILD ON A LOT",.329f,.381f,14,Mint);
-            var build=new GameObject("Prism edition",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
+            var build=new GameObject("Fern edition",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
             build.transform.SetParent(panel,false);
             Box(build.rectTransform,.085f,.017f,.591f,.085f);
             Format(build,15,Mint);
             build.alignment=TextAnchor.MiddleLeft;
-            build.text="PRISM     /     M   Sound";
+            build.text="FERN     /     M   Sound";
             var exit=new GameObject("Exit to desktop",typeof(RectTransform),typeof(Image),typeof(Button)).GetComponent<Button>();
             exit.transform.SetParent(panel,false);
             exit.targetGraphic=exit.GetComponent<Image>();

@@ -1856,6 +1856,47 @@ namespace ThePonies.Tests {
         }
 
         [UnityTest]
+        public IEnumerator NaturalCoatsAndManesUseMatchedFrameColours() {
+            yield return OpenFreshCottage();
+            var residents=PropertyController.Property.ponies.Values;
+            Assert.AreEqual(2,residents.Count);
+            foreach(var resident in residents) {
+                bool sorrel=resident.ponyName=="Sorrel";
+                var life=resident.life;
+                Assert.AreEqual(0,life.Palette);
+                Assert.AreEqual(sorrel?0xFBC474:0xF2F3F8,life.Colour(0));
+                Assert.AreEqual(sorrel?0xF7F1B5:0x7162B1,life.Colour(1));
+                var meshes=resident.model.Find("Pose").GetComponentsInChildren<MeshFilter>(true);
+                var head=meshes.Single(m=>m.name.EndsWith(" head"));
+                Assert.AreEqual("Briar/Storybook",head.GetComponent<Renderer>().sharedMaterial.shader.name);
+                var colors=head.sharedMesh.colors32;
+                for(int part=0;part<2;part++) {
+                    int rgb=life.Colour(part);
+                    Assert.IsTrue(colors.Any(c=>((c.r<<16)|(c.g<<8)|c.b)==rgb));
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MuzzlesStayBroadAndEyesFollowTheHead() {
+            yield return OpenFreshCottage();
+            foreach(var actor in PropertyController.Property.ponies.Values) {
+                var meshes=actor.model.Find("Pose").GetComponentsInChildren<MeshFilter>(true);
+                var skull=meshes.Single(m=>m.name.EndsWith(" head"));
+                var eyes=meshes.Single(m=>m.name.EndsWith(" eyes"));
+                Assert.AreSame(skull.transform,eyes.transform.parent);
+                var scale=skull.transform.localScale;
+                var points=skull.sharedMesh.vertices.Select(v=>Vector3.Scale(v,scale)).ToArray();
+                var muzzle=points.Where(v=>v.y<-.05f && v.z>.39f).ToArray();
+                Assert.IsNotEmpty(muzzle);
+                Assert.Less(muzzle.Max(v=>v.z),.49f);
+                Assert.Greater(muzzle.Max(v=>v.x)-muzzle.Min(v=>v.x),.285f);
+                Assert.Greater(eyes.sharedMesh.bounds.size.y*scale.y,.27f);
+                Assert.Greater(eyes.sharedMesh.bounds.size.z,.15f);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EveryMeasuredColourIsSelectableInTheWardrobe() {
             yield return OpenFreshCottage();
             yield return null;

@@ -55,20 +55,20 @@ namespace Briar {
         };
         internal static int Valid(int rgb) => System.Array.IndexOf(Swatches,rgb)>=0?rgb:0;
         internal static Color32 RGB(int rgb) => new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
-        internal static readonly string[] Colours={"Natural","Mulberry","Sea glass","Chestnut","Iris","Apricot"};
+        internal static readonly string[] Colours={"Natural","Mulberry","Sea glass","Primrose","Orchard","Petal"};
         internal static readonly string[] Hats={"Bare","Daisies","Beret","Sun hat","Specs","Bow"};
 
         // Distinct colour keys in the shared geometry identify the seven dyeable regions.
         internal static readonly int[] Tags={0xe58a4a,0xb85135,0x702e35,0xad4740,0xe07146,0x0fa69d,0xffca94};
         // Coat, mane, stripe, neckerchief. The last row is the cool natural coat.
         private static readonly int[,] Sets={
-            {Honey,Plum,Orchid,Blue},
+            {Honey,Straw,Orange,Blue},
             {Lilac,Indigo,Iris,Lemon},
             {Ice,Iris,Blue,Orange},
-            {Tan,Indigo,Plum,Coral},
-            {Pearl,Indigo,Blue,Leaf},
-            {Pink,Violet,Rose,Green},
-            {Ice,Indigo,Violet,Coral}
+            {Lemon,Blush,Coral,Blue},
+            {Mauve,Leaf,Green,Indigo},
+            {Pink,Rose,Blush,Green},
+            {Pearl,Iris,Mauve,Coral}
         };
         internal static int Colour(int preset,bool warm,CoatPaint paint,int field) {
             int custom=field==0?paint.coat:field==1?paint.mane:field==2?paint.stripe:paint.scarf;
@@ -143,12 +143,12 @@ namespace Briar {
                 Bloom(V(.226f,.486f,.278f),.09f,cream);
             } else if(kind==4) {
                 for(int s=-1;s<=1;s+=2) {
-                    var c=V(s*.251f,.02f,.308f);
+                    var c=V(s*.267f,.02f,.296f);
                     var rot=Quaternion.Euler(0,40*s,0);
                     Vector3 P(int j) => c+rot*V(.136f*Mathf.Cos(j*Mathf.PI/12),.145f*Mathf.Sin(j*Mathf.PI/12),0);
                     for(int i=0;i<24;i++) b.Post(0x513039,P(i),P(i+1),.012f,.012f,6);
-                    b.Post(0xeeb15a,P(s==1?0:12),V(.31f*s,.015f,.018f),.011f,.013f,8);
-                    b.Post(0x754136,P(s==1?12:0),V(0,.035f,.391f),.012f,.011f,9);
+                    b.Post(0xeeb15a,P(s==1?0:12),V(.357f*s,.015f,.018f),.011f,.013f,8);
+                    b.Post(0x754136,P(s==1?12:0),V(0,.035f,.42f),.012f,.011f,9);
                     b.Oval(0xffd46b,P(4),V(.015f,.015f,.015f),sides:8);
                 }
             } else if(kind==5) {

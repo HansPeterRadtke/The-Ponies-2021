@@ -10,25 +10,22 @@ namespace Briar {
         private readonly List<Color32> colors = new List<Color32>();
         private readonly List<int> triangles = new List<int>();
         private static readonly Dictionary<string, Mesh> Cache = new Dictionary<string, Mesh>();
-        private static Material glaze;
-        private bool faceted;
+        private static Material glaze,illustration;
+        private bool figure;
 
         internal static Vector3 V(float x, float y, float z) => new Vector3(x,y,z);
 
         internal static Transform Part(Transform parent, string key, Vector3 offset, Action<Carve> draw) {
+            bool pony=key.StartsWith("Sorrel ") || key.StartsWith("Dapple ")
+                || key.StartsWith("Frost ") || key.StartsWith("Wear ");
             if (!Cache.TryGetValue(key, out var mesh) || !mesh) {
-                var sculpt = new Carve { faceted=key.StartsWith("Sorrel ") || key.StartsWith("Dapple ")
-                    || key.StartsWith("Frost ") || key.StartsWith("Wear ") };
+                var sculpt = new Carve { figure=pony };
                 draw(sculpt);
                 mesh = new Mesh { name = key };
                 mesh.SetVertices(sculpt.vertices);
                 mesh.SetColors(sculpt.colors);
                 mesh.SetTriangles(sculpt.triangles, 0);
-                if(sculpt.faceted) {
-                    var detail=new Vector2[sculpt.vertices.Count];
-                    for(int i=0;i<detail.Length;i++) detail[i]=Vector2.up;
-                    mesh.uv=detail;
-                } else if(key.StartsWith("Briar ") || key.EndsWith(" kiosk") || key.StartsWith("Mill ")) {
+                if(!pony && (key.StartsWith("Briar ") || key.EndsWith(" kiosk") || key.StartsWith("Mill "))) {
                     var detail = new Vector2[sculpt.vertices.Count];
                     for (int i=0;i<detail.Length;i++) {
                         var c= sculpt.colors[i];
@@ -37,16 +34,48 @@ namespace Briar {
                     mesh.uv = detail;
                 }
                 mesh.RecalculateNormals();
+                if(pony) sculpt.AddInk(mesh);
                 mesh.RecalculateBounds();
                 Cache[key] = mesh;
             }
             if (!glaze) glaze = new Material(Resources.Load<Shader>("BriarTint")) { name = "Briar enamel" };
+            if (pony && !illustration) illustration=new Material(Resources.Load<Shader>("BriarPony")) { name="Storybook paint" };
             var go = new GameObject(key, typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(parent, false);
             go.transform.localPosition = offset;
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            go.GetComponent<MeshRenderer>().sharedMaterial = glaze;
+            go.GetComponent<MeshRenderer>().sharedMaterial = pony ? illustration : glaze;
             return go.transform;
+        }
+
+        // A reversed copy of the painted surfaces forms the ink silhouette in
+        // the same draw call. Skip facial lines, pupils and other flat details.
+        private void AddInk(Mesh mesh) {
+            var back=new int[vertices.Count];
+            int count=vertices.Count;
+            var normals=new List<Vector3>(mesh.normals);
+            var stroke=new List<Vector2>(2*count);
+            for(int i=0;i<count;i++) stroke.Add(Vector2.zero);
+            for(int i=0;i<count;i++) {
+                if(colors[i].a==0) continue;
+                back[i]=vertices.Count;
+                vertices.Add(vertices[i]);
+                colors.Add(colors[i]);
+                normals.Add(normals[i]);
+                stroke.Add(Vector2.right);
+            }
+            if(vertices.Count==count) return;
+            int faces=triangles.Count;
+            for(int i=0;i<faces;i+=3) {
+                int a=back[triangles[i]],b=back[triangles[i+1]],c=back[triangles[i+2]];
+                if(a==0 || b==0 || c==0) continue;
+                triangles.Add(a);triangles.Add(c);triangles.Add(b);
+            }
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0,stroke);
+            mesh.SetTriangles(triangles,0);
         }
 
         // Stack counterclockwise rings from bottom to top. Alpha zero is self-lit.
@@ -82,12 +111,37 @@ namespace Briar {
             }
         }
 
+        // Draw a solid oval on a curved surface. In contrast with a view-facing
+        // sprite, the eye follows the cheek through a full turn of the head.
+        internal void Patch(int tint,Func<float,float,Vector3> surface,int segments=36,int bands=5) {
+            for(int i=0;i<=bands;i++) {
+                float radius=i/(float)bands;
+                Ring(segments,j=>{
+                    float angle=2*Mathf.PI*j/segments;
+                    return surface(radius*Mathf.Cos(angle),radius*Mathf.Sin(angle));
+                },tint,i==0);
+            }
+        }
+
+        // Elliptical sections from the sole up. Keeping the last ring rounded
+        // leaves room for the lower leg to pivot inside the hoof as it walks.
+        internal void Upright(int tint,params Vector4[] sections) {
+            const int segments=20;
+            for(int i=0;i<sections.Length;i++) {
+                var s=sections[i];
+                Ring(segments,j=>{
+                    float a=2*Mathf.PI*j/segments;
+                    return V(s.z*Mathf.Cos(a),s.x,s.y+s.w*Mathf.Sin(a));
+                },tint,i==0);
+            }
+        }
+
         // Elliptical sections run along the muzzle, with a plane for the forehead
         // and a narrower jaw. Each section specifies height, depth and two radii.
         internal void Profile(int tint,params Vector4[] sections) {
             for(int i=0;i<sections.Length;i++) {
                 var s=sections[i];
-                const int planes=12;
+                int planes=figure?28:12;
                 Ring(planes,j=>{
                     float a=2*Mathf.PI*j/planes;
                     return V(s.z*Mathf.Cos(a),s.x-s.w*Mathf.Sin(a),s.y);
@@ -96,13 +150,13 @@ namespace Briar {
         }
 
         // Radii, not diameters. Use fewer rings for small detailing.
-        internal void Oval(int tint, Vector3 center, Vector3 radii, float pitch=0, float yaw=0, float roll=0, int sides=14) {
+        internal void Oval(int tint, Vector3 center, Vector3 radii, float pitch=0, float yaw=0, float roll=0, int sides=14,float taper=0) {
             var rotation = Quaternion.Euler(pitch,yaw,roll);
-            sides=Mathf.Min(sides,faceted?10:16);
+            sides=Mathf.Min(sides,figure?32:16);
             int rows = sides/2 + 1;
             for (int k = 0; k <= rows; k++) {
                 float phi = Mathf.PI * (k/(float)rows - .5f);
-                float y = Mathf.Sin(phi) * radii.y, r = Mathf.Cos(phi);
+                float y = Mathf.Sin(phi) * radii.y, r = Mathf.Cos(phi)*(1-taper*Mathf.Sin(phi));
                 Ring(sides, j => {
                     float a = j * 2f * Mathf.PI / sides;
                     return center + rotation * V(radii.x*r*Mathf.Cos(a), y, radii.z*r*Mathf.Sin(a));
@@ -111,7 +165,7 @@ namespace Briar {
         }
 
         internal void Post(int tint, Vector3 from, Vector3 to, float baseRadius, float topRadius, int sides=12) {
-            if(faceted) sides=Mathf.Min(sides,8);
+            if(figure) sides=Mathf.Min(sides,20);
             var axis = to - from;
             var rotation = Quaternion.FromToRotation(Vector3.up,axis);
             for (int i = 0; i < 6; i++) {
@@ -128,21 +182,46 @@ namespace Briar {
         // Tapered hair and foliage follow a cubic curve. Parallel transport keeps
         // the oval cross-section oriented consistently through each bend.
         internal void Sweep(int tint,Vector3 start,Vector3 a,Vector3 b,Vector3 end,
-            Vector3 across,float width,float depth,int rows=14,int sides=10) {
-            if(faceted) { rows=Mathf.Min(rows,10);sides=Mathf.Min(sides,7); }
+            Vector3 across,float width,float depth,int rows=14,int sides=10,
+            int stripe=0,int sheen=0,int band=0) {
+            if(figure) { rows=Mathf.Min(rows,22); sides=Mathf.Clamp(sides,10,16); }
+            // Use the very same rings for the two hair colours. A separate tube
+            // can dive through the fringe, leaving disconnected spots.
+            if(stripe!=0) sides=24;
+            int first=vertices.Count;
             for(int i=0;i<=rows;i++) {
                 float t=(float)i/rows,s=1-t;
                 var center=start*(s*s*s)+a*(3*s*s*t)+b*(3*s*t*t)+end*(t*t*t);
                 var along=((a-start)*(s*s)+(b-a)*(2*s*t)+(end-b)*(t*t)).normalized;
                 var normal=Vector3.Cross(along,across).normalized;
                 across=Vector3.Cross(normal,along);
-                float r=i==0 || i==rows ? 0 : faceted ? Mathf.Min(1,t*5.2f)*(1.28f-.94f*t) :
-                    Mathf.Pow(Mathf.Sin(Mathf.PI*t),.59f)*(1.26f-.55f*t);
+                float r=i==0 || i==rows ? 0 :
+                    Mathf.Pow(Mathf.Sin(Mathf.PI*t),figure?.52f:.59f)*(1.26f-.55f*t);
                 Ring(sides,j=>{
                     float angle=2*Mathf.PI*j/sides;
                     return center+r*(width*Mathf.Cos(angle)*across-depth*Mathf.Sin(angle)*normal);
                 },tint,i==0);
             }
+            if(stripe==0) return;
+            void Ribbon(int tint,int startAngle,int spans) {
+                var color=new Color32((byte)(tint>>16),(byte)(tint>>8),(byte)tint,255);
+                for(int row=0;row<=rows;row++) {
+                    int ring=first+row*sides;
+                    var middle=(vertices[ring]+vertices[ring+sides/2])*.5f;
+                    for(int j=0;j<=spans;j++) {
+                        int k=vertices.Count;
+                        var pos=vertices[ring+(startAngle+j+sides)%sides];
+                        vertices.Add(pos+(pos-middle)*.026f);
+                        colors.Add(color);
+                        if(row==0 || j==0) continue;
+                        int old=k-spans-1;
+                        triangles.Add(old-1);triangles.Add(k-1);triangles.Add(old);
+                        triangles.Add(old);triangles.Add(k-1);triangles.Add(k);
+                    }
+                }
+            }
+            Ribbon(stripe,band,3);
+            Ribbon(sheen,band-1,1);
         }
 
         internal void Box(int tint, Vector3 center, Vector3 size, float bevel=.025f, float yaw=0, float pitch=0, float roll=0) {
