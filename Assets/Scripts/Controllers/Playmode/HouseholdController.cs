@@ -69,7 +69,14 @@ public class HouseholdController : SingletonMonoBehaviour<HouseholdController> {
         
         Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
         RaycastHit hit;
-        if (HUDController.GetInstance().IsMouseOverGui() || !Physics.Raycast(ray, out hit, 1000, interactionLayer)) {
+        bool blocked = HUDController.GetInstance().IsMouseOverGui();
+        bool found = Physics.Raycast(ray, out hit, 1000, interactionLayer);
+        if (!blocked && hud && hud.PointAtMarket(ray,found ? hit.distance : float.PositiveInfinity)) {
+            cursorController.SetCursor(CursorType.Interact);
+            if (Input.GetMouseButtonUp(0) && pieMenu) Destroy(pieMenu.gameObject);
+            return;
+        }
+        if (blocked || !found) {
             cursorController.SetCursor(CursorType.Normal);
             return;
         }

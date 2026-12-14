@@ -256,7 +256,7 @@ namespace Briar {
         public void Toggle() {
             if(!root || !Actor || ModeController.Instance.CurrentMode!=HudPanel.Live) return;
             if(IsOpen) Close();
-            else { GetComponent<HearthHud>()?.CloseBook(); page=0; root.gameObject.SetActive(true); Refresh(); Fit(); }
+            else { GetComponent<HearthHud>()?.CloseBook(); GetComponent<HearthHud>()?.CloseMarket(true); page=0; root.gameObject.SetActive(true); Refresh(); Fit(); }
         }
         public void Close() { if(root) root.gameObject.SetActive(false); }
 

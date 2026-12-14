@@ -88,6 +88,7 @@ namespace Briar {
         internal void Load(Property property,RoofData[] roofs) {
             lot=property;
             OrchardLane.Surround(lot);
+            if(Market.Present(lot)) gameObject.AddComponent<MarketStreet>().Build(lot);
             foreach(TerrainTile tile in lot.terrainTiles)
                 if(tile && tile.type>=Soil && tile.type<=Lilies) Paint(tile,tile.type);
             foreach(TerrainTile tile in lot.terrainTiles)
@@ -111,7 +112,11 @@ namespace Briar {
             var journal=gameObject.AddComponent<SkillsDesk>();
             journal.Initialize(Control("Skills  K",-686,journal.Toggle));
             Control("Save  F5",-14,QuickSave);
-            gameObject.AddComponent<HearthHud>();
+            var controls=gameObject.AddComponent<HearthHud>();
+            if(Market.Present(lot)) {
+                Control("Market  N",-854,controls.VisitMarket);
+                Control("Kitchen  U",-1022,controls.OpenKitchen);
+            }
             var panel=new GameObject("Garden feedback",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
             panel.transform.SetParent(HUDController.Instance.transform,false);
             panel.color=new Color32(23,58,65,235);

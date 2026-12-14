@@ -99,6 +99,24 @@ Rain waters exposed planters. Rooms, flooring and roof footprints shelter them. 
 
 Carried dishes and mixing boards belong to the carrier. When an older save has two ponies assigned to the same plate, the second order ends on its next tick and the carrier can finish. No save edit is necessary. A pony with several urgent needs prioritises the bathroom, food and rest before leisure. Autonomous orders skip occupied objects and briefly defer failed approaches. Player orders and the free will settings retain priority.
 
+### Lantern Market and the kitchen
+
+Press **N** in Live mode to frame the three stalls along the south path. Select a tab or click a stall from the front. Each order sends the selected pony to an open tile at the counter. Leave the space in front of the shop clear. **X** or **Esc** returns the camera to its previous view. **Walk home** also queues a walk back to the cottage floor.
+
+| Shopkeeper | Trade | Skill | Ingredient | Lunch | Extra benefit |
+| --- | --- | --- | --- | --- | --- |
+| Pip | Baker | Cooking | Berries | Berry tart | Fun |
+| Marigold | Florist | Creativity | Squash | Squash soup | Comfort |
+| Chime | Clockmaker | Mechanical | Tomatoes | Tomato pie | Energy |
+
+Chat with each shopkeeper to improve your relationship. Friendship at 25 reduces ingredient prices. Close friendship at 55 adds $20 to lunch orders. A 20-minute workshop counts as practice for school. Each resident can complete one 50-minute market shift per day across all three shops, in addition to school commissions. Start a shift from 07:00 until just before 20:00. Each trade has separate promotions. Two shifts, skill level 2 and a bond of 15 qualify for partner. Five shifts, level 5 and a bond of 45 qualify for master. Each promotion adds $70 to future pay. A passing grade in the related subject adds $30.
+
+**Auto shift** is optional. Choose one shop per resident. Full free will allows an idle pony with healthy needs to start work from 09:00 to 18:00. A player order can interrupt an automatic shift. Unfinished shifts do not pay or use the daily allowance. Shopping and delivering food always require a player order.
+
+Press **U** to check the selected pony's basket. Buy an ingredient at its stall or pack a ripe crop from a kitchen box. A range turns one ingredient into two portions. A meal can be eaten, shared with an available housemate using both portions, or delivered for the daily lunch order. Each shopkeeper accepts one portion per resident per day. The hunger button uses packed meals when the pony has free hooves. A canceled order leaves its ingredients or servings available.
+
+Existing saves start with empty baskets and no automatic job. The shops are outside the buildable plot and use the same clock as the household. Camera and weather previews do not affect opening hours or delivery limits.
+
 ### Public design references
 
 Briar Cottage builds on the public 2021 code. The team described the [later rewrite](https://theponies.org/3d-modeling-positions-open-june-2024-progress-update/) separately. These additions use original characters, models and tuning. The [gameplay overview](https://theponies.org/category/development/) informed household controls and needs. The team's notes on [changing light](https://theponies.org/a-teaser/), [relationships and skills](https://theponies.org/2025/10/) and [autonomous choices](https://theponies.org/a-small-update-for-spring-2026/) guided this pass. The conversation choices, orchard rewards and lighting previews are specific to this fork.
@@ -135,6 +153,9 @@ In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.
 - `NewGardenCatalogAndRestImproveComfort` checks garden access and a fountain visit.
 - `SavedCleanupRaceReleasesOnePonyAndDisposesThePlateOnce` recreates two cleanup orders for a single carried dish.
 - `BreakfastCannotTakeTheLastCoinsTwice` checks the icebox against an insufficient household balance.
+
+- The Lantern Market tests cover camera framing, blocking a counter, canceling a shift, promotions, shared money, older saves and reloading an outstanding lunch order.
+- The kitchen tests cover packing produce, resuming a recipe, hunger relief and sharing a meal with another pony.
 
 # License
 Upon agreement of all the former programmers who could be contacted, the project's codebase is provided under the GNU General Public License v3.0.

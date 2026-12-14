@@ -67,6 +67,7 @@ namespace Briar {
                 case 4:
                     yield return new Task(Prefix+"sell",pony,target,"Sell crop  $"+Price(pony,target));
                     yield return new Task(Prefix+"eat",pony,target,"Eat "+Plants[Variety(target)]);
+                    yield return new Task(Prefix+"pack",pony,target,"Pack "+Plants[Variety(target)]);
                     break;
                 default:
                     yield return new Task(Prefix+"check",pony,target,Describe(target));
@@ -85,6 +86,7 @@ namespace Briar {
                 case "water": return new Task(id,pony,target,"Water crop");
                 case "sell": return new Task(id,pony,target,"Sell crop");
                 case "eat": return new Task(id,pony,target,"Eat crop");
+                case "pack": return new Task(id,pony,target,"Pack crop");
                 case "check": return new Task(id,pony,target,"Check crop");
                 default: return null;
             }
@@ -106,7 +108,7 @@ namespace Briar {
             private bool Valid() {
                 if(Relax || identifier==Prefix+"check") return true;
                 if(identifier==Prefix+"water") return Stage(target)==1;
-                if(identifier==Prefix+"sell" || identifier==Prefix+"eat")
+                if(identifier==Prefix+"sell" || identifier==Prefix+"eat" || identifier==Prefix+"pack")
                     return Stage(target)==4 && data.GetInt("garden.stamp",-1)==Planted(target);
                 return Stage(target)==0;
             }
@@ -132,9 +134,14 @@ namespace Briar {
                 }
                 if(ticks<6) return false;
                 if(identifier==Prefix+"water") target.data.Put(Water,Now);
-                else if(identifier==Prefix+"sell" || identifier==Prefix+"eat") {
+                else if(identifier==Prefix+"sell" || identifier==Prefix+"eat" || identifier==Prefix+"pack") {
                     string crop=Plants[Variety(target)];
-                    if(identifier==Prefix+"sell") {
+                    if(identifier==Prefix+"pack") {
+                        var basket=pony.life.Market[Variety(target)-1];
+                        if(basket.ingredients>=12) {pony.friends.Say("Basket full. Cook a batch first.");return true;}
+                        basket.ingredients++;
+                        pony.friends.Say("Packed "+crop+"   /   Open Kitchen to cook");
+                    } else if(identifier==Prefix+"sell") {
                         int price=Price(pony,target);
                         MoneyController.Instance.ChangeFunds(price);
                         pony.friends.Say("Sold "+crop+"   /   +$"+price);

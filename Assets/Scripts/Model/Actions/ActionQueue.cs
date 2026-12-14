@@ -18,6 +18,8 @@ public class ActionQueue : MonoBehaviour {
         }
         queueButtons.Clear();
         int number = 0;
+        bool briar = Controllers.Playmode.HUDController.Instance.labelPlaceholderControls;
+        int columns = briar ? Mathf.Max(1,Mathf.FloorToInt((UI.UiScaler.CanvasSize.x-1200)/137f)) : int.MaxValue;
         foreach (PonyAction action in actions) {
             Button button = Instantiate(queueButtonPrefab, transform);
             button.image.color = GetActionButtonColor(action);
@@ -29,7 +31,7 @@ public class ActionQueue : MonoBehaviour {
                     action.active ? new Color32(17,114,106,246) : new Color32(27,65,78,246);
                 UI.PlaceholderHud.Label(button, action.canceled ? "Canceling" : action.name);
             }
-            rectTransform.anchoredPosition = new Vector2(number * (rectTransform.sizeDelta.x + WidthBetweenButtons), 0);
+            rectTransform.anchoredPosition = new Vector2(number % columns * (rectTransform.sizeDelta.x + WidthBetweenButtons), -68f * (number / columns));
             button.onClick.AddListener(() => { action.pony.CancelAction(action); });
             queueButtons.Add(button);
             number++;

@@ -52,6 +52,24 @@ namespace Briar {
             model.gameObject.AddComponent<MeadowPony>().Build(model,race);
         }
 
+        private bool keeper;
+        private int headwear;
+        internal static MeadowPony Keeper(Transform parent,int n,Vector3 position) {
+            var model=new GameObject(Market.Hosts[n]).transform;
+            model.SetParent(parent,false);
+            model.localPosition=position;
+            model.localRotation=Quaternion.Euler(0,n==0?-12:n==1?13:-16,0);
+            var rig=model.gameObject.AddComponent<MeadowPony>();
+            rig.keeper=true;
+            rig.Build(model,n==1?PonyRace.Pegasus:n==2?PonyRace.Unicorn:PonyRace.EarthPony);
+            rig.Apply(n==0?3:n==1?2:4,n==0?2:n==1?1:4);
+            rig.clock+=n*1.07f;
+            rig.voice=model.gameObject.AddComponent<OrchardVoice>();
+            rig.voice.InitHost(n);
+            return rig;
+        }
+        internal void Reply() { if(keeper && voice) voice.Counter(true); }
+
         private void Build(Transform model, PonyRace race) {
             bool sunny = race == PonyRace.Pegasus;
             string id = sunny ? "Sorrel" : "Dapple";
@@ -204,14 +222,15 @@ namespace Briar {
         private Mesh[] originals;
         private readonly Transform[] hats=new Transform[Outfits.Hats.Length];
         private bool dirtyPortrait;
-        internal void Dress() {
+        internal void Dress() => Apply(pony.life.Palette,pony.life.Accessory);
+        private void Apply(int palette,int kind) {
+            headwear=kind;
             if(pieces==null) {
                 pieces=root.GetComponentsInChildren<MeshFilter>(true);
                 originals=System.Array.ConvertAll(pieces,p=>p.sharedMesh);
             }
             for(int i=0;i<pieces.Length;i++)
-                if(pieces[i]) pieces[i].sharedMesh=Outfits.Tint(originals[i],pony.life.Palette);
-            int kind=pony.life.Accessory;
+                if(pieces[i]) pieces[i].sharedMesh=Outfits.Tint(originals[i],palette);
             for(int i=1;i<hats.Length;i++) {
                 if(i==kind && !hats[i]) hats[i]=Part(head,"Wear "+Outfits.Hats[i],Vector3.zero,b=>Outfits.Draw(b,kind));
                 if(hats[i]) hats[i].gameObject.SetActive(i==kind);
@@ -282,7 +301,7 @@ namespace Briar {
             lens.enabled=false;
             lens.cullingMask=1<<layer;
             lens.orthographic=true;
-            bool tall=pony && (pony.life.Accessory==2 || pony.life.Accessory==3 || pony.life.Accessory==5);
+            bool tall=headwear==2 || headwear==3 || headwear==5;
             lens.orthographicSize=tall?.61f:.523f;
             lens.clearFlags=CameraClearFlags.SolidColor;
             lens.backgroundColor=new Color(0,0,0,0);
@@ -353,12 +372,31 @@ namespace Briar {
             spout.localPosition=V(0,-.106f,.374f+.04f*Mathf.Repeat(clock*6,1));
         }
         private readonly Transform[] implements=new Transform[Academy.Count];
-        private void Train(Lessons.Lesson session) {
+        private readonly Transform[] plates=new Transform[3];
+        private void Supper(int meal) {
+            for(int i=0;i<plates.Length;i++) {
+                if(i==meal && !plates[i]) plates[i]=Part(root,"Picnic "+i,V(0,.847f,1.015f),b=>{
+                    b.Post(0xe5f4ed,Vector3.zero,V(0,.035f,0),.145f,.201f,18);
+                    if(i==1) {
+                        b.Post(0x278887,V(0,.035f,0),V(0,.145f,0),.113f,.171f,18);
+                        b.Post(0xff9d42,V(0,.143f,0),V(0,.15f,0),.141f,.144f,18);
+                        b.Oval(0xffefbf,V(.038f,.151f,0),V(.059f,.011f,.039f));
+                    } else {
+                        b.Post(0xe5983e,V(0,.035f,0),V(0,.102f,0),.114f,.174f,16);
+                        for(int j=0;j<7;j++) b.Oval(i==0?0xc43963:0xeb5331,V(.095f*Mathf.Sin(j*.9f),.098f,.095f*Mathf.Cos(j*.9f)),
+                            V(.046f,.037f,.047f),sides:10);
+                    }
+                    b.Oval(0x6da042,V(0,i==1?.152f:.116f,0),V(.055f,.018f,.033f),yaw:25);
+                });
+                if(plates[i] && plates[i].gameObject.activeSelf!=(i==meal)) plates[i].gameObject.SetActive(i==meal);
+            }
+        }
+        private void Train(Lessons.Lesson session,Skill? extra) {
             for(int i=0;i<implements.Length;i++) {
-                bool active=session!=null && session.Mode!=Session.Study && (int)session.Subject==i &&
-                    session.Subject!=Skill.Charisma && session.Subject!=Skill.Body;
-                if(active && !implements[i]) implements[i]=Part(head,"Practice "+session.Subject,
-                    V(0,-.211f,.423f),b=>Studio.DrawTool(b,session.Subject));
+                var subject=session!=null && session.Mode!=Session.Study?(Skill?)session.Subject:extra;
+                bool active=subject==(Skill)i && subject!=Skill.Charisma && subject!=Skill.Body;
+                if(active && !implements[i]) implements[i]=Part(head,"Practice "+subject,
+                    V(0,-.211f,.423f),b=>Studio.DrawTool(b,(Skill)i));
                 var tool=implements[i];
                 if(!tool) continue;
                 if(tool.gameObject.activeSelf!=active) tool.gameObject.SetActive(active);
@@ -429,7 +467,7 @@ namespace Briar {
         internal Vector3 Hoof(int index) => hooves[index].position;
 
         private void LateUpdate() {
-            float dt=pony ? Time.deltaTime : Time.unscaledDeltaTime;
+            float dt=pony || keeper ? Time.deltaTime : Time.unscaledDeltaTime;
             clock+=dt;
             float travel=Vector3.Distance(previous,transform.position);
             previous=transform.position;
@@ -441,7 +479,15 @@ namespace Briar {
             string action=engaged?use.identifier:null;
             bool sleeping=action=="singleBedSleep";
             var training=engaged?use as Lessons.Lesson:null;
-            Train(training);
+            var visit=pony?pony.currentAction as Market.Visit:null;
+            bool work=visit!=null && visit.Minutes>0 && (visit.Kind==Errand.Learn || visit.Kind==Errand.Shift);
+            Skill? trade=work?Market.Subjects[visit.Stall]:engaged && use is Kitchen.Cook?Skill.Cooking:(Skill?)null;
+            Train(training,trade);
+            var eating=pony?pony.currentAction as Kitchen.Eat:null;
+            var sharing=pony?pony.friends.speaking:null;
+            int meal=sharing!=null && sharing.identifier.StartsWith(Kitchen.ShareId,System.StringComparison.Ordinal)
+                ? sharing.identifier[sharing.identifier.Length-1]-'0' : eating?.Recipe??-1;
+            Supper(meal);
             Water(action=="briar.garden.water");
             bool reading=action=="briar.read" || training?.Mode==Session.Study;
             Read(reading);
@@ -483,7 +529,8 @@ namespace Briar {
             float nod=(.42f*Mathf.Sin(7.7f*clock)+mouth*.83f)*chat;
             if(action!=null && action.StartsWith("briar.garden.")) nod+=1.74f+1.12f*Mathf.Sin(3.9f*clock);
             if(action=="briar.pause") nod-=.82f+.34f*Mathf.Sin(clock*2);
-            if(training!=null && !reading) nod+=.61f+.56f*Mathf.Sin(4.2f*clock);
+            if(meal>=0) nod+=1.36f+Mathf.Sin(clock*4.8f);
+            if((training!=null && !reading) || trade.HasValue) nod+=.61f+.56f*Mathf.Sin(4.2f*clock);
             float bob=.013f*Mathf.Sin(2.7f*clock)+.039f*moving*Mathf.Abs(Mathf.Cos(stride*Mathf.PI*2));
             body.localPosition=V(.045f*dance,crouch+bob+.067f*Mathf.Abs(dance)-.056f*moving-.04f*soak,.387f*soak);
             body.localRotation=Quaternion.Euler(sleep*5-34*soak,0,dance*9+sleep*5);

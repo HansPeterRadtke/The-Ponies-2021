@@ -10,7 +10,7 @@ using UnityEngine.UI;
 using static Briar.SkillsDesk;
 
 namespace Briar {
-    public sealed class HearthHud : MonoBehaviour {
+    public sealed partial class HearthHud : MonoBehaviour {
         private static readonly Color32 Ink=new Color32(16,45,54,255), Deep=new Color32(10,32,41,255),
             Tile=new Color32(34,76,80,255), Select=new Color32(38,118,111,255),
             Mint=new Color32(124,231,189,255), Cream=new Color32(255,244,218,255),
@@ -130,6 +130,7 @@ namespace Briar {
             B(strip,"Dress up","Style",1565,165,111,45,()=>Show(1));
             B(strip,"Study book","Skills",1685,165,124,45,desk.Toggle);
             MakeBook();
+            MakeMarket();
             Layout();
         }
 
@@ -234,6 +235,7 @@ namespace Briar {
         private void ToggleBook() { if(Open) CloseBook(); else Show(0); }
         private void Show(int tab) {
             if(!Actor) return;
+            CloseMarket(true);
             desk.Close();page=tab;
             journal.gameObject.SetActive(true);
             diary.gameObject.SetActive(tab==0);
@@ -339,12 +341,17 @@ namespace Briar {
             var task=a.currentAction;
             caption.text=(time.IsPaused()?"Paused     ":"")+(task?.name??"Free time")+(a.IsWalking?"   /   Walking":"");
             string tip=a.friends.Feedback;
+            if(task is Market.Visit visit && visit.Minutes>0)
+                tip=Market.Hosts[visit.Stall]+"     /     "+visit.Minutes+" of "+visit.Length+" min";
+            if(task is Kitchen.Cook cooking && cooking.Minutes>0)
+                tip="Two portions     /     "+cooking.Minutes+" of "+cooking.Duration+" min";
             if(task is Lessons.Lesson lesson && lesson.Started)
                 tip=lesson.Subject+"   Lv "+a.skills.Level(lesson.Subject)+"   /   +"+lesson.Gained+" XP    /    "+lesson.Minutes+" of "+lesson.Duration+" min";
             advice.text=tip??(life.Done==7 && !life.Claimed?"Collect your daily bonus in My day.":
                 task!=null?"Click a queued activity to cancel it.":"Click any need to help. Press Tab to switch ponies.");
             progress.text=life.Count+" / 3 wishes     "+a.skills.Credits+" / 6 credits";
             friend.text=peer?peer.ponyName+"   "+a.friends.Status(peer)+"   "+a.friends.Score(peer):"";
+            RefreshMarket();
             if(!Open) return;
             Portrait(portrait,a);
             closetTitle.text=a.ponyName;
@@ -375,7 +382,7 @@ namespace Briar {
             bool live=ModeController.Instance.CurrentMode==HudPanel.Live && Actor;
             Browse(ModeController.Instance.CurrentMode);
             if(basePanel.gameObject.activeSelf!=live) basePanel.gameObject.SetActive(live);
-            if(!live) { CloseBook(); Photography(false); Following=false; return; }
+            if(!live) { CloseBook(); CloseMarket(true); Photography(false); Following=false; return; }
             var focus=EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
             if(Application.isFocused && !(focus && focus.GetComponent<InputField>())) {
                 if(Input.GetKeyDown(KeyCode.F8) || (Photo && Input.GetKeyDown(KeyCode.Escape))) Photography(!Photo);
@@ -386,6 +393,7 @@ namespace Briar {
                     else {photoNote="Pictures folder unavailable.";hideNote=Time.unscaledTime+3;}
                 }
                 if(!Photo && Input.GetKeyDown(KeyCode.J)) ToggleBook();
+                if(!Photo) MarketInput();
                 if(Input.GetKeyDown(KeyCode.F6)) sky.Cycle();
                 if(Input.GetKeyDown(KeyCode.F)) ToggleFollow();
                 if(Input.GetMouseButtonDown(1) || Mathf.Abs(Input.GetAxisRaw("Horizontal"))>.1f ||
@@ -399,6 +407,7 @@ namespace Briar {
                 holder.position=Vector3.Lerp(holder.position,target,1-Mathf.Exp(-9*Time.unscaledDeltaTime));
             }
             Layout();
+            MarketLayout();
             if(last!=Actor || Time.unscaledTime>=refresh) Refresh();
         }
     }

@@ -212,6 +212,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
 
         friends.ConsiderVisits(this, actions);
         Briar.Lessons.Consider(this, actions);
+        Briar.Market.Consider(this, actions);
         // Create a list of all actions with the highest autonomy score.
         int maxScore = 0;
         List<PonyAction> bestActions = new List<PonyAction>();

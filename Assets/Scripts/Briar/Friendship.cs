@@ -81,6 +81,8 @@ namespace Briar {
             yield return new Conversation("briar.joke",pony,target);
             yield return new Conversation("briar.praise",pony,target);
             yield return new Conversation("briar.argue",pony,target);
+            for(int i=0;i<3;i++) if(pony.life.Market[i].portions>=2)
+                yield return new Conversation(Kitchen.ShareId+i,pony,target);
             var chosen=pony.skills.Focus;
             if(pony.skills.Level(chosen)>=target.skills.Level(chosen)+2)
                 yield return new Conversation("briar.tutor"+(int)chosen,pony,target);
@@ -100,6 +102,7 @@ namespace Briar {
         };
 
         static Conversation() {
+            for(int i=0;i<3;i++) Titles.Add(Kitchen.ShareId+i,"Share "+Kitchen.Dishes[i]);
             for(int i=0;i<Academy.Count;i++) Titles.Add("briar.tutor"+i,"Teach "+Academy.Titles[i]);
         }
 
@@ -115,7 +118,9 @@ namespace Briar {
 
         public override bool Tick() {
             if(canceled || pony==target) return true;
-            if(tickCount>28) return Stop("Try again when there is more space.");
+            int meal=identifier.StartsWith(Kitchen.ShareId,StringComparison.Ordinal)?identifier[identifier.Length-1]-'0':-1;
+            if(meal>=0 && pony.life.Market[meal].portions<2) return Stop("You need two servings to share.");
+            if(tickCount>65) return Stop("Try again when there is more space.");
             var listener=target.friends;
             if(target.currentAction?.identifier=="seatSit" &&
                 target.currentAction.trigger==PonyActionTrigger.FreeWill && target.queuedActions.Count==1 &&
@@ -155,6 +160,12 @@ namespace Briar {
             bool trust=identifier=="briar.trust";
             int first=disagreement?-7:trust?14:identifier=="briar.amends"?10:6;
             int second=disagreement?-14:identifier=="briar.praise"?12:trust?16:identifier=="briar.amends"?15:8;
+            if(meal>=0) {
+                pony.life.Market[meal].portions-=2;
+                Kitchen.Enjoy(pony,meal,pony.skills.Level(Skill.Cooking));
+                Kitchen.Enjoy(target,meal,pony.skills.Level(Skill.Cooking));
+                first+=6;second+=8;
+            }
             if(!disagreement) {
                 second+=pony.skills.Level(Skill.Charisma)/2+(pony.life.Nature==Temperament.Outgoing?3:0);
                 pony.life.Finish(HomeLife.Kind);

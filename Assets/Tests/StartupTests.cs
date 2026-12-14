@@ -1072,6 +1072,275 @@ namespace ThePonies.Tests {
             Assert.IsTrue(order.finished);
         }
 
+        [UnityTest]
+        public IEnumerator MarketControlsFrameTheStreetAndRestoreTheCamera() {
+            yield return OpenFreshCottage();
+            yield return null;
+            var lot=PropertyController.Property;
+            var rail=lot.GetComponent<HearthHud>();
+            var camera=Camera.main;
+            var holder=CameraController.Instance.holder;
+            var at=holder.position;
+            var angle=holder.rotation;
+            float size=camera.orthographicSize;
+            int objects=lot.propertyObjects.Count;
+            Button Find(string id) => HUDController.Instance.GetComponentsInChildren<Button>().Single(b=>b.name==id);
+            Find("Market  N").onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(rail.AtMarket);
+            Assert.AreEqual(3,lot.GetComponent<MarketStreet>().transform.Find("Lantern Market").GetComponentsInChildren<MeadowPony>().Length);
+            for(int i=0;i<3;i++) {
+                Find("Stall "+i).onClick.Invoke();
+                yield return null;
+                var point=camera.WorldToViewportPoint(new Vector3(Market.Centre(i)+.5f,1.3f,-1.67f));
+                Assert.That(point.x,Is.InRange(.24f,.45f));
+                Assert.That(point.y,Is.InRange(.44f,.72f));
+            }
+            Find("Switch destination").onClick.Invoke();
+            Assert.IsTrue(Find("Pack from garden"));
+            Assert.Less(Vector3.Distance(holder.position,at),.01f);
+            Assert.Less(Quaternion.Angle(holder.rotation,angle),.05f);
+            Assert.AreEqual(size,camera.orthographicSize);
+            Find("Study book").onClick.Invoke();
+            Assert.IsFalse(rail.AtMarket);
+            Assert.IsTrue(lot.GetComponent<SkillsDesk>().IsOpen);
+            Assert.AreEqual(objects,lot.GetPropertyData().propertyObjectDatas.Length);
+            Assert.AreEqual(2,lot.ponies.Count);
+            Assert.IsTrue(Assets.Scripts.Controllers.TimeController.Instance.IsPaused());
+        }
+
+        [UnityTest]
+        public IEnumerator MarketJobPromotesOnlyAfterTrainingAndPaysOncePerDay() {
+            yield return OpenFreshCottage();
+            var lot=PropertyController.Property;
+            var p=HouseholdController.Instance.selectedPony;
+            var wallet=Controllers.Singletons.MoneyController.Instance;
+            var file=p.life.Market;
+            p.TilePosition=new Vector2Int(Market.Centre(2),0);
+            p.needs.SetAll(.88f);
+            lot.GameTime=480;
+            void Run(Errand kind,int length) {
+                Assert.IsTrue(Market.Queue(p,2,kind));
+                for(int i=0;i<length;i++) p.OnTick();
+                Assert.IsEmpty(p.queuedActions);
+            }
+            int cash=wallet.Funds;
+            Run(Errand.Chat,8);
+            Run(Errand.Learn,20);
+            Assert.AreEqual(1,p.skills[Skill.Mechanical].practice);
+            Assert.AreEqual(1,p.skills.Level(Skill.Mechanical));
+            int first=Market.Wage(p,2);
+            Run(Errand.Shift,50);
+            Assert.AreEqual(cash+first,wallet.Funds);
+            Assert.IsTrue(file.Worked);
+            Assert.IsFalse(Market.Queue(p,1,Errand.Shift));
+            Assert.AreEqual(0,file[2].rank);
+            Assert.AreEqual(2,p.skills.Level(Skill.Mechanical));
+            Assert.AreEqual(0,file[0].shifts);
+            lot.GameTime+=1440;
+            int second=Market.Wage(p,2);
+            Run(Errand.Shift,50);
+            Assert.AreEqual(first+second,file.pay);
+            Assert.AreEqual(cash+first+second,wallet.Funds);
+            Assert.AreEqual(1,file[2].rank);
+            Assert.Greater(Market.Wage(p,2),second);
+            Assert.Less(Market.Cost(p,2),24);
+            Assert.AreEqual(0,lot.ponies.Values.First(q=>q!=p).life.Market.pay);
+        }
+
+        [UnityTest]
+        public IEnumerator CanceledOrBlockedShiftsNeverPayAndAutomaticShiftsRespectOrders() {
+            yield return OpenFreshCottage();
+            var lot=PropertyController.Property;
+            var p=HouseholdController.Instance.selectedPony;
+            int x=Market.Centre(1);
+            p.TilePosition=new Vector2Int(x,0);
+            p.needs.SetAll(.8f);
+            var choices=new System.Collections.Generic.List<PonyAction>();
+            lot.GameTime=600;
+            Market.Consider(p,choices);
+            Assert.IsEmpty(choices);
+            p.life.Market.autoStall=2;
+            Market.Consider(p,choices);
+            var shift=choices.Single();
+            Assert.AreEqual(47,shift.AutonomyScore);
+            p.QueueAction(shift,PonyActionTrigger.FreeWill);
+            for(int i=0;i<43;i++) p.OnTick();
+            Assert.IsTrue(Market.Queue(p,1,Errand.Chat));
+            p.OnTick();
+            Assert.IsTrue(shift.canceled);
+            Assert.IsFalse(p.life.Market.Worked);
+            choices.Clear();
+            Market.Consider(p,choices);
+            Assert.IsEmpty(choices);
+            for(int i=0;i<8;i++) p.OnTick();
+            p.TilePosition=new Vector2Int(x,1);
+            for(int d=-1;d<=1;d++) GardenItem("Kitchen box",x+d,0);
+            Assert.IsTrue(Market.Queue(p,1,Errand.Shift));
+            p.OnTick();
+            Assert.IsEmpty(p.queuedActions);
+            Assert.AreEqual(0,p.life.Market.pay);
+            lot.GameTime=1200;
+            Assert.IsFalse(Market.Queue(p,1,Errand.Shift));
+            lot.GameTime=540;
+            p.needs.Hunger=.1f;
+            Assert.IsFalse(Market.Queue(p,1,Errand.Shift));
+            Market.Consider(p,choices);
+            Assert.IsEmpty(choices);
+        }
+
+        [UnityTest]
+        public IEnumerator MarketDeliveryResumesFromSnapshotWithoutDoubleSpending() {
+            yield return OpenFreshCottage();
+            var lot=PropertyController.Property;
+            var p=HouseholdController.Instance.selectedPony;
+            p.TilePosition=new Vector2Int(Market.Centre(0),0);
+            p.life.Market[0].portions=2;
+            int price=Market.Payout(p,0);
+            var wallet=Controllers.Singletons.MoneyController.Instance;
+            int cash=wallet.Funds;
+            Assert.IsTrue(Market.Queue(p,0,Errand.Deliver));
+            Assert.IsFalse(Market.Queue(p,0,Errand.Deliver));
+            p.OnTick();p.OnTick();
+            var save=JsonUtility.FromJson<PropertyData>(JsonUtility.ToJson(lot.GetPropertyData())).ponies.Single(d=>d.uuid==p.uuid.ToString());
+            p.CancelAction(p.currentAction);
+            p.OnTick();
+            Assert.AreEqual(2,p.life.Market[0].portions);
+            Assert.AreEqual(cash,wallet.Funds);
+            p.life.Load(save.homeLife);
+            var order=save.actionQueue.Single();
+            var restored=ActionManager.LoadFromData(p,order,lot);
+            Assert.AreEqual(2,((Market.Visit)restored).Minutes);
+            p.QueueActionFirst(restored);
+            for(int j=0;j<4;j++) p.OnTick();
+            Assert.AreEqual(1,p.life.Market[0].portions);
+            Assert.AreEqual(2,save.homeLife.market[0].portions);
+            Assert.AreEqual(price+cash,wallet.Funds);
+            p.QueueActionFirst(ActionManager.LoadFromData(p,order,lot));
+            p.OnTick();
+            Assert.AreEqual(1,p.life.Market[0].portions);
+            Assert.AreEqual(price+cash,wallet.Funds);
+            Assert.IsEmpty(p.queuedActions);
+            lot.GameTime+=1440;
+            Assert.IsTrue(Market.Queue(p,0,Errand.Deliver));
+        }
+
+        [UnityTest]
+        public IEnumerator KitchenGardenProvidesDinnerAndAnInterruptedCookKeepsIngredients() {
+            yield return OpenFreshCottage();
+            var lot=PropertyController.Property;
+            var p=HouseholdController.Instance.selectedPony;
+            p.TilePosition=new Vector2Int(16,17);
+            var box=GardenItem("Kitchen box",16,18);
+            var basket=p.life.Market[2];
+            void Garden(string id) {
+                p.QueueActionFirst(box.GetActions(p,false).Single(a=>a.identifier=="briar.garden."+id));
+                for(int j=0;j<6;j++) p.OnTick();
+            }
+            Garden("tomato");
+            Garden("water");
+            lot.GameTime+=91;
+            Assert.IsTrue(Kitchen.Pack(p,2));
+            for(int j=0;j<6;j++) p.OnTick();
+            Assert.AreEqual(0,KitchenGarden.Stage(box));
+            Assert.AreEqual(1,basket.ingredients);
+            Assert.AreEqual(1,p.life.Harvests);
+            Assert.IsFalse(Kitchen.Pack(p,2));
+            p.TilePosition=new Vector2Int(9,9);
+            Assert.IsTrue(Kitchen.Prepare(p,2));
+            p.OnTick();p.OnTick();
+            var cook=(Kitchen.Cook)p.currentAction;
+            Assert.AreEqual(2,cook.Minutes);
+            var save=p.GetGamePonyData().actionQueue.Single();
+            p.CancelAction(cook);
+            p.OnTick();
+            Assert.AreEqual(1,basket.ingredients);
+            Assert.IsEmpty(cook.target.users);
+            var resume=(Kitchen.Cook)ActionManager.LoadFromData(p,save,lot);
+            p.QueueActionFirst(resume);
+            for(int j=2;j<resume.Duration;j++) p.OnTick();
+            Assert.AreEqual(0,basket.ingredients);
+            Assert.AreEqual(2,basket.portions);
+            Assert.IsFalse(Kitchen.Prepare(p,2));
+            Assert.IsEmpty(p.queuedActions);
+            p.needs.SetAll(.1f);
+            Assert.IsTrue(Care.Help(p,0));
+            for(int j=0;j<7;j++) p.OnTick();
+            Assert.AreEqual(1,basket.portions);
+            Assert.Greater(p.needs.Hunger,.5f);
+            Assert.Greater(p.needs.Energy,.2f);
+        }
+
+        [UnityTest]
+        public IEnumerator SharingSoupRequiresTwoServingsAndAFriendWhoCanJoin() {
+            yield return OpenFreshCottage();
+            var lot=PropertyController.Property;
+            var p=HouseholdController.Instance.selectedPony;
+            var q=lot.ponies.Values.First(other=>other!=p);
+            p.TilePosition=new Vector2Int(6,6);
+            q.TilePosition=new Vector2Int(8,6);
+            p.needs.SetAll(.26f);q.needs.SetAll(.22f);
+            var basket=p.life.Market[1];
+            basket.portions=1;
+            Assert.IsFalse(Kitchen.Invite(p,1));
+            basket.portions=2;
+            Assert.IsTrue(Kitchen.Invite(p,1));
+            p.OnTick();
+            p.CancelAction(p.currentAction);
+            p.OnTick();
+            Assert.AreEqual(2,basket.portions);
+            Assert.IsTrue(Kitchen.Invite(p,1));
+            for(int j=0;j<7;j++) p.OnTick();
+            Assert.AreEqual(0,basket.portions);
+            Assert.Greater(q.needs.Hunger,.8f);
+            Assert.Greater(p.needs.Comfort,.5f);
+            Assert.Greater(p.friends.Score(q),10);
+            Assert.Greater(q.friends.Score(p),10);
+            Assert.IsFalse(Kitchen.Invite(p,1));
+        }
+
+        [UnityTest]
+        public IEnumerator TwoShoppersCannotSpendTheSameLastCoins() {
+            yield return OpenFreshCottage();
+            var lot=PropertyController.Property;
+            var p=HouseholdController.Instance.selectedPony;
+            var q=lot.ponies.Values.First(other=>other!=p);
+            var wallet=Controllers.Singletons.MoneyController.Instance;
+            wallet.ChangeFunds(Market.Cost(p,0)-wallet.Funds);
+            p.TilePosition=new Vector2Int(20,0);
+            q.TilePosition=new Vector2Int(19,0);
+            Assert.IsTrue(Market.Queue(p,0,Errand.Shop));
+            Assert.IsTrue(Market.Queue(q,0,Errand.Shop));
+            for(int i=0;i<5;i++) {p.OnTick();q.OnTick();}
+            Assert.AreEqual(0,wallet.Funds);
+            Assert.AreEqual(1,p.life.Market[0].ingredients);
+            Assert.AreEqual(0,q.life.Market[0].ingredients);
+            Assert.IsEmpty(q.queuedActions);
+            Assert.IsFalse(Market.Queue(q,0,Errand.Shop));
+        }
+
+        [UnityTest]
+        public IEnumerator OlderHomesAndDamagedBasketCountsRecoverWithoutSharingState() {
+            yield return OpenFreshCottage();
+            var p=HouseholdController.Instance.selectedPony;
+            p.life.Load(new LifeRecord {nature=1,stars=6,market=null});
+            Assert.AreEqual(6,p.life.Stars);
+            Assert.AreEqual(Temperament.Gardener,p.life.Nature);
+            Assert.AreEqual(0,p.life.Market[2].rank);
+            p.life.Load(new LifeRecord {market=new MarketRecord {
+                autoStall=20,stalls=new[]{new StallRecord{affinity=999,portions=-4,rank=19,ingredients=300},null}
+            }});
+            Assert.AreEqual(100,p.life.Market[0].affinity);
+            Assert.AreEqual(0,p.life.Market[0].portions);
+            Assert.AreEqual(2,p.life.Market[0].rank);
+            Assert.AreEqual(12,p.life.Market[0].ingredients);
+            Assert.AreEqual(0,p.life.Market[1].shifts);
+            Assert.AreEqual(0,p.life.Market[2].portions);
+            var saved=p.life.Save();
+            p.life.Market[2].portions=2;
+            Assert.AreEqual(0,saved.market[2].portions);
+        }
+
         private static void CheckWall(Wall wall, Vector3 size) {
             var mesh = wall.meshFilter.sharedMesh;
             Assert.IsNotNull(mesh);

@@ -78,7 +78,7 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
         holder.position = new Vector3(
             Mathf.Clamp(cameraPosition.x, 0f, property.TerrainWidth),
             cameraPosition.y,
-            Mathf.Clamp(cameraPosition.z, 0f, property.TerrainHeight)
+            Mathf.Clamp(cameraPosition.z, Briar.Market.Present(property) ? -6f : 0f, property.TerrainHeight)
         );
 
         // Scrolling

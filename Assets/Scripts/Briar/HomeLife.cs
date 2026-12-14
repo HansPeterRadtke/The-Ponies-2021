@@ -13,7 +13,12 @@ namespace Briar {
     public sealed class LifeRecord {
         public int nature, palette, accessory, day, wishes, stars, lastClaim, streak, harvests;
         public bool tend;
-        public LifeRecord Snapshot() => (LifeRecord)MemberwiseClone();
+        public MarketRecord market=new MarketRecord();
+        public LifeRecord Snapshot() {
+            var copy=(LifeRecord)MemberwiseClone();
+            copy.market=market?.Copy()??new MarketRecord();
+            return copy;
+        }
     }
 
     // One record per resident. Changes of outfit or temperament never reset today's wishes.
@@ -50,6 +55,8 @@ namespace Briar {
         public int Accessory => record.accessory;
         public bool AutoTend { get=>record.tend; set=>record.tend=value; }
         public int Harvests => record.harvests;
+        public MarketRecord Market => record.market;
+        internal long tryAfter;
         public int Stars => record.stars;
         public int Streak => record.lastClaim>=Day-1 ? record.streak : 0;
         private static int Day => 1+(int)(PropertyController.Property.GameTime/1440);
@@ -159,7 +166,11 @@ namespace Briar {
             actor.friends.Say(advice);
             return false;
         }
-        public static bool Help(Pony actor,int index) => index>=0 && index<8 && Request(actor,Choices[index],Advice[index]);
+        public static bool Help(Pony actor,int index) {
+            if(index==0 && !actor.HoofSlot.SlotObject && Kitchen.FirstMeal(actor)>=0)
+                return Kitchen.Serve(actor,Kitchen.FirstMeal(actor));
+            return index>=0 && index<8 && Request(actor,Choices[index],Advice[index]);
+        }
         public static bool Wish(Pony actor,int index) {
             if(index==0) return Help(actor,5);
             if(index==1) return Lessons.Queue(actor,actor.skills.Focus,Session.Study);

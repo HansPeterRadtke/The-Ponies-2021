@@ -71,6 +71,14 @@ namespace Briar {
             return results;
         }
 
+        private float pitch=1;
+        internal void InitHost(int n) {
+            speech=Soundscape.Channel(gameObject,36);
+            effect=Soundscape.Channel(gameObject,96);
+            bank=Load(n==1?0:1);
+            pitch=n==0?1.14f:n==1?.91f:.81f;
+            for(int i=0;i<last.Length;i++) last[i]=-1;
+        }
         internal void Init(Pony pony) {
             actor=pony;
             speech=Soundscape.Channel(gameObject,32);
@@ -91,11 +99,14 @@ namespace Briar {
             speech.clip=take.clip;
             voiceLevel=speech.volume=level;
             speech.mute=false;
-            speech.pitch=(.978f+.044f*(float)random.NextDouble())*(!preview && Time.timeScale>1?1.06f:1);
+            speech.pitch=pitch*(.978f+.044f*(float)random.NextDouble())*(!preview && Time.timeScale>1?1.06f:1);
             speech.Play();
             LinesSpoken++;
         }
 
+        internal void Counter(bool reply) {
+            if(!Talking) Say(reply?Line.Answer:Line.Hello,.67f);
+        }
         public bool Greet() {
             if(!actor || actor.friends.speaking!=null || current=="singleBedSleep" || bank==null) return false;
             Say(Line.Hello,.81f,true);
@@ -128,7 +139,7 @@ namespace Briar {
         }
 
         internal void Perform(string action,bool contact) {
-            var talk=actor.friends.speaking;
+            var talk=actor?actor.friends.speaking:null;
             bool paused=Time.timeScale<=0;
             if(talk!=conversation) {
                 if(conversation!=null && conversation.canceled && !audition) { speech.Stop(); held=false; }
@@ -156,6 +167,7 @@ namespace Briar {
                 }
                 if(action!=null && lesson!=null && lesson.Mode!=Session.Study && lesson.Subject==Skill.Charisma && !Talking)
                     Say(Line.Hello,.53f);
+                if(action?.StartsWith("briar.cook.")==true) Play(Soundscape.Sound.Rustle,.42f);
                 if(action=="briar.garden.water") Play(Soundscape.Sound.Splash,.37f);
                 else if(action=="briar.apple" || action=="briar.harvest" || action?.StartsWith("briar.garden.")==true)
                     Play(Soundscape.Sound.Rustle,.52f);
@@ -175,7 +187,7 @@ namespace Briar {
             }
             var cam=Camera.main;
             if(cam) {
-                var pos=cam.WorldToViewportPoint(actor.model.position+Vector3.up*.71f);
+                var pos=cam.WorldToViewportPoint((actor?actor.model.position:transform.position)+Vector3.up*.71f);
                 float pan=Mathf.Clamp((pos.x-.5f)*1.5f,-.76f,.76f);
                 speech.panStereo=pan;
                 effect.panStereo=pan;

@@ -30,6 +30,7 @@ namespace Briar {
                 int clusters=Mathf.FloorToInt(span/3f);
                 for(int i=0;i<clusters;i++) {
                     var p=origin+q*V(-span*.5f+1.5f+3*i,0,3.54f);
+                    if(side==2 && Market.Present(lot) && p.x>=10 && p.x<=31) continue;
                     var hedge=Part(root,"Wild roses",p,Hedge);
                     hedge.localRotation=q;
                     if((i+side)%3==0 || i%5==1) {
