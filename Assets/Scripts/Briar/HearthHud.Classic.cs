@@ -29,8 +29,17 @@ namespace Briar {
         private int cameraSize,cameraQuality;
         private Vector2 customCaptureSize;
         private Text classicTipText,needTitle,needText,personalityText,relationshipText,jobText,houseText,familyFriends;
+        private RectTransform relationshipInfo;
+        private Text relationshipDetails,pausedLabel;
+        private Pony relationshipSource,relationshipTarget,trendActor;
+        private long trendTick=-1;
+        private readonly Image[] classicViewIcons=new Image[6],needFalls=new Image[8],needRises=new Image[8];
+        private readonly ClassicHint[] relationshipHints=new ClassicHint[4];
+        private readonly float[] previousNeeds=new float[8];
+        private readonly int[] needDirections=new int[8];
         private readonly RectTransform[] classicPages=new RectTransform[5];
-        private readonly Button[] classicTabs=new Button[5],classicModes=new Button[5];
+        private readonly Button[] classicTabs=new Button[5],classicModes=new Button[5],classicZoom=new Button[2];
+        private readonly Image[] classicZoomIcons=new Image[2];
         private readonly Image[] classicModeIcons=new Image[5],classicTabIcons=new Image[5];
         private readonly Image[,] classicSummary=new Image[4,10];
         private readonly Image[,] classicSkills=new Image[6,10];
@@ -56,6 +65,7 @@ namespace Briar {
         public bool ClassicLiveVisible => ModeController.Instance.CurrentMode==HudPanel.Live && Actor && !classicCollapsed;
         public void OpenClassicTab(int tab) {
             if(tab<0 || tab>=classicPages.Length || !Actor) return;
+            CloseClassicInfo();
             if(ModeController.Instance.CurrentMode!=HudPanel.Live) hud.ActivatePanel((int)HudPanel.Live);
             classicCollapsed=false;classicPage=tab;
             foreach(var p in classicPages) if(p) p.gameObject.SetActive(p==classicPages[tab]);
@@ -265,12 +275,14 @@ namespace Briar {
             }
             var upper=TinyIcon("Second floor",9,3,0,20,13,null,"Second floor unavailable on this lot");upper.interactable=false;
             var lower=TinyIcon("First floor",10,3,14,20,13,()=>{},"First floor");
-            TinyIcon("Roof view",11,28,-1,22,18,()=>GetComponent<Landscape>().ShowRoofs(!GetComponent<Landscape>().RoofsVisible),"Roof view");
-            TinyIcon("Walls up",12,52,3,22,18,()=>SetClassicWalls(WallVisibility.Full),"Walls up - Home");
+            var roof=TinyIcon("Roof view",11,28,-1,22,18,()=>GetComponent<Landscape>().ShowRoofs(!GetComponent<Landscape>().RoofsVisible),"Roof view");
+            var full=TinyIcon("Walls up",12,52,3,22,18,()=>SetClassicWalls(WallVisibility.Full),"Walls up - Home");
             walls=TinyIcon("Cutaway",13,77,9,22,18,()=>SetClassicWalls(WallVisibility.Partially),"Walls cutaway");
-            TinyIcon("Walls down",14,102,17,22,17,()=>SetClassicWalls(WallVisibility.Low),"Walls down - End");
-            Round(strip,"Zoom in",5,25,24,27,()=>hud.Zoom(1),"Zoom in - +",out _);
-            Round(strip,"Zoom out",6,25,70,27,()=>hud.Zoom(-1),"Zoom out - -",out _);
+            var down=TinyIcon("Walls down",14,102,17,22,17,()=>SetClassicWalls(WallVisibility.Low),"Walls down - End");
+            Button[] views={upper,lower,roof,full,walls,down};
+            for(int i=0;i<views.Length;i++)classicViewIcons[i]=views[i].transform.Find("Symbol").GetComponent<Image>();
+            classicZoom[0]=Round(strip,"Zoom in",5,25,24,27,()=>hud.Zoom(1),"Zoom in - +",out classicZoomIcons[0]);
+            classicZoom[1]=Round(strip,"Zoom out",6,25,70,27,()=>hud.Zoom(-1),"Zoom out - -",out classicZoomIcons[1]);
             Round(strip,"Rotate left",7,2,47,27,()=>hud.Rotate(false),"Rotate left - ,",out _);
             Round(strip,"Rotate right",8,48,47,27,()=>hud.Rotate(true),"Rotate right - .",out _);
             clock=CT(strip,"",82,31,104,19,11,ClassicGreen,TextAnchor.MiddleCenter);clock.name="Household clock";
@@ -299,7 +311,11 @@ namespace Briar {
                 heads[i]=Picture(faces[i].transform,3,1,38);
                 var pointer=faces[i].gameObject.AddComponent<ClassicPortraitAction>();pointer.owner=this;pointer.index=i;
             }
-            CreateClassicTabs();CreateClassicNeedInfo();
+            CreateClassicTabs();CreateClassicNeedInfo();CreateClassicRelationshipInfo();
+            pausedLabel=CT(canvas,"Paused",0,0,320,96,64,Color.red,TextAnchor.MiddleCenter);
+            pausedLabel.name="Paused indicator";
+            pausedLabel.rectTransform.anchorMin=pausedLabel.rectTransform.anchorMax=pausedLabel.rectTransform.pivot=new Vector2(.5f,1);
+            pausedLabel.gameObject.SetActive(false);
             classicTip=Box(canvas,"Control tooltip",0,0,160,27);var paper=classicTip.gameObject.AddComponent<Image>();paper.color=ClassicNavy;OrchardUI.Frame(paper);paper.raycastTarget=false;
             classicTipText=CT(classicTip,"",5,0,270,27,12,ClassicWhite);classicTip.gameObject.SetActive(false);
         }
@@ -348,6 +364,8 @@ namespace Briar {
                 CT(cell.transform,Care.Names[i],0,-1,90,13,10,null,TextAnchor.MiddleCenter);
                 Chip(cell.transform,"Need well",14,13,64,5,0x30306b);
                 bars[i]=Chip(cell.transform,"Value",14,13,64,5,0x00cd37);
+                needFalls[i]=NeedTrend(cell.transform,"Need falling",false,4);
+                needRises[i]=NeedTrend(cell.transform,"Need rising",true,81);
             }
             var persona=classicPages[1];CT(persona,"Personality",3,1,190,19,14);
             personalityText=CT(persona,"",5,22,188,51,10);
@@ -357,13 +375,15 @@ namespace Briar {
             var relations=classicPages[2];CT(relations,"Relationships",3,1,190,20,14);
             for(int i=0;i<4;i++) {
                 int n=i;float x3=6+47*i;
-                var target=CB(relations,"Relationship "+i,null,x3,24,43,49,()=>OpenClassicRelationship(n));
+                var target=CB(relations,"Relationship "+i,null,x3,24,43,49,()=>OpenClassicRelationship(n),"Relationship");
+                relationshipHints[i]=target.GetComponent<ClassicHint>();
                 relationshipHeads[i]=Picture(target.transform,3,1,36);
                 relationshipBars[i]=Chip(target.transform,"Relationship score",3,42,37,4,0x00cd37);
-                relationshipNames[i]=CT(relations,"",x3,74,43,17,9,null,TextAnchor.MiddleCenter);
+                relationshipNames[i]=CT(relations,"",x3,74,43,17,10,null,TextAnchor.MiddleCenter);
+                relationshipNames[i].name="Relationship points "+i;
             }
             relationshipText=CT(relations,"",4,22,190,56,11);relationshipText.gameObject.SetActive(false);
-            var job=classicPages[3];CT(job,"Job",3,1,88,18,14);jobText=CT(job,"",4,22,78,68,10);
+            var job=classicPages[3];CT(job,"Job",3,1,88,18,14);jobText=CT(job,"",4,22,78,68,10);jobText.name="Employment details";
             CT(job,"Skills",86,2,111,17,12);
             for(int i=0;i<6;i++) {
                 int n=i;var skill=CB(job,i==0?"Study book":"Study "+Academy.Titles[i],null,84,21+i*12,113,12,()=>{Actor.skills.Focus=(Skill)n;desk.Toggle();},Academy.Titles[i]+" — lessons, school and work");
@@ -380,7 +400,11 @@ namespace Briar {
         }
         private void OpenClassicRelationship(int index) {
             var others=PropertyController.Property.ponies.Values.Where(p=>p&&p!=Actor).Take(4).ToArray();
-            if(index<others.Length) {Center();Actor.friends.Say(others[index].ponyName+"   "+Actor.friends.Status(others[index])+"   "+Actor.friends.Score(others[index]));}
+            if(index<0 || index>=others.Length)return;
+            CloseClassicInfo();CloseBook();CloseMarket(true);desk.Close();
+            relationshipSource=Actor;relationshipTarget=others[index];
+            UpdateRelationshipInfo();
+            relationshipInfo.gameObject.SetActive(true);relationshipInfo.SetAsLastSibling();
         }
         private void CreateClassicNeedInfo() {
             needInfo=Box(canvas,"Need information",0,0,300,184);needInfo.anchorMin=needInfo.anchorMax=needInfo.pivot=new Vector2(.5f,.5f);
@@ -391,8 +415,87 @@ namespace Briar {
             needInfo.gameObject.SetActive(false);
         }
         private void ShowNeedInfo(int need) {
-            needTitle.text=Care.Names[need];needText.text=NeedAdvice[need];needInfo.gameObject.SetActive(true);needInfo.SetAsLastSibling();
+            CloseClassicInfo();needTitle.text=Care.Names[need];needText.text=NeedAdvice[need];needInfo.gameObject.SetActive(true);needInfo.SetAsLastSibling();
         }
+
+        private static string SignedPoints(int score) => score.ToString("+0;-0;0",System.Globalization.CultureInfo.InvariantCulture);
+
+        private void CreateClassicRelationshipInfo() {
+            relationshipInfo=Box(canvas,"Relationship information",0,0,300,184);
+            relationshipInfo.anchorMin=relationshipInfo.anchorMax=relationshipInfo.pivot=new Vector2(.5f,.5f);
+            var paper=relationshipInfo.gameObject.AddComponent<Image>();paper.sprite=ClassicFrame;paper.type=Image.Type.Sliced;paper.raycastTarget=true;
+            relationshipInfo.gameObject.AddComponent<ClassicHudPointer>();
+            CT(relationshipInfo,"Relationships",15,9,270,27,18);
+            relationshipDetails=CT(relationshipInfo,"",16,42,268,98,13);
+            CB(relationshipInfo,"Close relationship information","OK",112,148,76,25,()=>relationshipInfo.gameObject.SetActive(false));
+            relationshipInfo.gameObject.SetActive(false);
+        }
+
+        private void UpdateRelationshipInfo() {
+            if(!relationshipSource || !relationshipTarget)return;
+            relationshipDetails.text=relationshipTarget.ponyName+"\nFrom "+relationshipSource.ponyName+"'s point of view:\n"+
+                relationshipSource.friends.Status(relationshipTarget)+"\n"+
+                SignedPoints(relationshipSource.friends.Score(relationshipTarget))+" relationship points";
+        }
+
+        private void CloseClassicInfo() {
+            if(needInfo)needInfo.gameObject.SetActive(false);
+            if(relationshipInfo)relationshipInfo.gameObject.SetActive(false);
+        }
+
+        private static string ClassicEmployment(Pony actor) {
+            var market=actor.life.Market;
+            int stall=actor.currentAction is Market.Visit visit && !visit.canceled && visit.Kind==Errand.Shift ?
+                visit.Stall : market.autoStall-1;
+            if(stall>=0 && stall<3) {
+                var job=market[stall];
+                return Market.Jobs[stall]+"\n"+Market.Grades[Mathf.Clamp(job.rank,0,2)]+"\n§"+
+                    Market.Wage(actor,stall)+" / shift\n"+job.shifts+" shifts";
+            }
+            int shifts=market.stalls.Sum(record=>record.shifts);
+            if(shifts>0 || market.pay>0)
+                return "Market work\n"+shifts+" shifts\n§"+market.pay.ToString("N0",System.Globalization.CultureInfo.InvariantCulture)+" earned";
+            var chosen=actor.skills.Focus;
+            return actor.skills[chosen].Passed ?
+                "Qualified\n"+actor.skills.Title(chosen)+"\n§"+actor.skills.Pay(chosen)+" / job" :
+                "No job\n"+actor.skills.Credits+" school credits";
+        }
+
+        private Image NeedTrend(Transform parent,string name,bool rising,float x) {
+            int key=rising?111:110;
+            if(!classicGlyphs.TryGetValue(key,out var sprite) || !sprite) {
+                const int width=6,height=7;
+                var texture=new Texture2D(width,height,TextureFormat.RGBA32,false) {filterMode=FilterMode.Point};
+                var pixels=new Color32[width*height];
+                for(int y=0;y<height;y++)for(int px=0;px<width;px++)
+                    if((rising?px:width-1-px)<=width-1-Mathf.Abs(y-3)*2)pixels[y*width+px]=Color.white;
+                texture.SetPixels32(pixels);texture.Apply(false,true);
+                sprite=Sprite.Create(texture,new Rect(0,0,width,height),new Vector2(.5f,.5f),100);
+                classicGlyphs[key]=sprite;
+            }
+            var marker=Box(parent,name,x,12,6,7).gameObject.AddComponent<Image>();
+            marker.sprite=sprite;marker.color=rising?ClassicGreen:ClassicRed;marker.raycastTarget=false;marker.enabled=false;
+            return marker;
+        }
+
+        private void UpdateNeedTrends(Pony actor,bool paused) {
+            long tick=PropertyController.Property.GameTime;
+            // Paused edits become the new baseline, never a later simulated gain.
+            bool reset=paused || actor!=trendActor || tick<trendTick;
+            if(reset || tick!=trendTick) {
+                for(int i=0;i<8;i++) {
+                    float value=Care.Value(actor,i),change=value-previousNeeds[i];
+                    needDirections[i]=reset?0:change>.00001f?1:change<-.00001f?-1:0;
+                    previousNeeds[i]=value;
+                }
+                trendActor=actor;trendTick=tick;
+            }
+            for(int i=0;i<8;i++) {
+                needFalls[i].enabled=!paused && needDirections[i]<0;
+                needRises[i].enabled=!paused && needDirections[i]>0;
+            }
+        }
+
         private void MakeClassicCareBook() {
             careBook=Box(journal,"Care actions",0,190,572,475);
             T(careBook,"Help with a need",22,0,528,40,24,Cream);
@@ -490,10 +593,23 @@ namespace Briar {
         private void RefreshClassic() {
             if(!strip)return;
             var mode=ModeController.Instance.CurrentMode;
+            var time=TimeController.Instance;bool paused=time.IsPaused();
+            bool roofs=GetComponent<Landscape>().RoofsVisible;
+            var wallMode=WallVisibilityController.Instance.wallVisibility;
+            var camera=CameraController.Instance;
+            classicZoom[0].interactable=camera.CanZoomIn;classicZoom[1].interactable=camera.CanZoomOut;
+            for(int i=0;i<2;i++)classicZoomIcons[i].color=classicZoom[i].interactable?ClassicWhite:new Color32(90,90,90,255);
+            classicViewIcons[0].color=new Color32(90,90,90,255);
+            classicViewIcons[1].color=ClassicAqua;
+            classicViewIcons[2].color=roofs?ClassicAqua:ClassicEdge;
+            classicViewIcons[3].color=!roofs && wallMode==WallVisibility.Full?ClassicAqua:ClassicEdge;
+            classicViewIcons[4].color=!roofs && wallMode==WallVisibility.Partially?ClassicAqua:ClassicEdge;
+            classicViewIcons[5].color=!roofs && wallMode==WallVisibility.Low?ClassicAqua:ClassicEdge;
+            pausedLabel.gameObject.SetActive(mode==HudPanel.Live && Actor && paused && !Photo);
             HudPanel[] modeValues={HudPanel.Live,HudPanel.Buy,HudPanel.Build,HudPanel.Camera,HudPanel.Options};
             for(int i=0;i<5;i++)classicModeIcons[i].color=mode==modeValues[i]?ClassicAqua:ClassicWhite;
             classicModes[0].interactable=Actor && !ModeController.Instance.liveModeButton.Locked;
-            cash.text=MoneyController.Instance.UseFunds?"$"+MoneyController.Instance.Funds.ToString("N0",System.Globalization.CultureInfo.InvariantCulture):"";
+            cash.text=MoneyController.Instance.UseFunds?"§"+MoneyController.Instance.Funds.ToString("N0",System.Globalization.CultureInfo.InvariantCulture):"";
             if(!Actor) {clock.text="";return;}
             for(int i=0;i<5;i++)classicTabIcons[i].color=i==classicPage?ClassicAqua:ClassicWhite;
             var a=Actor;var others=PropertyController.Property.ponies.Values.Where(p=>p&&p!=a).ToArray();
@@ -505,18 +621,26 @@ namespace Briar {
             personalityText.text=HomeLife.Names[(int)a.life.Nature]+"\n"+HomeLife.Descriptions[(int)a.life.Nature];
             for(int i=0;i<4;i++) {
                 bool exists=i<others.Length;relationshipHeads[i].transform.parent.gameObject.SetActive(exists);relationshipNames[i].gameObject.SetActive(exists);
-                if(!exists)continue;var p=others[i];Portrait(relationshipHeads[i],p);relationshipNames[i].text=p.ponyName;
-                int bond=a.friends.Score(p);relationshipBars[i].color=bond<0?ClassicRed:ClassicGreen;
+                if(!exists)continue;var p=others[i];Portrait(relationshipHeads[i],p);
+                int bond=a.friends.Score(p);
+                relationshipNames[i].text=SignedPoints(bond);relationshipNames[i].color=bond<0?ClassicRed:ClassicGreen;
+                relationshipHints[i].caption=p.ponyName+" - "+a.friends.Status(p);
+                relationshipBars[i].color=bond<0?ClassicRed:ClassicGreen;
                 relationshipBars[i].rectTransform.sizeDelta=new Vector2(37*Mathf.Abs(bond)/100f,4);
             }
             relationshipText.gameObject.SetActive(others.Length==0);relationshipText.text="No other household members.";
-            var chosen=a.skills.Focus;var course=a.skills[chosen];
-            jobText.text=course.Passed?a.skills.Title(chosen)+"\n"+chosen+"\n$"+a.skills.Pay(chosen)+" per job":"No job\n"+a.skills.Credits+" school credits";
+            jobText.text=ClassicEmployment(a);
+            if(relationshipInfo.gameObject.activeSelf) {
+                if(relationshipSource!=a || !relationshipTarget)relationshipInfo.gameObject.SetActive(false);
+                else UpdateRelationshipInfo();
+            }
+            UpdateNeedTrends(a,paused);
             for(int i=0;i<6;i++)for(int k=0;k<10;k++)classicSkills[i,k].color=k<a.skills.Level((Skill)i)?ClassicAqua:new Color32(37,37,101,255);
             houseText.text=PropertyController.Property.propertyName+"\n"+sky.Forecast;
             for(int i=0;i<faces.Length;i++)if(members[i])faces[i].image.color=members[i]==a?ClassicAqua:Color.white;
-            var time=TimeController.Instance;int speed=time.GetCurrentSpeed().GetIndex();
-            for(int i=0;i<speeds.Length;i++)classicSpeedIcons[i].color=i==speed?(i==0?ClassicRed:ClassicGreen):ClassicEdge;
+            int speed=time.GetCurrentSpeed().GetIndex();
+            bool blink=(Mathf.FloorToInt(Time.unscaledTime*2f)&1)==0;
+            for(int i=0;i<speeds.Length;i++)classicSpeedIcons[i].color=i==speed?(i==0?(blink?ClassicRed:ClassicEdge):ClassicGreen):ClassicEdge;
             int minute=(int)(PropertyController.Property.GameTime%1440),hour=minute/60;
             clock.text=Controllers.Global.SettingsController.Instance.twelveHourClock.Value?
                 (hour<12?"AM ":"PM ")+(hour%12==0?12:hour%12)+":"+(minute%60).ToString("00"):
@@ -529,6 +653,11 @@ namespace Briar {
             classicLive.gameObject.SetActive(ClassicLiveVisible);
             journal.localScale=Vector3.one*Mathf.Clamp((canvas.rect.height-97-basePanel.sizeDelta.y)/675,.48f,1);
             if(needInfo)needInfo.localScale=Vector3.one*Mathf.Max(.8f,ClassicScale);
+            if(relationshipInfo)relationshipInfo.localScale=Vector3.one*Mathf.Max(.8f,ClassicScale);
+            if(pausedLabel) {
+                pausedLabel.rectTransform.localScale=Vector3.one*ClassicScale;
+                pausedLabel.rectTransform.anchoredPosition=Vector2.zero;
+            }
             RefreshClassic();
         }
     }

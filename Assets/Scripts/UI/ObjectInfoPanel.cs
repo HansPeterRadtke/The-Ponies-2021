@@ -31,7 +31,7 @@ public class ObjectInfoPanel : MonoBehaviour {
             PlaceholderHud.Label(previewImage, wall ? "Drag\nBuild wall\n\nShift + drag\nBuild room\n\nCtrl + drag\nRemove" : "");
             if (wall) descriptionText.text = "Drag across the ground to place walls. The price is per section.";
         }
-        priceText.text = "$" + catalogItem.price;
+        priceText.text = "§" + catalogItem.price;
         UpdateNotes();
         PlaceSkinButtons();
         SetSelectedSkin(0);

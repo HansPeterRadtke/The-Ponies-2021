@@ -21,7 +21,8 @@ namespace Briar {
             if (!Cache.TryGetValue(key, out var mesh) || !mesh) {
                 var sculpt = new Carve { figure=pony };
                 draw(sculpt);
-                mesh = new Mesh { name = key };
+                mesh = new Mesh { name = key,
+                    indexFormat=sculpt.vertices.Count>65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
                 mesh.SetVertices(sculpt.vertices);
                 mesh.SetColors(sculpt.colors);
                 mesh.SetTriangles(sculpt.triangles, 0);
@@ -48,6 +49,14 @@ namespace Briar {
             return go.transform;
         }
 
+        // Only callers that own a unique cache key may release it. Shared furnishing
+        // meshes use their permanent keys and are never released with a preview.
+        internal static void ReleaseOwned(string key) {
+            if (!Cache.TryGetValue(key,out var mesh)) return;
+            Cache.Remove(key);
+            if(mesh) UnityEngine.Object.Destroy(mesh);
+        }
+
         // A reversed copy of the painted surfaces forms the ink silhouette in
         // the same draw call. Skip facial lines, pupils and other flat details.
         private void AddInk(Mesh mesh) {
@@ -71,6 +80,7 @@ namespace Briar {
                 if(a==0 || b==0 || c==0) continue;
                 triangles.Add(a);triangles.Add(c);triangles.Add(b);
             }
+            if(vertices.Count>65535)mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetNormals(normals);

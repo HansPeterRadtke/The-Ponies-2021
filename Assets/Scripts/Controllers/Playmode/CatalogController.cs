@@ -229,7 +229,7 @@ public class CatalogController : SingletonMonoBehaviour<CatalogController> {
                 preview.rectTransform.anchorMax = Vector2.one;
                 preview.rectTransform.offsetMin = new Vector2(2, 2);
                 preview.rectTransform.offsetMax = new Vector2(-2, -2);
-                ClassicCatalogView.Tip(button, item.name + "  $" + item.price);
+                ClassicCatalogView.Tip(button, item.name + "  §" + item.price);
                 if (item is WallPreset) {
                     preview.enabled = false;
                     var symbol = ClassicCatalogView.Box(button.transform, "Wall", 5, 5, 32, 32).gameObject.AddComponent<Image>();
@@ -240,7 +240,7 @@ public class CatalogController : SingletonMonoBehaviour<CatalogController> {
             } else if (item is WallPreset && HUDController.Instance.labelPlaceholderControls) {
                 preview.enabled = false;
                 PlaceholderHud.Style(button);
-                PlaceholderHud.Label(button, item.name + "\n$" + item.price);
+                PlaceholderHud.Label(button, item.name + "\n§" + item.price);
             } else preview.texture = item.GetPreviewTextures()[0];
             button.onClick.AddListener(() => OnCatalogItemClicked(button, item));
             catalogItemButtons.Add(button);

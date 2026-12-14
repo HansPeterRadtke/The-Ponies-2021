@@ -15,7 +15,7 @@ The upstream project describes the following omissions from the public release.
 # Building
 Use **Unity 6.7 LTS (6000.7.0f1)** with Windows x86-64 build support. Keep the built-in render pipeline and the project's existing input settings.
 
-Open `Assets/_Scenes/LoadScreen.unity` and press Play. Select **Play Briar Cottage** to enter lot zero with Sorrel and Clover. Choose **Create at Willow House** or **Create at Maple Lodge** to design a household. The four empty building plots have no household. If a save already exists, the menu shows the saved property name instead.
+Open `Assets/_Scenes/LoadScreen.unity` and press Play. The game opens directly to the **Neighborhood**. Point at a house to see its address, saved household, portraits and funds, and to reveal its interior. Click Briar Cottage to enter lot zero with Sorrel and Clover. The **Select or Create Family** control at the top opens the six-row family list. Willow House and Maple Lodge keep their existing household creator when those addresses have no save. The four empty building plots remain directly accessible on the map.
 
 For a Windows development build, choose **Build > Build Windows64**. For a standalone release build, run this from the project root in PowerShell with the editor closed.
 
@@ -36,9 +36,9 @@ A new Briar Cottage opens in Live mode with a kitchen, dining table, sitting are
 - In **Buy**, pick a category and a thumbnail. Rotate the held object with **<** or **>** (the comma and period keys). Hold left Shift to place more than one. Select an existing item to move it or use Delete to sell it. Beds are under Seating. Baths and toilets are under Plumbing.
 - In **Build**, select **Walls**, then **Wall $20**. Drag across the ground to place a wall. Hold left Shift while dragging to enclose a room or left Ctrl to remove walls. The wall view cycles through **Cut**, **Full** and **Low**. Use **Full** to place a door or window with one clear tile on each side of the wall.
 - In Live mode, use **Space** or **N** to switch ponies, **Enter** to center the view and **P** to pause or resume at the previous speed. My day follows the selected pony and shows the current activity, progress and tips when needs run low.
-- Hold the right mouse button and drag to move the ground with the pointer. The wheel zooms around the pointer. The + and - buttons zoom around the centre of the view. At the edge of a lot the camera stops moving. The pointer switches from the system arrow to small action badges over the lot.
+- Hold the right mouse button and drag to move the ground with the pointer. The wheel zooms around the pointer. The + and - buttons and keys use three zoom stops around the centre of the view, with the unavailable endpoint grayed out. At the edge of a lot the camera stops moving. The pointer switches from the system arrow to small action badges over the lot.
 - Press **<** or **>** (comma or period) to rotate the view a quarter turn when no object is held. The arrow keys pan the camera.
-- Use **Options > Quit lot** to return to the main menu. Choose **Save and return**, **Leave without saving** or **Cancel**. Use **Edit and leave** to change the property name and description before saving. Only **Exit game** on the main menu closes the program.
+- Use **Options > Quit lot** to return to the main menu. Choose **Save and return**, **Leave without saving** or **Cancel**. Use **Edit and leave** to change the property name and description before saving. The neighborhood's exit control asks for confirmation before closing the program.
 - Drag a window edge to resize the game, or double-click its title bar to maximize or restore it. The controls adapt to both the height and width of the window.
 - Under **Build**, select a thumbnail in **Terrain** or **Water**, then drag on clear ground. Hold Ctrl and drag to restore grass. Water blocks walking and furniture placement. The **Hand** tool returns to selecting and moving existing objects.
 - Under **Build > Roof**, drag a rectangle from 2 by 2 to 32 by 32 tiles. Choose slate, clay or the lantern pavilion. Ctrl-click within a roof to remove it. Use the roof icon in the lower-left controls to look inside. **Home** and **End** step through the wall and roof views. **Build > Paint** includes four framed landscapes.
@@ -49,21 +49,23 @@ The 41 catalog objects, six floor finishes and ten wall finishes are defined und
 
 The wall base uses the built-in Unity cube from revision `756bee5` with separate material slots for each side and the edges. The terrain fallback supplies grass when the assigned material has no texture. To use custom control art, turn off **Label Placeholder Controls** on the GameCanvas HUD Controller. The game supports one floor. Stairs and elevation changes are still unavailable.
 
-The pictures in `Assets/Resources/OrchardArt` were generated locally with SD-Turbo, four steps and zero guidance. Orchard and Lilies use seeds 80124 and 56178 at 512 by 512. Glade and Vale use seeds 15333 and 9142 at 704 by 512. Vale also appears in the main menu.
+The pictures in `Assets/Resources/OrchardArt` were generated locally with SD-Turbo, four steps and zero guidance. Orchard and Lilies use seeds 80124 and 56178 at 512 by 512. Glade and Vale use seeds 15333 and 9142 at 704 by 512.
 
 ### Life in the cottage
 
 - Click the other pony in Live mode to start a conversation. Try a joke, a compliment or a disagreement. A falling out opens the option to apologize. Once both ponies count each other as friends, they can confide in one another. Each remembers their own side of the friendship. A busy pony can finish a task before talking.
 - Ponies with low social needs can seek each other out. They can also read for fun or pick an apple when hungry. Furnishings, lighting and mess affect how pleasant the room feels. Hygiene now counts toward mood.
-- Click a ripe apple tree and choose between eating an apple and selling the crop. Each tree produces one harvest a day at 6 AM. The first basket earns $30. Every three sales increase that pony's grower level, up to level five. This is a small source of household income. There is no career schedule yet.
+- Click a ripe apple tree and choose between eating an apple and selling the crop. Each tree produces one harvest a day at 6 AM. The first basket earns $30. Every three sales increase that pony's grower level, up to level five. This is a small source of household income. Market shifts and school commissions are described below.
 - Choose the clock preview in the **House** panel to preview sunset, night and noon, then return to the clock. The preview leaves the simulation clock alone. Try placing a floor lamp beside the bed or lanterns along a path to see their reach.
 - Existing saves can be opened directly. A pony without a recorded friendship or harvest history starts at neutral familiarity and grower level one. Press **Ctrl+S** to save changes.
+
+The three button/key zoom stops preserve the lot's initial framing as the middle view and use factor-two spacing within the existing camera limits. That spacing is a rendering choice; the original manual specifies three levels and disabled endpoints, not Unity camera sizes. Pointer-centered wheel zoom keeps its existing smooth increments and limits.
 
 ### Original retail control layout
 
 The control strip uses the original retail **The Sims (2000)** arrangement: a dark navy base, raised curved mode buttons at the lower left, the camera diamond, clock and speeds, household portraits, the five character panels and two columns of four thin needs bars. The fixed proportions scale uniformly with the window; extra widescreen space continues the plain blue background. The left shell stays present in Live, Buy, Build, Camera and Options. The former upper toolbar and broad text-button dashboard have been removed.
 
-**F1** selects Live or collapses its character panel. **F2** selects Buy and toggles Function/Room sorting when already buying. **F3** selects Build, **F4** Camera and **F5** Options. **Z/X** change catalog pages; **+/-** zoom; **Home/End** raise/lower the wall view. **Space/N** select the next resident, **Enter** centers the selected resident, **P/~** pause and **1/2/3** choose speed. Save with **Ctrl+S**. **A** toggles anti-aliasing and **S** shadows. Options has independent **FX**, **Music** and **Vox** levels; master mute remains **M**. Floor controls remain disabled because this fork supports one floor.
+**F1** selects Live or collapses its character panel. **F2** selects Buy and toggles Function/Room sorting when already buying. **F3** selects Build, **F4** Camera and **F5** Options. **Z/X** change catalog pages; **+/-** zoom; **Home/End** raise/lower the wall view. **Space/N** select the next resident, **Enter** centers the selected resident, **P/~** pause and **1/2/3** choose speed. Save with **Ctrl+S**. **A** toggles anti-aliasing and **S** shadows. Options has independent **FX**, **Music** and **Vox** levels; master mute remains **M**. The second-floor control remains disabled because this fork supports one floor.
 
 The five character panels are Mood, Personality, Relationships, Job and House. Clicking a need opens information without issuing an order. Existing pony-specific activities remain available through their appropriate panels: **House > My day > Care** holds explicit help actions, Personality opens clothes and voice previews, Job opens learning, and House opens the kitchen, market and light/weather previews. The panels display the household's actual data.
 
@@ -72,6 +74,14 @@ In **F4 Camera**, choose a picture size and quality, position the frame over the
 The layout and key assignments were checked against the original Windows manual (control panel and Live mode sections, Buy catalog page 78, Build catalog page 84) and the [retail reference card](https://archive.org/download/sims-manual/Sims_Reference.pdf). The [manual scan](https://manuals.plus/m/38f933b1d670db0ce5e14bd35ee1179420918823ee873fcb4e3808d82dcbbe34.pdf) and a [retail gameplay screenshot](https://4.bp.blogspot.com/-1yUTKkCrtvQ/WSDHdHknkfI/AAAAAAAAkKY/NyM74so_yRQBMa2VclVJ9CXil3-Mmbx6ACLcB/s1600/TheSims.jpg) are visual references. The implementation uses locally drawn interface geometry and the existing pony artwork; it does not bundle screenshots or game files from The Sims.
 
 Doors and windows now retain their lower geometry when their containing wall is lowered. A doorway shows its threshold and lower jambs with an open passage between them; the plain wall slab does not fill the gap. The visible lower portion remains selectable. Raising the wall or picking up the opening restores the complete model and selection bounds.
+
+### Neighborhood and queued actions
+
+The circular family/bulldoze/exit controls, create/delete/move-in icon group and rounded family rows use the original project PNGs from commit `9cf29af631861edb2105079762225702c4139440`, under `Assets/Graphics/UI_Old/Neighborhood`. The text-free inset frame comes from `ec84a73b9d0cd6c6db49ec88f6f568adc5e1b7d4`, `Assets/Graphics/UI_New/CAP/Select_Household/Box_Households.png`. Their PNG bytes and import settings are restored in `Assets/Resources/NeighborhoodClassic`. These are original Pony adaptations of the retail controls. The screen arrangement follows the original Sims manual's neighborhood and family-selection pages; the scene uses this project's current houses and residents.
+
+The opening screen follows the retail neighborhood arrangement: one fixed isometric map, the road loop, circular controls along the top and a six-row family selection screen. All seven existing property IDs and saves remain in place. The miniature houses use their saved floor, wall, roof and furnishing geometry; hovering removes the preview roof without changing the property. Preview geometry is centered within its address and its click target follows its projected bounds, including houses built far across a lot. Private preview meshes are released when leaving the neighborhood, and large floor plans use wide mesh indices. Browsing, selecting and canceling household creation do not write a save. Eviction/deletion and web export remain disabled because this fork has no implementation for them.
+
+The queued actions use compact square target pictures at the top left. The active action has a yellow outline, hovering reveals its description, and clicking still cancels that specific order. Furniture interactions use the actual catalog preview; social interactions use the other resident's portrait. Existing longer saved queues remain visible on additional rows.
 
 ### Voices and the garden
 
@@ -124,7 +134,7 @@ Carried dishes and mixing boards belong to the carrier. When an older save has t
 
 ### Lantern Market and the kitchen
 
-Press **N** in Live mode to frame the three stalls along the south path. Click a visible shopkeeper or counter to open its actions. You can also do this from the lot without pressing **N**. Changing stalls keeps the view in place. Choose **Chat with** and the vendor's name, then let time run until the pony arrives. Press **P** to resume a paused game. Each order sends the selected pony to an open tile at the counter. Leave the space in front of the shop clear. **X** or **Esc** returns the camera to its previous view. **Walk home** also queues a walk back to the cottage floor.
+In Live mode, choose **House > Market** to frame the three stalls along the south path. Click a visible shopkeeper or counter to open its actions. You can also click them directly from the lot without opening the market panel first. Changing stalls keeps the view in place. Choose **Chat with** and the vendor's name, then let time run until the pony arrives. Press **P** to resume a paused game. Each order sends the selected pony to an open tile at the counter. Leave the space in front of the shop clear. Click the panel's **X** button or press **Esc** to return the camera to its previous view. **Walk home** also queues a walk back to the cottage floor.
 
 | Shopkeeper | Trade | Skill | Ingredient | Lunch | Extra benefit |
 | --- | --- | --- | --- | --- | --- |

@@ -14,6 +14,13 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
     private Vector3 previousMouse;
     private bool _dragging;
     private Camera camera;
+    private float standardZoom;
+    private const float ZoomEpsilon = .0001f;
+    private float NearZoom => Mathf.Clamp(standardZoom * .5f, minSize, maxSize);
+    private float MiddleZoom => Mathf.Clamp(standardZoom, minSize, maxSize);
+    private float FarZoom => Mathf.Clamp(standardZoom * 2f, minSize, maxSize);
+    public bool CanZoomIn => camera && camera.orthographicSize > NearZoom + ZoomEpsilon;
+    public bool CanZoomOut => camera && camera.orthographicSize < FarZoom - ZoomEpsilon;
 
     private bool Dragging {
         get { return _dragging; }
@@ -35,6 +42,9 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
             holder.position = new Vector3(8, holder.position.y, 8);
             camera.orthographicSize = 5.85f;
         }
+        // Keep the existing lot framing as the middle stop. Factor-two spacing
+        // is this renderer's choice; no original game camera units are assumed.
+        standardZoom = camera.orthographicSize;
     }
 
     public void Update() {
@@ -109,7 +119,9 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
     // The mouse wheel zooms about the pointer. The HUD buttons zoom about the view centre.
     public void ZoomAt(int direction, Vector2 pixel) {
         var before = Ground(camera, pixel);
-        Zoom(direction);
+        // Preserve the established wheel increments and pointer anchoring.
+        float factor = direction > 0 ? .8f : direction < 0 ? 1.25f : 1f;
+        camera.orthographicSize = Mathf.Clamp(camera.orthographicSize * factor, minSize, maxSize);
         MoveWithinLot(holder.position + (before - Ground(camera, pixel)));
     }
 
@@ -118,15 +130,20 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
         WallVisibilityController.Instance.UpdateWallVisibility();
     }
 
+    // Original +/- controls have three stops. Read the actual current size
+    // because wheel zoom and temporary Market/Routine framing may change it.
     public void Zoom(int zoomDir) {
-        float zoom = 1;
-        if (zoomDir > 0)
-            zoom = .8f;
-        if (zoomDir < 0)
-            zoom = 1.25f;
-
-        camera.orthographicSize *= zoom;
-        camera.orthographicSize = Mathf.Clamp(camera.orthographicSize, minSize, maxSize);
+        if (!camera || zoomDir == 0) return;
+        float size = camera.orthographicSize;
+        if (zoomDir > 0) {
+            if (size > FarZoom + ZoomEpsilon) camera.orthographicSize = FarZoom;
+            else if (size > MiddleZoom + ZoomEpsilon) camera.orthographicSize = MiddleZoom;
+            else if (size > NearZoom + ZoomEpsilon) camera.orthographicSize = NearZoom;
+        } else {
+            if (size < NearZoom - ZoomEpsilon) camera.orthographicSize = NearZoom;
+            else if (size < MiddleZoom - ZoomEpsilon) camera.orthographicSize = MiddleZoom;
+            else if (size < FarZoom - ZoomEpsilon) camera.orthographicSize = FarZoom;
+        }
     }
 
     private Vector3 LevelVector(Vector3 v) {

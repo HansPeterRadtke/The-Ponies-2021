@@ -11,8 +11,8 @@ namespace Briar {
         public const int Willow=101, Maple=102;
         public static bool IsNewAddress(int id) => id==Willow || id==Maple;
         public static string Address(int id) => id==Willow?"Willow House":"Maple Lodge";
-        private static readonly Color32 Ink=OrchardUI.Slate, Deep=OrchardUI.Rail,
-            Tile=OrchardUI.Switch, Cream=OrchardUI.White, Mint=OrchardUI.Sky, Gold=OrchardUI.Amber;
+        private static readonly Color32 Ink=new Color32(0,0,80,255), Deep=new Color32(0,0,80,255),
+            Tile=new Color32(38,54,119,255), Cream=new Color32(235,240,248,255), Mint=new Color32(190,198,215,255), Gold=new Color32(174,184,215,255);
         private static readonly string[] Labels={"Unicorn","Pegasus","Earth pony"};
         private static readonly string[] Keys={"Kind","Coat and mane","Accessory","Temperament"};
         private static readonly int[] Limits={3,6,6,5};
@@ -29,6 +29,8 @@ namespace Briar {
         private readonly Text[] values=new Text[4];
         private int selected,slot;
         private bool updating;
+        internal Action Closed;
+        public bool IsOpen => editor && editor.gameObject.activeInHierarchy;
         private static Font Face => Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         private static RectTransform Box(Transform p,string label,float x,float y,float w,float h) {
             var r=new GameObject(label,typeof(RectTransform)).GetComponent<RectTransform>();
@@ -60,10 +62,10 @@ namespace Briar {
             SkillsDesk.Tint(b,primary?Gold:Tile);
             return b;
         }
-        internal void Install(RectTransform panel,Transform stage) {
+        internal void Install(RectTransform panel,Transform stage,bool addresses=true) {
             garden=stage;
             var loader=new PropertyLoader();
-            for(int i=0;i<2;i++) {
+            for(int i=0;addresses && i<2;i++) {
                 int id=i==0?Willow:Maple;
                 bool saved=loader.PropertyExists(id);
                 string note=i==0?"Art studio and garden":"Workshop and garden";
@@ -80,7 +82,7 @@ namespace Briar {
             editor=Box(panel,"New household",0,0,1,1);
             editor.gameObject.AddComponent<Image>().color=Ink;
             title=Caption(Box(editor,"Home",.04f,.025f,.92f,.075f),"",32,Gold);
-            Caption(Box(editor,"Guide",.05f,.093f,.9f,.041f),"Choose each pony and change their details.",16,Mint,false);
+            Caption(Box(editor,"Guide",.05f,.093f,.9f,.041f),"Choose a household member.",16,Mint,false);
             for(int i=0;i<2;i++) {
                 int n=i;
                 residents[n]=Control(editor,"Choose resident "+i," ",.06f+.45f*i,.152f,.43f,.066f,()=>Select(n));
@@ -112,7 +114,7 @@ namespace Briar {
             Caption(Box(editor,"Notice",.07f,.947f,.86f,.037f),"Each address has its own save.",14,Mint,false);
             Back();
         }
-        private void Begin(int id) {
+        internal void Begin(int id) {
             slot=id;
             names[0]=id==Willow?"Lilac":"Basil";
             names[1]=id==Willow?"Flint":"Dahlia";
@@ -125,9 +127,8 @@ namespace Briar {
         }
         private void Back() {
             editor.gameObject.SetActive(false);
-            Array.Clear(style,0,style.Length);
-            style[0,0]=1;style[1,0]=2;
-            Render(0);Render(1);
+            foreach(var model in models)if(model)model.gameObject.SetActive(false);
+            Closed?.Invoke();
         }
         private void Render(int n) {
             if(models[n]) { models[n].gameObject.SetActive(false);Destroy(models[n].gameObject); }
@@ -161,7 +162,7 @@ namespace Briar {
             values[3].text=HomeLife.Names[style[selected,3]];
             explain.text=HomeLife.Descriptions[style[selected,3]];
             move.interactable=ValidNames(names[0],names[1]);
-            warn.text=move.interactable?"Two beds, a full bathroom and $20,000":"Choose two different names.";
+            warn.text=move.interactable?"Two beds, a full bathroom and §20,000":"Choose two different names.";
         }
         public static bool ValidNames(string a,string b) => !string.IsNullOrWhiteSpace(a) && !string.IsNullOrWhiteSpace(b)
             && !string.Equals(a.Trim(),b.Trim(),StringComparison.OrdinalIgnoreCase);
@@ -190,7 +191,7 @@ namespace Briar {
             GameController.Instance.EnterLot(slot);
         }
         private void Update() {
-            if(!editor || !editor.gameObject.activeSelf) return;
+            if(!IsOpen) return;
             if(Input.GetKeyDown(KeyCode.Escape) && !nameBox.isFocused) Back();
             if(Input.GetKeyDown(KeyCode.Tab)) Select(1-selected);
             for(int i=0;i<2;i++) {

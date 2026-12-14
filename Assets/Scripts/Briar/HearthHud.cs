@@ -212,7 +212,7 @@ namespace Briar {
         private void ToggleBook() { if(Open) CloseBook(); else Show(0); }
         private void Show(int tab) {
             if(!Actor) return;
-            if(needInfo) needInfo.gameObject.SetActive(false);
+            CloseClassicInfo();
             CloseMarket(true);
             desk.Close();page=tab;
             journal.gameObject.SetActive(true);
@@ -239,7 +239,7 @@ namespace Briar {
             screen.blocksRaycasts=screen.interactable=!active;
             if(Actor) Actor.indicator.SetActive(!active);
             if(active) {
-                CloseBook();
+                CloseClassicInfo();CloseBook();
                 desk.Close();
                 photoNote="F9   Save photo      /      F8 or Esc   Back to Live";
                 hideNote=Time.unscaledTime+3;
@@ -356,11 +356,11 @@ namespace Briar {
             LegacyVisible(legacyMenu,false);
             LegacyVisible(legacyPanels,!live && ModeController.Instance.CurrentMode!=HudPanel.Camera);
             Layout();UpdateClassicCamera();
-            if(!live) { CloseBook(); CloseMarket(true); Photography(false); Following=false; if(needInfo)needInfo.gameObject.SetActive(false); return; }
+            if(!live) { CloseBook(); CloseMarket(true); Photography(false); Following=false; CloseClassicInfo(); return; }
             var focus=EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
             if(Application.isFocused && !(focus && focus.GetComponent<InputField>())) {
                 if(Input.GetKeyDown(KeyCode.F8) || (Photo && Input.GetKeyDown(KeyCode.Escape))) Photography(!Photo);
-                else if(Input.GetKeyDown(KeyCode.Escape)) {CloseBook();if(needInfo)needInfo.gameObject.SetActive(false);}
+                else if(Input.GetKeyDown(KeyCode.Escape)) {CloseBook();CloseClassicInfo();}
                 if(Photo && Input.GetKeyDown(KeyCode.F9)) {
                     var path=System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyPictures);
                     if(!string.IsNullOrEmpty(path)) StartCoroutine(SavePhoto(System.IO.Path.Combine(path,"Briar Cottage")));
