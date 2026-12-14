@@ -30,18 +30,18 @@ namespace Briar {
             banner.texture=Resources.Load<Texture2D>("OrchardArt/Vale");
             banner.uvRect = new Rect(0,.35f,1,.405f);
             banner.raycastTarget=false;
-            Box(banner.rectTransform,0,.81f,1,1);
-            Label(panel,"The Ponies",.662f,.792f,60,Cream);
-            Label(panel,"B U I L D   O N   A   L O T",.39f,.456f,14,Mint);
-            Label(panel,"Press M to toggle sound",.045f,.097f,15,Mint);
+            Box(banner.rectTransform,0,.842f,1,1);
+            Label(panel,"The Ponies",.718f,.83f,53,Cream);
+            Label(panel,"B U I L D   O N   A   L O T",.329f,.381f,14,Mint);
+            Label(panel,"Press M to toggle sound",.024f,.072f,15,Mint);
             for (int i=0;i<buttons.Length;i++) {
                 var button = buttons[i];
                 button.transform.SetParent(panel,false);
                 var caption = button.GetComponentInChildren<Text>();
-                if (i==0) Box((RectTransform)button.transform,.115f,.505f,.885f,.646f);
+                if (i==0) Box((RectTransform)button.transform,.085f,.598f,.915f,.707f);
                 else {
-                    float x=.115f+(i-1)%2*.4f, y=.285f-(i-1)/2*.124f;
-                    Box((RectTransform)button.transform,x,y,x+.37f,y+.099f);
+                    float x=.085f+(i-1)%2*.427f, y=.218f-(i-1)/2*.11f;
+                    Box((RectTransform)button.transform,x,y,x+.403f,y+.09f);
                 }
                 UI.PlaceholderHud.Style(button);
                 var colors = button.colors;
@@ -50,7 +50,7 @@ namespace Briar {
                 colors.pressedColor = Mint;
                 button.colors = colors;
                 Box(caption.rectTransform,.05f,.06f,.95f,.94f);
-                Format(caption,i==0?25:18,i==0?Ink:Cream);
+                Format(caption,i==0?21:18,i==0?Ink:Cream);
             }
 
             var camera = Camera.main;
@@ -61,7 +61,8 @@ namespace Briar {
             camera.orthographic=true;
             camera.transform.rotation=Quaternion.Euler(22,0,0);
             stage.LateUpdate();
-            CreateGarden();
+            var garden=CreateGarden();
+            camera.gameObject.AddComponent<TownHomes>().Install(panel,garden);
         }
 
         private static void Box(RectTransform r,float l,float b,float right,float t) {
@@ -94,7 +95,7 @@ namespace Briar {
             transform.position=V(-.36f*view.orthographicSize*view.aspect,1.055f,0)-transform.forward*14;
         }
 
-        private static void CreateGarden() {
+        private static Transform CreateGarden() {
             var garden = new GameObject("Orchard garden").transform;
             Part(garden,"Sunlit meadow",Vector3.zero,b => {
                 b.Post(0xad7243,V(0,-.384f,0),V(0,-.083f,0),2.347f,2.597f,56);
@@ -130,8 +131,7 @@ namespace Briar {
                 Prop(Item.Border,i*.81f,-1.96f,.75f);
                 Prop(Item.Border,i*2.07f,.13f,.87f);
             }
-            MeadowPony.Display(garden,PonyRace.Pegasus,V(-.816f,0,-.533f),137);
-            MeadowPony.Display(garden,PonyRace.EarthPony,V(.817f,0,-.445f),219);
+            return garden;
         }
     }
 }

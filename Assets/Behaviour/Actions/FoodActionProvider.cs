@@ -94,8 +94,12 @@ public class FoodActionProvider : IObjectActionProvider {
             DataMap data = target.data;
 
             const float timeToEat = 30f;
-            float foodLeft = data.GetFloat(DataFoodLeft, 1f);
+            // Bound a single serving even if a previous release already re-saved a
+            // decimal as a large integer. Such a number may never decrease in float.
+            float foodLeft = Mathf.Clamp01(data.GetFloat(DataFoodLeft, 1f));
             float nutrition = data.GetFloat(DataNutrition, 0.60f);
+            if (nutrition > 1f && target.preset.BuiltIn)
+                nutrition = .60f + .035f * pony.skills.Level(Briar.Skill.Cooking);
             
             if (foodLeft <= 0) {
                 pony.QueueActionFirst(new CleanUpAction(CleanUpFoodIdentifier, pony, target));
@@ -103,7 +107,7 @@ public class FoodActionProvider : IObjectActionProvider {
             }
 
             pony.needs.Hunger += nutrition / timeToEat;
-            foodLeft -= 1f / timeToEat;
+            foodLeft = Mathf.Max(0, foodLeft - 1f / timeToEat);
             
             data.Put(DataFoodLeft, foodLeft);
 

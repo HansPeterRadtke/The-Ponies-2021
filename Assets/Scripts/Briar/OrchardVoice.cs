@@ -154,7 +154,7 @@ namespace Briar {
             }
             if(!paused && action!=current) {
                 current=action;
-                if(action=="bathUse") {
+                if(action=="bathUse" || action=="shower" || action==AtHome.Wash || action==AtHome.Brush) {
                     Play(Soundscape.Sound.Splash,.39f);
                     nextEffect=Time.unscaledTime+3;
                     if(!Talking) Say(Line.Rest,.38f);
@@ -171,11 +171,11 @@ namespace Briar {
                 if(action=="briar.garden.water") Play(Soundscape.Sound.Splash,.37f);
                 else if(action=="briar.apple" || action=="briar.harvest" || action?.StartsWith("briar.garden.")==true)
                     Play(Soundscape.Sound.Rustle,.52f);
-                if(action=="singleBedSleep" && !Talking) Say(Line.Rest,.38f);
+                if((action=="singleBedSleep" || action==AtHome.Nap) && !Talking) Say(Line.Rest,.38f);
                 if(action=="briar.apple" && !Talking) Say(Line.Glad,.46f);
             }
-            if(!paused && Time.unscaledTime>=nextEffect && (action=="briar.read" || action=="bathUse")) {
-                Play(action=="bathUse"?Soundscape.Sound.Drip:Soundscape.Sound.Page,.27f);
+            if(!paused && Time.unscaledTime>=nextEffect && (action=="briar.read" || action=="bathUse" || action=="shower" || action==AtHome.Brush)) {
+                Play(action=="shower"?Soundscape.Sound.Splash:action=="briar.read"?Soundscape.Sound.Page:Soundscape.Sound.Drip,.27f);
                 nextEffect=Time.unscaledTime+3.1f+random.Next(4);
             }
             if(!paused && contact && Time.unscaledTime>=nextFoot) {

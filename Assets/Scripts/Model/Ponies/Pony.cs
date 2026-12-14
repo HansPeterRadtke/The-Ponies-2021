@@ -230,6 +230,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
             // Break critical ties before rolling among equally attractive choices.
             // Eligibility and the user's free-will threshold have already been checked.
             score += Briar.Care.Priority(this, action.identifier);
+            if(action is ObjectAction chosen && action.identifier=="singleBedSleep" && life.Bed==chosen.target.id) score+=7;
             if (score > maxScore) {
                 maxScore = score;
                 bestActions.Clear();

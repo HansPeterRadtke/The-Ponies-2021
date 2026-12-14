@@ -55,7 +55,7 @@ namespace Briar {
         public static int Day => (int)(PropertyController.Property.GameTime/1440)+1;
         private static int Minute => (int)(PropertyController.Property.GameTime%1440);
         public static bool Hiring => Minute>=420 && Minute<1200;
-        public static bool Present(Property lot) => lot && lot.id==0 && lot.TerrainWidth>=27 && lot.TerrainHeight>=3;
+        public static bool Present(Property lot) => lot && (lot.id==0 || TownHomes.IsNewAddress(lot.id)) && lot.TerrainWidth>=27 && lot.TerrainHeight>=3;
         public static int Centre(int stall) => Centres[stall];
         private static int Site(Vector2Int p) {
             if(p.y==0) for(int i=0;i<3;i++) if(Math.Abs(p.x-Centres[i])<=1) return i;

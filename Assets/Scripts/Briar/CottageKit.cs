@@ -15,6 +15,7 @@ namespace Briar {
             Books=9, BerryTree=10, Border=11, Spruce=12, Fence=13, Hearth=14, Bath=15, Bed=16,
             Fridge=17, Range=18, Bin=19, Stereo=20, Toilet=21, Mug=22, AppleCrate=23, Lantern=24,
             Passage=25, Casement=26, Cart=27, Workshop=28, Mirror=29, Barre=30, Chess=31, Easel=32, Planter=33, Spring=34, Roses=35,
+            CanopyBed=36, Shower=37, Basin=38, Wardrobe=39, NightLight=40, Aquarium=41,
             Board=81, Breakfast=82, Puddle=83
         }
 
@@ -54,6 +55,8 @@ namespace Briar {
                     box.size = V(Mathf.Min(width-.025f,bounds.size.x),bounds.size.y,Mathf.Min(depth-.025f,bounds.size.z));
                     if (opening) model.AddComponent<WallOpening>();
                     if (id==Item.Planter) model.AddComponent<KitchenGarden.Display>();
+                    if (id==Item.Basin || id==Item.Shower || id==Item.Aquarium)
+                        model.AddComponent<HouseDetails>().Prepare(id);
                     if (id==Item.BerryTree) OrchardTree.Plant(model.transform);
                     return model;
                 }));
@@ -91,6 +94,12 @@ namespace Briar {
             Add(Item.Planter,"Kitchen box",ObjectCategory.Gardening,85,"Sow berries, tomatoes or squash. Water, then eat or sell. Rain waters outdoor boxes.");
             Add(Item.Spring,"Song fountain",ObjectCategory.Gardening,198,"Rest and enjoy the trickling water to restore comfort and fun.");
             Add(Item.Roses,"Rose trellis",ObjectCategory.Gardening,56,"Climbing roses on a cedar frame. Brightens the garden or a room.");
+            Add(Item.CanopyBed,"Willow bed",ObjectCategory.Seating,615,"A carved bed with a rose quilt. Sleep, nap or choose it as your own.","singleBed",1,2,needs:new NeedStats{energy=12,comfort=10});
+            Add(Item.Shower,"Rainfall shower",ObjectCategory.Plumbing,460,"A copper rain head and a blue tiled wall. Keep the front clear.","shower",needs:new NeedStats{hygiene=13});
+            Add(Item.Basin,"Swan basin",ObjectCategory.Plumbing,180,"Wash up or brush your teeth at the mirror.","briarBasin",needs:new NeedStats{hygiene=5});
+            Add(Item.Wardrobe,"Painted wardrobe",ObjectCategory.Decoration,240,"Choose a new outfit or change into your favourite colours.","briarWardrobe");
+            Add(Item.NightLight,"Moon lamp",ObjectCategory.Lighting,94,"A crescent night light on a drawer chest.");
+            Add(Item.Aquarium,"Finchglass aquarium",ObjectCategory.Decoration,325,"Watch the fish for fun. Feed them daily for a bigger boost.","briarFish");
             Add(Item.Board,"Mixing board",ObjectCategory.None,0,"Ingredients for pancakes.","board",tabletop:true);
             Add(Item.Breakfast,"Berry pancakes",ObjectCategory.None,0,"A warm stack of pancakes.","food",tabletop:true);
             Add(Item.Puddle,"Puddle",ObjectCategory.None,0,"A little spill.","puddle");
@@ -129,10 +138,10 @@ namespace Briar {
                 Floor(6,j,4); Floor(7,j,4); Floor(j,6,4); Floor(j,7,4);
             }
             Place(Item.Books,4,10);
-            Place(Item.Loveseat,6,10);
-            Place(Item.EndTable,7,10);
+            Place(Item.Loveseat,7,10);
+            Place(Item.EndTable,8,9);
             Place(Item.Lamp,8,10);
-            Place(Item.Pot,4,9);
+            Place(Item.Pot,3,1);
             Place(Item.Fridge,10,10,4);
             Place(Item.Range,10,9,4);
             Place(Item.Cupboard,10,8,4);
@@ -141,32 +150,96 @@ namespace Briar {
             Place(Item.Passage,10,5,2);
             Place(Item.Stereo,10,4,4);
             Place(Item.OakTable,5,5);
-            Place(Item.Chair,4,4,1);
+            // Leave an approach on the inside, even with both exterior walls up.
+            Place(Item.Chair,4,6,3);
             Place(Item.Chair,5,4,1);
-            Place(Item.AppleCrate,4,8);
+            Place(Item.AppleCrate,3,2);
             Place(Item.Pot,8,4);
             for (int i=4;i<=10;i++) {
                 if (i<6 || i>7) {
-                    // The end chair needs a clear approach from (3,4).
+                    // Keep the corner and the west windows free.
                     if(i==4) Place(Item.Border,2,9);
+                    else if(i==9 && TownHomes.IsNewAddress(lot.id)) Place(Item.Border,2,8);
                     else Place(i==5 ? Item.Lantern : Item.Border,3,i);
                     Place(i==8 ? Item.Lantern : Item.Border,i,3);
                 }
-                Place(Item.Fence,i,13);
-                Place(Item.Fence,13,i,4);
+                Place(Item.Fence,i,18);
+                if(!TownHomes.IsNewAddress(lot.id) || i==4 || i==7) Place(Item.Fence,13,i,4);
             }
-            Place(Item.BerryTree,2,11);
+            Place(Item.BerryTree,1,14);
             Place(Item.BerryTree,12,3);
-            Place(Item.BerryTree,7,14);
-            Place(Item.Spruce,3,13);
+            Place(Item.BerryTree,7,19);
+            Place(Item.Spruce,1,17);
             Place(Item.Spruce,12,12);
-            Place(Item.Spruce,14,6);
+            Place(Item.Spruce,15,6);
             Place(Item.Spruce,1,8);
-            Place(Item.Spruce,9,1);
+            Place(Item.Spruce,8,1);
             Place(Item.Border,2,10); Place(Item.Border,11,2); Place(Item.Border,12,4);
+            // Rooms are stamped only into a new lot. Existing saves use their own floor plan.
+            bool custom=TownHomes.IsNewAddress(lot.id);
+            bool willow=lot.id==TownHomes.Willow;
+            void Wall(int x,int z,int direction,int shade) {
+                var paint=Finishes.Id(shade).ToString();
+                walls.Add(new WallData(x,z,direction,paint,paint));
+            }
+            for(int x=4;x<=10;x++) {
+                for(int z=11;z<=15;z++) Floor(x,z,x>=8?3:(x==5 || x==6) && z<=13?5:6);
+                Wall(x,16,1,x>=8?12:x==6?18:willow?13:14);
+            }
+            for(int z=11;z<=15;z++) {
+                Wall(4,z,2,13);
+                Wall(8,z,2,14);
+                Wall(11,z,2,z==14?19:12);
+            }
+            Place(Item.Passage,5,10,1);
+            Place(Item.Passage,9,10,1);
+            Place(Item.Casement,5,15,1);
+            Place(Item.Casement,9,15,1);
+            Place(Item.CanopyBed,4,15);
+            Place(Item.Bed,7,15);
+            Place(Item.NightLight,4,13);
+            Place(Item.Wardrobe,7,12,4);
+            Place(Item.Pot,4,11);
+            Place(Item.Shower,8,15);
+            Place(Item.Bath,10,15);
+            Place(Item.Toilet,10,12,4);
+            Place(Item.Basin,10,13,4);
+            Place(Item.Border,11,15);
+            Place(Item.Roses,12,15);
+            Place(Item.Spruce,3,16);
+            Place(Item.Aquarium,4,8,3);
+            if(custom) {
+                for(int i=4;i<=10;i++) {
+                    Wall(i,4,1,willow?13:11);
+                    Wall(4,i,2,willow?12:11);
+                }
+                Place(Item.Passage,6,3,1);
+                Place(Item.Passage,3,7,2);
+                Place(Item.Casement,7,3,1);
+                Place(Item.Casement,3,4,2);
+                Place(Item.Casement,3,9,2);
+                Place(Item.Planter,9,1);
+                Place(Item.Planter,10,1);
+                Place(Item.Planter,11,1);
+                Place(Item.Spring,13,9);
+                Place(Item.Lantern,12,6);
+                Place(Item.Lantern,14,9);
+                Place(Item.Border,12,9);
+                Place(Item.Border,14,8);
+                Place(Item.Roses,11,10);
+                Place(Item.Roses,12,10);
+                Place(Item.Roses,13,10);
+                Place(willow?Item.Easel:Item.Chess,14,7);
+                Place(willow?Item.Mirror:Item.Workshop,14,5);
+                for(int x=11;x<=14;x++) for(int z=5;z<=9;z++)
+                    Floor(x,z,x==13 && z==7?2:4);
+                lot.name=TownHomes.Address(lot.id);
+                lot.streetName=willow?"9 Willow Bend":"11 Maple Rise";
+                lot.householdData.householdName=lot.name;
+            }
             lot.floorTileDatas=floors.ToArray();
             lot.wallDatas=walls.ToArray();
-            lot.roofDatas=new[]{new RoofData(4,4,10,10,2,2)};
+            lot.roofDatas=new[]{new RoofData(4,4,10,15,2,custom?(willow?0:1):2)};
             foreach(var tile in lot.terrainTileDatas) {
                 if (tile.x>=1 && tile.x<=2 && tile.y>=3 && tile.y<=5 && tile.x+tile.y<7)
                     tile.type = tile.x==2 && tile.y==4 || tile.x==1 && tile.y==3 ? Landscape.Lilies : Landscape.Pool;

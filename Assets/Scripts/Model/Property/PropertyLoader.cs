@@ -45,7 +45,7 @@ public class PropertyLoader {
         HouseholdData householdData = null;
         string[] ponyUuids = {Guid.NewGuid().ToString(), Guid.NewGuid().ToString()};
         long time = 0;
-        if (id == 0) {
+        if (id == 0 || Briar.TownHomes.IsNewAddress(id)) {
             PonyInfoData[] ponyInfos = {
                 new PonyInfoData(ponyUuids[0], "Orange Butt", 2, 2, 1),
                 new PonyInfoData(ponyUuids[1], "Gilheart", 3, 1, 1),
@@ -61,12 +61,19 @@ public class PropertyLoader {
         
         var lot = new PropertyData(id, "untitled", "", "untitled street " + id, 0, time, terrainTileDatas, floorTileDatas,
             wallDatas, roofDatas, propertyObjectDatas, ponyDatas, householdData);
-        if (id == 0) Briar.CottageKit.Furnish(lot);
+        if (id == 0 || Briar.TownHomes.IsNewAddress(id)) Briar.CottageKit.Furnish(lot);
         return lot;
     }
 
     public PropertyData LoadProperty(int id) {
         return LoadPropertyData(id);
+    }
+
+    // The household editor may create a new slot but must never replace a saved one.
+    public void StartHousehold(PropertyData lot) {
+        if (!Briar.TownHomes.IsNewAddress(lot.id) || lot.householdData==null || lot.ponies.Length!=2)
+            throw new ArgumentException("Expected a complete household at a new address.");
+        WriteFile(PropertyPath + propertyPrefix + lot.id, JsonUtility.ToJson(lot),false);
     }
 
     void SavePropertyData(PropertyData propertyData) {
@@ -77,7 +84,7 @@ public class PropertyLoader {
         return JsonUtility.FromJson<PropertyData>(ReadFile(PropertyPath + propertyPrefix + id));
     }
 
-    void WriteFile(string path, string data) {
+    void WriteFile(string path, string data, bool allowReplace=true) {
         // A failed write must never remove the last playable household.
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try {
@@ -87,7 +94,7 @@ public class PropertyLoader {
                 }
                 stream.Flush(true);
             }
-            if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
+            if (allowReplace && File.Exists(path)) File.Replace(temp, path, path + ".bak");
             else File.Move(temp, path);
         } finally {
             if (File.Exists(temp)) File.Delete(temp);

@@ -1,114 +1,73 @@
 using System.Collections.Generic;
+using Briar;
 using Model.Actions;
 using Model.Ponies;
 using Model.Property;
-using ThePoniesBehaviour.Extensions;
 using UnityEngine;
 using Util;
 
 namespace ThePoniesBehaviour.Actions {
-
-public class BedActionProvider : IObjectActionProvider {
-    private const string SingleBedIdentifier = "singleBed";
-    private const string DoubleBedIdentifier = "doubleBed";
-    private const string SingleBedSleepIdentifier = "singleBedSleep";
-
-    public IEnumerable<ObjectAction> GetActions(Pony pony, PropertyObject target) {
-        List<ObjectAction> actions = new List<ObjectAction>(2);
-        if (target.Type == SingleBedIdentifier) {
-            actions.Add(new SingleBedSleepAction(SingleBedSleepIdentifier, pony, target, "Sleep"));
+    public class BedActionProvider : IObjectActionProvider {
+        private const string Sleep="singleBedSleep";
+        public IEnumerable<ObjectAction> GetActions(Pony pony,PropertyObject target) {
+            if(!target || target.Type!="singleBed") yield break;
+            yield return new Rest(Sleep,pony,target);
+            yield return new Rest(AtHome.Nap,pony,target);
         }
-        return actions;
-    }
+        public ObjectAction LoadAction(string id,Pony pony,PropertyObject target) =>
+            target && target.Type=="singleBed" && (id==Sleep || id==AtHome.Nap)?new Rest(id,pony,target):null;
 
-    public ObjectAction LoadAction(string identifier, Pony pony, PropertyObject target) {
-        if (identifier == SingleBedSleepIdentifier)
-            return new SingleBedSleepAction(identifier, pony, target, "Sleep");
-        return null;
-    }
-
-    private class SingleBedSleepAction : ObjectAction {
-        public override int AutonomyScore => 100 - Mathf.RoundToInt(pony.needs.Energy * 150);
-        
-        public SingleBedSleepAction(string identifier, Pony pony, PropertyObject target, string name) : base(identifier,
-            pony, target, name) { }
-
-        public override bool Tick() {
-            Vector2Int headEndTile = target.TilePosition;
-            if (pony.TilePosition == headEndTile)
-                return HandleSleeping();
-            
-            ActionResult walkResult = WalkToBed(headEndTile);
-            if (walkResult == ActionResult.Busy)
-                return false;
-            if (walkResult == ActionResult.Failed)
-                return true;
-            
-            return false;
-        }
-
-        protected override void OnFinish() {
-            target.users.Remove(pony);
-        }
-
-        /// <summary>
-        /// Let the pony walk to the bed.
-        /// Start using the bed after reaching it.
-        /// </summary>
-        /// <returns>The action result of the walk action.</returns>
-        private ActionResult WalkToBed(Vector2Int headEndTile) {
-            ObjectRotation left = target.Rotation.RotateCounterClockwise();
-            ObjectRotation right = target.Rotation.RotateClockwise();
-            // Move to the closest of the two tiles next to the head end of the bed.
-            ActionResult result = this.WalkNextTo(headEndTile, new[] {left, right}, maxUsers: 1);
-            if (result == ActionResult.Failed || result == ActionResult.Busy)
-                return result;
-
-            // Mark the bed as used.
-            target.users.Add(pony);
-            pony.TilePosition = headEndTile;
-
-            return ActionResult.Success;
-        }
-
-        /// <summary>
-        /// Handle the pony sleeping.
-        /// </summary>
-        /// <returns>True if the pony got out of bed.</returns>
-        private bool HandleSleeping() {
-            if (canceled)
-                return GetOutOfBed();
-
-            // Hourly energy gain is 5% per bed level.
-            pony.needs.Energy += target.preset.needStats.energy / 20f / 60f;
-
-            if (pony.needs.Energy >= 1f)
-                return GetOutOfBed();
-
-            return false;
-        }
-
-        /// <summary>
-        /// Try to get out of bed.
-        /// </summary>
-        /// <returns>True if the pony got out of bed.</returns>
-        private bool GetOutOfBed() {
-            Vector2Int leftTile = pony.TilePosition.GetNeighbourTile(target.Rotation.RotateCounterClockwise());
-            Vector2Int rightTile = pony.TilePosition.GetNeighbourTile(target.Rotation.RotateClockwise());
-            // Try to get out on the left side first.
-            if (PropertyController.Property.CanPassBorder(pony.TilePosition, leftTile)) {
-                pony.TilePosition = leftTile;
+        private class Rest : ObjectAction {
+            private bool Nap => identifier==AtHome.Nap;
+            private int Alarm => data.GetInt("sleep.alarm",0);
+            public override int AutonomyScore {
+                get {
+                    if(Nap || (target.users.Count>0 && !target.users.Contains(pony))) return 0;
+                    int score=Mathf.Max(0,100-Mathf.RoundToInt(pony.needs.Energy*150));
+                    if(AtHome.Due(pony)) score=Mathf.Max(score,49);
+                    if(score==0 || score>50) return score;
+                    return pony.life.Bed==target.id?Mathf.Min(score+8,50):score;
+                }
+            }
+            public Rest(string id,Pony pony,PropertyObject target):base(id,pony,target,id==Sleep?"Sleep":"Nap   30 min") {}
+            public override void OnNextActionQueued(PonyAction action) {
+                if(trigger==PonyActionTrigger.FreeWill && action.trigger==PonyActionTrigger.Player) Cancel();
+            }
+            public override bool Tick() {
+                if(pony.TilePosition!=target.TilePosition || !target.users.Contains(pony)) {
+                    if(canceled || target.users.Count>0 || tickCount>105) return true;
+                    var lot=PropertyController.Property;
+                    var near=new List<Vector2Int>();
+                    foreach(var dir in new[]{target.Rotation.RotateCounterClockwise(),target.Rotation.RotateClockwise()}) {
+                        var tile=target.TilePosition.GetNeighbourTile(dir);
+                        if(lot.CanPassBorder(target.TilePosition,tile)) near.Add(tile);
+                    }
+                    if(near.Count==0) {pony.friends.Say("Leave space beside the pillow.");return true;}
+                    if(!pony.WalkToClosest(near)) return pony.WalkingFailed;
+                    target.users.Add(pony);
+                    pony.TilePosition=target.TilePosition;
+                    if(!Nap && AtHome.Due(pony)) data.Put("sleep.alarm",AtHome.NightEnd(pony));
+                    return false;
+                }
+                int t=data.GetInt("sleep.minutes",0);
+                bool clock=Alarm>0;
+                bool untilMorning=clock && pony.life.Routine && PropertyController.Property.GameTime<Alarm;
+                bool urgent=pony.needs.Bladder<.085f || pony.needs.Hunger<.09f;
+                bool waking=canceled || clock && !untilMorning ||
+                    (t>=18 && urgent && pony.needs.Energy>.23f) || (Nap && t>=30) ||
+                    (!untilMorning && !Nap && pony.needs.Energy>=.999f);
+                if(!waking) {
+                    pony.needs.Energy+=target.preset.needStats.energy/(Nap?850f:1200f);
+                    pony.needs.Comfort+=target.preset.needStats.comfort/1150f;
+                    data.Put("sleep.minutes",++t);
+                    if(Nap?t<30:untilMorning || pony.needs.Energy<1f) return false;
+                }
+                if(!AtHome.Leave(pony,target,target.Rotation.RotateCounterClockwise())) return false;
+                if(clock && (canceled || !untilMorning)) pony.life.RestedUntil=Alarm;
+                if(!canceled && clock && !untilMorning) pony.friends.Say("Good morning!");
                 return true;
             }
-            // If the left side is blocked, go out the right side.
-            if (PropertyController.Property.CanPassBorder(pony.TilePosition, rightTile)) {
-                pony.TilePosition = rightTile;
-                return true;
-            }
-            // Failed to get out. You're stuck in bed. Forever.
-            return false;
+            protected override void OnFinish() {if(target) target.users.Remove(pony);}
         }
     }
-}
-
 }

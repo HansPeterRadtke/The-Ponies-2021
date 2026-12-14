@@ -33,7 +33,7 @@ namespace Briar {
         private readonly RawImage[] heads=new RawImage[2];
         private readonly Pony[] members=new Pony[2];
         private readonly Text[] tags=new Text[2];
-        private readonly Button[] outfits=new Button[6],dyes=new Button[6],tabs=new Button[2];
+        private readonly Button[] outfits=new Button[6],dyes=new Button[6],tabs=new Button[3];
         private RectTransform diary,style,shop;
         private HudPanel catalogMode=HudPanel.None;
         private Pony last;
@@ -184,9 +184,9 @@ namespace Briar {
             summary=T(journal,"",138,57,364,31,19,Mint);
             friendship=T(journal,"",138,87,404,28,17,Dim);
             B(journal,"Close day book","X",510,17,44,43,CloseBook);
-            for(int i=0;i<2;i++) {
+            for(int i=0;i<3;i++) {
                 int n=i;
-                tabs[i]=B(journal,"Journal page "+i," ",18+i*272,134,264,46,()=>Show(n));
+                tabs[i]=B(journal,"Journal page "+i," ",18+i*180,134,174,46,()=>Show(n));
             }
             diary=Box(journal,"Daily wishes",0,190,572,475);
             style=Box(journal,"Wardrobe",0,190,572,475);
@@ -217,6 +217,7 @@ namespace Briar {
             personality=T(style,"",86,331,400,47,24,Mint,true,Mid);
             bonus=T(style,"",23,387,527,51,19,Cream,false);
             T(style,"Changes apply now. Press F5 to save your household.",22,441,529,27,17,Dim);
+            MakeRoutine();
             journal.gameObject.SetActive(false);
         }
 
@@ -240,6 +241,7 @@ namespace Briar {
             journal.gameObject.SetActive(true);
             diary.gameObject.SetActive(tab==0);
             style.gameObject.SetActive(tab==1);
+            routine.gameObject.SetActive(tab==2);
             Refresh();
         }
         private void Center() {
@@ -341,6 +343,9 @@ namespace Briar {
             var task=a.currentAction;
             caption.text=(time.IsPaused()?"Paused     ":"")+(task?.name??"Free time")+(a.IsWalking?"   /   Walking":"");
             string tip=a.friends.Feedback;
+            if(task?.identifier=="singleBedSleep" && task.data.GetInt("sleep.alarm",0)>0)
+                tip="Wake up at "+Hour((task.data.GetInt("sleep.alarm",0)/60)%24);
+            if(task?.identifier==AtHome.Nap) tip="Resting   /   "+task.data.GetInt("sleep.minutes",0)+" of 30 min";
             if(task is Market.Visit visit && visit.Minutes>0)
                 tip=Market.Hosts[visit.Stall]+"     /     "+visit.Minutes+" of "+visit.Length+" min";
             if(task is Kitchen.Cook cooking && cooking.Minutes>0)
@@ -358,7 +363,9 @@ namespace Briar {
             summary.text=life.Stars+" stars     /     "+life.Harvests+" harvests     /     "+life.Streak+" day streak";
             friendship.text=peer?peer.ponyName+"     "+a.friends.Status(peer)+"     Yours "+a.friends.Score(peer)+"    Theirs "+peer.friends.Score(a):"";
             Set(tabs[0],"My day",page==0?Gold:Tile,page==0?Deep:Cream);
-            Set(tabs[1],"Style and traits",page==1?Gold:Tile,page==1?Deep:Cream);
+            Set(tabs[1],"Style",page==1?Gold:Tile,page==1?Deep:Cream);
+            Set(tabs[2],"Routine",page==2?Gold:Tile,page==2?Deep:Cream);
+            if(page==2) {RefreshRoutine();return;}
             if(page==0) {
                 targets.text=life.Count+" of 3    /    Resets at midnight";
                 for(int i=0;i<3;i++) {
@@ -393,6 +400,7 @@ namespace Briar {
                     else {photoNote="Pictures folder unavailable.";hideNote=Time.unscaledTime+3;}
                 }
                 if(!Photo && Input.GetKeyDown(KeyCode.J)) ToggleBook();
+                if(!Photo && Input.GetKeyDown(KeyCode.T)) Show(2);
                 if(!Photo) MarketInput();
                 if(Input.GetKeyDown(KeyCode.F6)) sky.Cycle();
                 if(Input.GetKeyDown(KeyCode.F)) ToggleFollow();

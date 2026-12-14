@@ -28,7 +28,10 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
     private void Start() {
         camera = Camera.main;
         var lot = PropertyController.Property;
-        if (lot != null && lot.id == 0 && lot.streetName == "7 Orchard Lane") {
+        if (lot != null && (Briar.TownHomes.IsNewAddress(lot.id) || (lot.id==0 && lot.GetFloorTile(9,12)))) {
+            holder.position = new Vector3(8.7f, holder.position.y, 10.1f);
+            camera.orthographicSize = Mathf.Max(7.21f,11.38f/camera.aspect);
+        } else if (lot != null && lot.id == 0 && lot.streetName == "7 Orchard Lane") {
             holder.position = new Vector3(8, holder.position.y, 8);
             camera.orthographicSize = 5.85f;
         }

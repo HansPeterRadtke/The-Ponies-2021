@@ -92,10 +92,8 @@ public class ToiletActionProvider : IObjectActionProvider {
         /// </summary>
         /// <returns>Returns true if the pony stood up, false if there was no room to stand up.</returns>
         private bool TryLeaveToilet(bool flush) {
-            Vector2Int cancelPosition = pony.TilePosition.GetNeighbourTile(target.Rotation);
-            if (PropertyController.Property.CanPassBorder(pony.TilePosition, cancelPosition)) {
+            if (Briar.AtHome.Leave(pony,target,target.Rotation)) {
                 target.users.Remove(pony);
-                pony.TilePosition = cancelPosition;
                 if (flush) {
                     pony.QueueActionFirst(new FlushAction(pony, target));
                 }

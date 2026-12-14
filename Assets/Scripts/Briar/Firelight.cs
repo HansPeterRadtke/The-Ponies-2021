@@ -11,6 +11,7 @@ namespace Briar {
     // Limit local lights to the nearest visible fittings even on heavily decorated lots.
     public sealed class Firelight : MonoBehaviour {
         private const int Limit=8;
+        private static readonly System.Guid Moon=CottageKit.Key(Item.NightLight);
         private static readonly System.Guid Tall=CottageKit.Key(Item.Lamp);
         private static readonly System.Guid Lantern=CottageKit.Key(Item.Lantern);
         private static readonly System.Guid Hearth=CottageKit.Key(Item.Hearth);
@@ -56,7 +57,7 @@ namespace Briar {
                 foreach(var obj in lot.propertyObjects.Values) {
                     if(!obj || !obj.preset.BuiltIn) continue;
                     var id=obj.preset.guid;
-                    if(id==Tall || id==Lantern || id==Hearth) emitters.Add(obj);
+                    if(id==Tall || id==Moon || id==Lantern || id==Hearth) emitters.Add(obj);
                 }
                 emitters.Sort((a,b)=>(a.transform.position-center).sqrMagnitude.CompareTo(
                     (b.transform.position-center).sqrMagnitude));

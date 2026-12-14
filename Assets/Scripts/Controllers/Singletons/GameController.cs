@@ -63,7 +63,8 @@ public class GameController : SingletonMonoBehaviour<GameController> {
 
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.M)) ToggleSound();
+        var focus = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
+        if (Input.GetKeyDown(KeyCode.M) && !(focus && focus.GetComponent<UnityEngine.UI.InputField>())) ToggleSound();
 #if UNITY_EDITOR
         // Allow breaking (pausing) the game in edit mode.
         // Usefull when wanting to check something in the 

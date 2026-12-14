@@ -12,7 +12,8 @@ namespace Briar {
     [Serializable]
     public sealed class LifeRecord {
         public int nature, palette, accessory, day, wishes, stars, lastClaim, streak, harvests;
-        public bool tend;
+        public bool tend, routine, feedFish;
+        public int bed, sleep, wake, restedUntil, brushed;
         public MarketRecord market=new MarketRecord();
         public LifeRecord Snapshot() {
             var copy=(LifeRecord)MemberwiseClone();
@@ -54,6 +55,13 @@ namespace Briar {
         public int Palette => record.palette;
         public int Accessory => record.accessory;
         public bool AutoTend { get=>record.tend; set=>record.tend=value; }
+        public bool Routine {get=>record.routine;set=>record.routine=value;}
+        public bool FeedFish {get=>record.feedFish;set=>record.feedFish=value;}
+        public int Bed {get=>record.bed;set=>record.bed=Mathf.Max(0,value);}
+        public int Bedtime {get=>record.sleep>=20 && record.sleep<=23?record.sleep:22;set=>record.sleep=Mathf.Clamp(value,20,23);}
+        public int Wakeup {get=>record.wake>=5 && record.wake<=9?record.wake:7;set=>record.wake=Mathf.Clamp(value,5,9);}
+        public int RestedUntil {get=>record.restedUntil;set=>record.restedUntil=value;}
+        public int Brushed {get=>record.brushed;set=>record.brushed=value;}
         public int Harvests => record.harvests;
         public MarketRecord Market => record.market;
         internal long tryAfter;
@@ -100,7 +108,7 @@ namespace Briar {
             new[]{"foodEat","briar.garden.eat","briar.apple","fridgePrepare"},
             new[]{"singleBedSleep"},new[]{"seatSit","briar.pause"},
             new[]{"stereoDance","briar.read","briar.pause"},
-            new[]{"bathUse","shower"},new[]{"briar.chat"},new[]{"toiletUse"},
+            new[]{"shower","bathUse",AtHome.Wash},new[]{"briar.chat"},new[]{"toiletUse"},
             new[]{"foodCleanUp","briar.pause"}
         };
         private static readonly string[] Advice={
@@ -125,7 +133,7 @@ namespace Briar {
                 case "foodEat": return n.Hunger<.16f?116:0;
                 case "fridgePrepare": return n.Hunger<.16f?112:0;
                 case "briar.apple": return n.Hunger<.16f?108:0;
-                case "singleBedSleep": return n.Energy<.12f?82:0;
+                case "singleBedSleep": return n.Energy<.12f?82:AtHome.Due(actor)?18:0;
                 case "bathUse": case "shower": return n.Hygiene<.1f?44:0;
                 case "briar.chat": return n.Social<.08f?36:0;
                 default: return 0;
@@ -167,6 +175,7 @@ namespace Briar {
             return false;
         }
         public static bool Help(Pony actor,int index) {
+            if(index==1) return AtHome.Queue(actor,"singleBedSleep");
             if(index==0 && !actor.HoofSlot.SlotObject && Kitchen.FirstMeal(actor)>=0)
                 return Kitchen.Serve(actor,Kitchen.FirstMeal(actor));
             return index>=0 && index<8 && Request(actor,Choices[index],Advice[index]);

@@ -71,6 +71,7 @@ public class ShowerBathActionProvider : IObjectActionProvider {
         }
 
         public override bool Tick() {
+            if (target.users.Contains(pony)) return HandleBathing();
             if (!WalkToBath())
                 return false;
             if (pony.TilePosition == target.TilePosition) {
@@ -82,7 +83,7 @@ public class ShowerBathActionProvider : IObjectActionProvider {
 
         protected override void OnFinish() {
             // Un-use the bath, so another pony can use it.
-            target.users.Remove(pony);
+            if (target) target.users.Remove(pony);
         }
 
         private bool WalkToBath() {
@@ -133,12 +134,7 @@ public class ShowerBathActionProvider : IObjectActionProvider {
         /// </summary>
         /// <returns>True if the pony got out of bath.</returns>
         private bool GetOutOfBath() {
-            Vector2Int targetTile = target.TilePosition.GetNeighbourTile(target.Rotation);
-            if (PropertyController.Property.CanPassBorder(pony.TilePosition, targetTile)) {
-                pony.TilePosition = targetTile;
-                return true;
-            }
-            return false;
+            return Briar.AtHome.Leave(pony,target,target.Rotation);
         }
     }
 }

@@ -76,7 +76,7 @@ public class DataPair {
             case Pony pony:
                 return pony.uuid.ToString();
             case Vector2Int v:
-                return v.x + "," + v.y;
+                return v.x.ToString(CultureInfo.InvariantCulture) + "," + v.y.ToString(CultureInfo.InvariantCulture);
             default:
                 throw new ArgumentOutOfRangeException(value.GetType().ToString());
         }
@@ -89,20 +89,22 @@ public class DataPair {
             case "string":
                 return value;
             case "int":
-                return int.Parse(value);
+                return int.Parse(value, CultureInfo.InvariantCulture);
             case "float":
-                return float.Parse(value);
+                // The writer uses invariant decimals. A locale that treats "." as a
+                // grouping separator used to turn 0.7999998 portions into 7999998.
+                return float.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture);
             case "bool":
                 return bool.Parse(value);
             case "null":
                 return null;
             case "propertyObject":
-                return property.GetPropertyObject(int.Parse(value));
+                return property.GetPropertyObject(int.Parse(value, CultureInfo.InvariantCulture));
             case "pony":
                 return property.GetPony(new Guid(value));
             case "tilePosition":
                 string[] split = value.Split(',');
-                return new Vector2Int(int.Parse(split[0]), int.Parse(split[1]));
+                return new Vector2Int(int.Parse(split[0], CultureInfo.InvariantCulture), int.Parse(split[1], CultureInfo.InvariantCulture));
             default:
                 throw new ArgumentOutOfRangeException(type);
         }

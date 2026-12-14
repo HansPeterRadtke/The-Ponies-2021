@@ -44,12 +44,14 @@ namespace Briar {
             rig.voice.Init(owner);
         }
 
-        internal static void Display(Transform parent, PonyRace race, Vector3 position, float angle) {
+        internal static MeadowPony Display(Transform parent, PonyRace race, Vector3 position, float angle) {
             var model = new GameObject(race.ToString()).transform;
             model.SetParent(parent,false);
             model.localPosition = position;
             model.localRotation = Quaternion.Euler(0,angle,0);
-            model.gameObject.AddComponent<MeadowPony>().Build(model,race);
+            var rig=model.gameObject.AddComponent<MeadowPony>();
+            rig.Build(model,race);
+            return rig;
         }
 
         private bool keeper;
@@ -223,7 +225,7 @@ namespace Briar {
         private readonly Transform[] hats=new Transform[Outfits.Hats.Length];
         private bool dirtyPortrait;
         internal void Dress() => Apply(pony.life.Palette,pony.life.Accessory);
-        private void Apply(int palette,int kind) {
+        internal void Apply(int palette,int kind) {
             headwear=kind;
             if(pieces==null) {
                 pieces=root.GetComponentsInChildren<MeshFilter>(true);
@@ -347,7 +349,7 @@ namespace Briar {
             hooves[i].localRotation=Quaternion.Euler(-(turn+knee)*(1-fold),0,0);
         }
 
-        private Transform blanket, suds, pages,can,spout;
+        private Transform blanket, suds, pages,can,spout,brush;
         private void Water(bool active) {
             if(active && !can) {
                 can=Part(head,"Copper watering can",V(0,-.213f,.441f),b=>{
@@ -477,7 +479,7 @@ namespace Briar {
             var use=pony ? pony.currentAction as Model.Actions.ObjectAction : null;
             bool engaged=use!=null && use.target && !pony.IsWalking && use.target.users.Contains(pony);
             string action=engaged?use.identifier:null;
-            bool sleeping=action=="singleBedSleep";
+            bool sleeping=action=="singleBedSleep" || action==AtHome.Nap;
             var training=engaged?use as Lessons.Lesson:null;
             var visit=pony?pony.currentAction as Market.Visit:null;
             bool work=visit!=null && visit.Minutes>0 && (visit.Kind==Errand.Learn || visit.Kind==Errand.Shift);
@@ -522,13 +524,27 @@ namespace Briar {
                 var bed=use.target.Model;
                 direction=bed.rotation*Quaternion.Euler(0,180,0);
                 offset=bed.position+bed.forward*.164f-root.parent.position;
-            } else if(bathing) direction=use.target.Model.rotation;
+            } else if(bathing || action=="shower") {
+                direction=use.target.Model.rotation;
+                if(!bathing) offset=Vector3.up*.167f;
+            }
             heading=Quaternion.RotateTowards(heading,direction,dt*480);
             root.rotation=heading;
             root.position=root.parent.position+offset;
             float nod=(.42f*Mathf.Sin(7.7f*clock)+mouth*.83f)*chat;
             if(action!=null && action.StartsWith("briar.garden.")) nod+=1.74f+1.12f*Mathf.Sin(3.9f*clock);
-            if(action=="briar.pause") nod-=.82f+.34f*Mathf.Sin(clock*2);
+            if(action=="briar.pause" || action==AtHome.Watch) nod-=.82f+.34f*Mathf.Sin(clock*2);
+            if(action==AtHome.Wash || action==AtHome.Feed) nod+=1.38f+.793f*Mathf.Sin(clock*3);
+            if(action==AtHome.Brush) nod+=.61f+.23f*Mathf.Cos(clock*11);
+            if(action==AtHome.Brush && !brush) brush=Part(head,"Toothbrush",V(0,-.224f,.42f),b=>{
+                b.Post(0xe56870,V(-.12f,0,.042f),V(.23f,0,.042f),.019f,.027f);
+                b.Box(Cream,V(-.07f,.027f,.036f),V(.103f,.04f,.04f));
+                for(int j=0;j<6;j++) b.Oval(0xfafaf2,V(-.091f+j*.018f,.06f,.036f),V(.019f,.016f,.019f),sides:8);
+            });
+            if(brush) {
+                brush.gameObject.SetActive(action==AtHome.Brush);
+                brush.localPosition=V(.07f*Mathf.Sin(clock*13),-.225f,.42f);
+            }
             if(meal>=0) nod+=1.36f+Mathf.Sin(clock*4.8f);
             if((training!=null && !reading) || trade.HasValue) nod+=.61f+.56f*Mathf.Sin(4.2f*clock);
             float bob=.013f*Mathf.Sin(2.7f*clock)+.039f*moving*Mathf.Abs(Mathf.Cos(stride*Mathf.PI*2));

@@ -15,7 +15,7 @@ The upstream project describes the following omissions from the public release.
 # Building
 Use **Unity 6.7 LTS (6000.7.0f1)** with Windows x86-64 build support. Keep the built-in render pipeline and the project's existing input settings.
 
-Open `Assets/_Scenes/LoadScreen.unity` and press Play. Select **Play Briar Cottage** to enter lot zero with Sorrel and Clover. Other empty lots have no household. If a save already exists, the menu shows the saved property name instead.
+Open `Assets/_Scenes/LoadScreen.unity` and press Play. Select **Play Briar Cottage** to enter lot zero with Sorrel and Clover. Choose **Create at Willow House** or **Create at Maple Lodge** to design a household. The four empty building plots have no household. If a save already exists, the menu shows the saved property name instead.
 
 For a Windows development build, choose **Build > Build Windows64**. For a standalone release build, run this from the project root in PowerShell with the editor closed.
 
@@ -28,7 +28,9 @@ The player creates its content, mods and save directories on first launch. Disco
 
 ## Playing Briar Cottage
 
-A new lot zero opens in Live mode with a kitchen, dining table, sitting area and garden. The four other lots are empty building plots. Existing saves take priority, so a saved lot keeps its layout. The starter generator runs only when creating lot zero.
+A new Briar Cottage opens in Live mode with a kitchen, dining table, sitting area, garden, two beds and a separate bathroom. A saved property keeps its own layout. You can buy the new furnishings for an existing household.
+
+**Willow House** has an easel and mirror beside a courtyard fountain. **Maple Lodge** has chess and a workbench. Both gardens come with three kitchen boxes. Set each pony's name, kind, colours, accessory and temperament. **Move in and save** creates a separate property for that pair. **Back** leaves the address unused. Lot zero, the four building plots and the two new addresses (101 and 102) use separate saves. Press **F5** to save later changes.
 
 - Select a pony by name. Click the ground to walk or click an object to choose an action. Try preparing pancakes at the mint icebox, sitting at the table, or turning on the radio and dancing. Click the action at the top to cancel it.
 - In **Buy**, pick a category and a thumbnail. Rotate with Q or E. Hold left Shift to place more than one. Select an existing item to move it or use Delete to sell it. Beds are under Seating. Baths and toilets are under Plumbing.
@@ -40,7 +42,7 @@ A new lot zero opens in Live mode with a kitchen, dining table, sitting area and
 - Save with **F5** or the **Save** button. On subsequent saves the previous version is kept as a sibling file with a `.bak` suffix. The Windows player stores homes under `SaveData/Property` beside the executable.
 - Press M to toggle sound. The game synthesizes music for Buy, Build and the radio when those music collections are empty.
 
-The 35 catalog objects, six floor finishes and ten wall finishes are defined under `Assets/Scripts/Briar`. Additional cooking and spill models use the IDs expected by the existing behavior scripts. The built-in shader is `Assets/Resources/BriarTint.shader`. Keep the preset IDs stable for save compatibility. Furniture and music loaded from external content retain priority.
+The 41 catalog objects, six floor finishes and ten wall finishes are defined under `Assets/Scripts/Briar`. Additional cooking and spill models use the IDs expected by the existing behavior scripts. The built-in shader is `Assets/Resources/BriarTint.shader`. Keep the preset IDs stable for save compatibility. Furniture and music loaded from external content retain priority.
 
 The wall base uses the built-in Unity cube from revision `756bee5` with separate material slots for each side and the edges. The terrain fallback supplies grass when the assigned material has no texture. To use custom control art, turn off **Label Placeholder Controls** on the GameCanvas HUD Controller. The game supports one floor. Stairs and elevation changes are still unavailable.
 
@@ -117,6 +119,12 @@ Press **U** to check the selected pony's basket. Buy an ingredient at its stall 
 
 Existing saves start with empty baskets and no automatic job. The shops are outside the buildable plot and use the same clock as the household. Camera and weather previews do not affect opening hours or delivery limits.
 
+### Daily routines
+
+Press **T** or choose **My day > Routine** for the selected pony. Choose a favourite bed, decide when to sleep and wake, or take a 30-minute nap. Choosing a bed already preferred by the other resident transfers that preference. Schedules are optional. With full free will, residents try to follow the schedule, wake for urgent needs and brush their teeth during the first three hours of the morning. A player order can interrupt autonomous sleep. Give each bed space beside the pillow and keep the front of the shower clear.
+
+The wardrobe opens Style when your pony reaches it. The basin offers brushing and washing. Watch the fish for fun, feed each tank once a day, or let a resident take care of feeding. Look under **Buy > Decoration** for the wardrobe and aquarium, **Plumbing** for the shower and basin, **Lighting** for the moon lamp and **Seating** for the Willow bed.
+
 ### Public design references
 
 Briar Cottage builds on the public 2021 code. The team described the [later rewrite](https://theponies.org/3d-modeling-positions-open-june-2024-progress-update/) separately. These additions use original characters, models and tuning. The [gameplay overview](https://theponies.org/category/development/) informed household controls and needs. The team's notes on [changing light](https://theponies.org/a-teaser/), [relationships and skills](https://theponies.org/2025/10/) and [autonomous choices](https://theponies.org/a-small-update-for-spring-2026/) guided this pass. The conversation choices, orchard rewards and lighting previews are specific to this fork.
@@ -156,6 +164,9 @@ In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.
 
 - The Lantern Market tests cover camera framing, blocking a counter, canceling a shift, promotions, shared money, older saves and reloading an outstanding lunch order.
 - The kitchen tests cover packing produce, resuming a recipe, hunger relief and sharing a meal with another pony.
+
+- The home tests cover room and door access, household creation, separate schedules, sleep across midnight, naps, player overrides, washroom exits and daily feeding.
+- Save tests switch between German, French and English number formats and exercise a previously corrupted meal. Decimal values in save data always use a point.
 
 # License
 Upon agreement of all the former programmers who could be contacted, the project's codebase is provided under the GNU General Public License v3.0.

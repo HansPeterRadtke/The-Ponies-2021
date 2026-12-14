@@ -17,6 +17,7 @@ public static class PonyActions {
             new Briar.OrchardWork(),
             new Briar.Lessons(),
             new Briar.KitchenGarden(),
+            new Briar.AtHome(),
             new Briar.Kitchen(),
         });
         ActionManager.AddTileActionProviders(new ITileActionProvider[] {

@@ -46,7 +46,7 @@ namespace Briar {
         }
 
         public string Feedback => Time.unscaledTime<expires ? message : null;
-        internal void Say(string text) { message=text; expires=Time.unscaledTime+4f; }
+        public void Say(string text) { message=text; expires=Time.unscaledTime+4f; }
 
         internal void Remember(Pony other,int amount) {
             bonds[other.uuid]=new Bond { other=other.uuid.ToString(),
