@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Scripts.Util;
@@ -56,6 +56,7 @@ namespace Controllers.Singletons {
             sources = new AudioSource[channelCount];
             for (int i = 0; i < channelCount; i++) {
                 sources[i] = Camera.main.gameObject.AddComponent<AudioSource>();
+                Briar.ClassicSoundMix.Bind(sources[i],0);
             }
         }
 

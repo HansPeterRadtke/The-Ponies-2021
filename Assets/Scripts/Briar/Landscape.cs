@@ -20,7 +20,6 @@ namespace Briar {
         private readonly Dictionary<TerrainTile,GameObject> banks = new Dictionary<TerrainTile,GameObject>();
         private readonly Dictionary<Roof,GameObject> covers = new Dictionary<Roof,GameObject>();
         private GameObject marker;
-        private Button viewButton, lightButton;
         private Text notice;
         private float hideAt;
         private Brush brush;
@@ -40,7 +39,7 @@ namespace Briar {
             var list = new List<CatalogItem>();
             const string ground="Drag on clear grass. Ctrl and drag to restore grass.";
             const string water="Drag on open land. Ponies walk around ponds. Ctrl and drag to drain.";
-            const string roof="Drag a rectangle across a building. Press R to look inside. Ctrl and click to remove.";
+            const string roof="Drag a rectangle across a building. Use the roof view control to look inside. Ctrl and click to remove.";
             if (category==ObjectCategory.Terrain) {
                 list.Add(new Brush(Soil,"Garden soil",2,category,ground));
                 list.Add(new Brush(Sand,"Warm sand",3,category,ground));
@@ -101,22 +100,14 @@ namespace Briar {
         }
 
         private void Start() {
-            viewButton=Control(NeedArt.Tool.Roof,"Roof view",-182,Toggle);
-            lightButton=Control(NeedArt.Tool.Clock,"Clock  L",-350,CycleLight);
             gameObject.AddComponent<Firelight>();
             gameObject.AddComponent<Atmosphere>();
             gameObject.AddComponent<Skies>();
             gameObject.AddComponent<Soundscape>();
             gameObject.AddComponent<GardenFlight>();
-            Control(NeedArt.Tool.Voice,"Voice  V",-518,PreviewVoice);
             var journal=gameObject.AddComponent<SkillsDesk>();
-            journal.Initialize(Control(NeedArt.Tool.Skills,"Skills  K",-686,journal.Toggle));
-            Control(NeedArt.Tool.Save,"Save  F5",-14,QuickSave);
-            var controls=gameObject.AddComponent<HearthHud>();
-            if(Market.Present(lot)) {
-                Control(NeedArt.Tool.Market,"Market  N",-854,controls.VisitMarket);
-                Control(NeedArt.Tool.Kitchen,"Kitchen  U",-1022,controls.OpenKitchen);
-            }
+            journal.Initialize(HUDController.Instance.transform);
+            gameObject.AddComponent<HearthHud>();
             var panel=new GameObject("Garden feedback",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
             panel.transform.SetParent(HUDController.Instance.transform,false);
             panel.color=new Color32(20,46,99,243);
@@ -131,44 +122,14 @@ namespace Briar {
             ShowRoofs(false);
         }
 
-        private Button Control(NeedArt.Tool tool,string caption,float right,UnityEngine.Events.UnityAction action) {
-            var button=new GameObject(caption,typeof(RectTransform),typeof(Image),typeof(Button)).GetComponent<Button>();
-            button.targetGraphic=button.GetComponent<Image>();
-            var rect=button.image.rectTransform;
-            rect.SetParent(HUDController.Instance.transform,false);
-            rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one;
-            rect.sizeDelta=new Vector2(158,46);
-            rect.anchoredPosition=new Vector2(right,-14);
-            UI.PlaceholderHud.Style(button);
-            UI.PlaceholderHud.Label(button,caption);
-            var title=button.GetComponentInChildren<Text>();
-            title.rectTransform.offsetMin=new Vector2(39,1);
-            title.rectTransform.offsetMax=new Vector2(-4,-1);
-            title.horizontalOverflow=HorizontalWrapMode.Wrap;
-            title.resizeTextMaxSize=19;
-            var badge=new GameObject("Icon",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
-            badge.transform.SetParent(rect,false);
-            badge.rectTransform.anchorMin=badge.rectTransform.anchorMax=new Vector2(0,.5f);
-            badge.rectTransform.sizeDelta=new Vector2(32,32);
-            badge.rectTransform.anchoredPosition=new Vector2(23,0);
-            badge.raycastTarget=false;
-            badge.sprite=NeedArt.Badge(tool);
-            button.onClick.AddListener(action);
-            return button;
-        }
-
         private void Update() {
             if (notice && Time.unscaledTime>=hideAt) notice.transform.parent.gameObject.SetActive(false);
             if (!Application.isFocused) { Cancel(); return; }
             var focus=EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
             if (focus && focus.GetComponent<InputField>()) return;
-            if (Input.GetKeyDown(KeyCode.V)) PreviewVoice();
-            if (Input.GetKeyDown(KeyCode.L)) CycleLight();
-            if (Input.GetKeyDown(KeyCode.R)) Toggle();
-            if (Input.GetKeyDown(KeyCode.F5)) QuickSave();
         }
 
-        private void PreviewVoice() {
+        public void PreviewVoice() {
             if(AudioListener.volume<=0) { Say("Press M to turn the sound back on."); return; }
             var actor=HouseholdController.Instance.selectedPony;
             if(!actor) { Say("Select a pony in Live mode first."); return; }
@@ -176,15 +137,14 @@ namespace Briar {
                 Say(actor.ponyName+" is busy. Try a greeting in a moment.");
         }
 
-        private void CycleLight() {
+        public void CycleLight() {
             var cycle=Assets.Scripts.Controllers.DayCycleController.Instance;
             if(!cycle) return;
             cycle.NextLight();
-            UI.PlaceholderHud.Label(lightButton,cycle.Caption);
             Say(cycle.Preview==0 ? "Following the household clock" : "Lighting preview   /   Household time is unchanged");
         }
 
-        private void QuickSave() {
+        public void QuickSave() {
             if(start.HasValue || Input.GetMouseButton(0) || ToolController.Instance.buyTool.IsMoving) {
                 Say("Finish placing the item before saving."); return;
             }
@@ -213,7 +173,6 @@ namespace Briar {
         public void ShowRoofs(bool show) {
             RoofsVisible = show && covers.Count>0;
             foreach(var roof in covers.Values) roof.SetActive(RoofsVisible);
-            if(viewButton) UI.PlaceholderHud.Label(viewButton,RoofsVisible ? "Hide roof  R" : "Show roof  R");
         }
 
         private void Paint(TerrainTile tile,int id) {

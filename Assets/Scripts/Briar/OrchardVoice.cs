@@ -88,7 +88,7 @@ namespace Briar {
 
         internal void InitHost(int n) {
             if(n<0 || n>=3) throw new ArgumentOutOfRangeException(nameof(n));
-            speech=Soundscape.Channel(gameObject,36);
+            speech=Soundscape.Channel(gameObject,36,2);
             effect=Soundscape.Channel(gameObject,96);
             VoiceName=Names[n+3];
             bank=Load(n+3);
@@ -97,7 +97,7 @@ namespace Briar {
         internal void Init(Pony pony) {
             if(!pony) throw new ArgumentNullException(nameof(pony));
             actor=pony;
-            speech=Soundscape.Channel(gameObject,32);
+            speech=Soundscape.Channel(gameObject,32,2);
             effect=Soundscape.Channel(gameObject,96);
             int index=pony.race==PonyRace.Pegasus?0:pony.race==PonyRace.Unicorn?2:1;
             VoiceName=Names[index];
@@ -115,7 +115,8 @@ namespace Briar {
             audition=preview;
             held=false;
             speech.clip=take.clip;
-            voiceLevel=speech.volume=level;
+            voiceLevel=level;
+            ClassicSoundMix.SetSourceGain(speech,level);
             speech.mute=false;
             // Each bank already has its own vocal character. Keep formants and timing natural.
             speech.pitch=.99f+.02f*(float)random.NextDouble();
@@ -220,9 +221,9 @@ namespace Briar {
                 effect.panStereo=pan;
                 float distance=Mathf.Max(Mathf.Abs(pos.x-.5f),Mathf.Abs(pos.y-.5f));
                 float fade=Mathf.InverseLerp(.98f,.39f,distance);
-                effect.volume=fade;
+                ClassicSoundMix.SetSourceGain(effect,fade);
                 speech.mute=!audition && fade<.01f;
-                if(Talking && !audition) speech.volume=voiceLevel*fade;
+                if(Talking) ClassicSoundMix.SetSourceGain(speech,voiceLevel*(audition?1:fade));
             }
             float target=0;
             if(speech.isPlaying && take!=null) {

@@ -139,7 +139,6 @@ namespace Briar {
         }
         private void MarketInput() {
             if(!fair) return;
-            if(Input.GetKeyDown(KeyCode.N)) VisitMarket();
             if(Input.GetKeyDown(KeyCode.U)) OpenKitchen();
             if(Input.GetKeyDown(KeyCode.Escape)) CloseMarket(true);
         }

@@ -30,19 +30,19 @@ The player creates its content, mods and save directories on first launch. Disco
 
 A new Briar Cottage opens in Live mode with a kitchen, dining table, sitting area, garden, two beds and a separate bathroom. A saved property keeps its own layout. You can buy the new furnishings for an existing household.
 
-**Willow House** has an easel and mirror beside a courtyard fountain. **Maple Lodge** has chess and a workbench. Both gardens come with three kitchen boxes. Set each pony's name, kind, colours, accessory and temperament. **Move in and save** creates a separate property for that pair. **Back** leaves the address unused. Lot zero, the four building plots and the two new addresses (101 and 102) use separate saves. Press **F5** to save later changes.
+**Willow House** has an easel and mirror beside a courtyard fountain. **Maple Lodge** has chess and a workbench. Both gardens come with three kitchen boxes. Set each pony's name, kind, colours, accessory and temperament. **Move in and save** creates a separate property for that pair. **Back** leaves the address unused. Lot zero, the four building plots and the two new addresses (101 and 102) use separate saves. Press **Ctrl+S** to save later changes.
 
-- Select a pony by name. Click the ground, an object or another pony to see your choices. Click the active pony's portrait in the centre of the menu to dismiss it without giving an order. Right-click and Esc also dismiss the menu. Try preparing pancakes at the icebox, sitting at the table, or turning on the radio and dancing. Click the action at the top to cancel it.
-- In **Buy**, pick a category and a thumbnail. Rotate with Q or E. Hold left Shift to place more than one. Select an existing item to move it or use Delete to sell it. Beds are under Seating. Baths and toilets are under Plumbing.
+- Select a pony's portrait. Click the ground, an object or another pony to see your choices. Click the active pony's portrait in the centre of the menu to dismiss it without giving an order. Right-click and Esc also dismiss the menu. Try preparing pancakes at the icebox, sitting at the table, or turning on the radio and dancing. Click the action at the top to cancel it.
+- In **Buy**, pick a category and a thumbnail. Rotate the held object with **<** or **>** (the comma and period keys). Hold left Shift to place more than one. Select an existing item to move it or use Delete to sell it. Beds are under Seating. Baths and toilets are under Plumbing.
 - In **Build**, select **Walls**, then **Wall $20**. Drag across the ground to place a wall. Hold left Shift while dragging to enclose a room or left Ctrl to remove walls. The wall view cycles through **Cut**, **Full** and **Low**. Use **Full** to place a door or window with one clear tile on each side of the wall.
-- In Live mode, use **Tab** to switch ponies, **Home** to center the view and **P** to pause or resume at the previous speed. My day follows the selected pony and shows the current activity, progress and tips when needs run low.
+- In Live mode, use **Space** or **N** to switch ponies, **Enter** to center the view and **P** to pause or resume at the previous speed. My day follows the selected pony and shows the current activity, progress and tips when needs run low.
 - Hold the right mouse button and drag to move the ground with the pointer. The wheel zooms around the pointer. The + and - buttons zoom around the centre of the view. At the edge of a lot the camera stops moving. The pointer switches from the system arrow to small action badges over the lot.
-- Hold **Ctrl** and tap the **Left** or **Right** arrow to rotate the view a quarter turn. Either Ctrl key works. The arrow keys alone pan the camera.
+- Press **<** or **>** (comma or period) to rotate the view a quarter turn when no object is held. The arrow keys pan the camera.
 - Use **Options > Quit lot** to return to the main menu. Choose **Save and return**, **Leave without saving** or **Cancel**. Use **Edit and leave** to change the property name and description before saving. Only **Exit game** on the main menu closes the program.
 - Drag a window edge to resize the game, or double-click its title bar to maximize or restore it. The controls adapt to both the height and width of the window.
-- Under **Build**, select a thumbnail in **Terrain** or **Water**, then drag on clear ground. Hold Ctrl and drag to restore grass. Water blocks walking and furniture placement. **Move** returns to the furniture tool when there are no stair presets.
-- Under **Build > Roof**, drag a rectangle from 2 by 2 to 32 by 32 tiles. Choose slate, clay or the lantern pavilion. Ctrl-click within a roof to remove it. Press **R** or use the upper right button to look inside. **Build > Paint** includes four framed landscapes.
-- Save with **F5** or the **Save** button. On subsequent saves the previous version is kept as a sibling file with a `.bak` suffix. The Windows player stores homes under `SaveData/Property` beside the executable.
+- Under **Build**, select a thumbnail in **Terrain** or **Water**, then drag on clear ground. Hold Ctrl and drag to restore grass. Water blocks walking and furniture placement. The **Hand** tool returns to selecting and moving existing objects.
+- Under **Build > Roof**, drag a rectangle from 2 by 2 to 32 by 32 tiles. Choose slate, clay or the lantern pavilion. Ctrl-click within a roof to remove it. Use the roof icon in the lower-left controls to look inside. **Home** and **End** step through the wall and roof views. **Build > Paint** includes four framed landscapes.
+- Save with **Ctrl+S** or the **Save** button. On subsequent saves the previous version is kept as a sibling file with a `.bak` suffix. The Windows player stores homes under `SaveData/Property` beside the executable.
 - Press M to toggle sound. The game synthesizes music for Buy, Build and the radio when those music collections are empty.
 
 The 41 catalog objects, six floor finishes and ten wall finishes are defined under `Assets/Scripts/Briar`. Additional cooking and spill models use the IDs expected by the existing behavior scripts. The built-in shader is `Assets/Resources/BriarTint.shader`. Keep the preset IDs stable for save compatibility. Furniture and music loaded from external content retain priority.
@@ -56,18 +56,28 @@ The pictures in `Assets/Resources/OrchardArt` were generated locally with SD-Tur
 - Click the other pony in Live mode to start a conversation. Try a joke, a compliment or a disagreement. A falling out opens the option to apologize. Once both ponies count each other as friends, they can confide in one another. Each remembers their own side of the friendship. A busy pony can finish a task before talking.
 - Ponies with low social needs can seek each other out. They can also read for fun or pick an apple when hungry. Furnishings, lighting and mess affect how pleasant the room feels. Hygiene now counts toward mood.
 - Click a ripe apple tree and choose between eating an apple and selling the crop. Each tree produces one harvest a day at 6 AM. The first basket earns $30. Every three sales increase that pony's grower level, up to level five. This is a small source of household income. There is no career schedule yet.
-- Press **L** or click the light button next to the roof controls to preview sunset, night and noon, then return to the clock. The preview leaves the simulation clock alone. Try placing a floor lamp beside the bed or lanterns along a path to see their reach.
-- Existing saves can be opened directly. A pony without a recorded friendship or harvest history starts at neutral familiarity and grower level one. Press **F5** to save changes.
+- Choose the clock preview in the **House** panel to preview sunset, night and noon, then return to the clock. The preview leaves the simulation clock alone. Try placing a floor lamp beside the bed or lanterns along a path to see their reach.
+- Existing saves can be opened directly. A pony without a recorded friendship or harvest history starts at neutral familiarity and grower level one. Press **Ctrl+S** to save changes.
 
-### Compact live controls
+### Original retail control layout
 
-The live control bar follows the original Sims layout: a raised curved mode and camera cluster on the left, small resident portraits, central household shortcuts and eight segmented need meters on the right. At 1600 by 900 the main bar occupies about 144 pixels of height, leaving more of the lot visible. Hover and click behavior stays on the visible controls; the older, taller prefab strip is hidden only in Live mode and returns for Buy, Build and Options. The Day card has moved into **My day**, where activity, advice and progress remain available. **Style**, **Skills**, camera rotation, zoom, wall view and all four clock speeds remain on the bar.
+The control strip uses the original retail **The Sims (2000)** arrangement: a dark navy base, raised curved mode buttons at the lower left, the camera diamond, clock and speeds, household portraits, the five character panels and two columns of four thin needs bars. The fixed proportions scale uniformly with the window; extra widescreen space continues the plain blue background. The left shell stays present in Live, Buy, Build, Camera and Options. The former upper toolbar and broad text-button dashboard have been removed.
+
+**F1** selects Live or collapses its character panel. **F2** selects Buy and toggles Function/Room sorting when already buying. **F3** selects Build, **F4** Camera and **F5** Options. **Z/X** change catalog pages; **+/-** zoom; **Home/End** raise/lower the wall view. **Space/N** select the next resident, **Enter** centers the selected resident, **P/~** pause and **1/2/3** choose speed. Save with **Ctrl+S**. **A** toggles anti-aliasing and **S** shadows. Options has independent **FX**, **Music** and **Vox** levels; master mute remains **M**. Floor controls remain disabled because this fork supports one floor.
+
+The five character panels are Mood, Personality, Relationships, Job and House. Clicking a need opens information without issuing an order. Existing pony-specific activities remain available through their appropriate panels: **House > My day > Care** holds explicit help actions, Personality opens clothes and voice previews, Job opens learning, and House opens the kitchen, market and light/weather previews. The panels display the household's actual data.
+
+In **F4 Camera**, choose a picture size and quality, position the frame over the world, and click to save a JPEG in **Pictures / Briar Cottage**. The frame stays clear of the controls, including the raised mode buttons. The filmstrip control is disabled because this fork does not yet include a photo album.
+
+The layout and key assignments were checked against the original Windows manual (control panel and Live mode sections, Buy catalog page 78, Build catalog page 84) and the [retail reference card](https://archive.org/download/sims-manual/Sims_Reference.pdf). The [manual scan](https://manuals.plus/m/38f933b1d670db0ce5e14bd35ee1179420918823ee873fcb4e3808d82dcbbe34.pdf) and a [retail gameplay screenshot](https://4.bp.blogspot.com/-1yUTKkCrtvQ/WSDHdHknkfI/AAAAAAAAkKY/NyM74so_yRQBMa2VclVJ9CXil3-Mmbx6ACLcB/s1600/TheSims.jpg) are visual references. The implementation uses locally drawn interface geometry and the existing pony artwork; it does not bundle screenshots or game files from The Sims.
+
+Doors and windows now retain their lower geometry when their containing wall is lowered. A doorway shows its threshold and lower jambs with an open passage between them; the plain wall slab does not fill the gap. The visible lower portion remains selectable. Raising the wall or picking up the opening restores the complete model and selection bounds.
 
 ### Voices and the garden
 
-Press **V** or choose **Voice** for a greeting from the selected pony. Switch with **Tab** to preview another resident. The greeting also works while paused. An active conversation or bed sleep blocks the preview; press V again after it finishes. **M** toggles the game's master sound. To hear a full exchange, use normal speed and choose **Tell a joke** on the other pony. Faster speeds use shorter reactions without speeding up playback.
+Choose **Personality > Voice** for a greeting from the selected pony. Switch with **Space** or **N** to preview another resident. The greeting also works while paused. An active conversation or bed sleep blocks the preview; choose Voice again after it finishes. **M** toggles the game's master sound. To hear a full exchange, use normal speed and choose **Tell a joke** on the other pony. Faster speeds use shorter reactions without speeding up playback.
 
-The residents and market keepers speak a made-up language. Sorrel, Clover and Lyric provide three resident voices; Pip, Marigold and Chime each have a separate market voice. Every voice has 48 synthesized takes across sixteen expressions, with three readings of each. Greetings, jokes, apologies, quiet exchanges, gathering, tasting, study and trade have their own phrases. Resident voices follow the pony kind: Pegasus, Earth pony and Unicorn respectively. The mouth follows the sound level of the current syllable, and speech bubbles highlight the active speaker. Pausing holds dialogue and resumes at the same position; fast game speeds use short reactions without changing vocal pitch. Hooves sound different on flooring and grass. Listen for paper, rustling leaves, bath splashes and a crackling fire. **L** previews the change from daytime birds to crickets at night.
+The residents and market keepers speak a made-up language. Sorrel, Clover and Lyric provide three resident voices; Pip, Marigold and Chime each have a separate market voice. Every voice has 48 synthesized takes across sixteen expressions, with three readings of each. Greetings, jokes, apologies, quiet exchanges, gathering, tasting, study and trade have their own phrases. Resident voices follow the pony kind: Pegasus, Earth pony and Unicorn respectively. The mouth follows the sound level of the current syllable, and speech bubbles highlight the active speaker. Pausing holds dialogue and resumes at the same position; fast game speeds use short reactions without changing vocal pitch. Hooves sound different on flooring and grass. Listen for paper, rustling leaves, bath splashes and a crackling fire. The House panel’s clock preview changes daytime birds to crickets at night.
 
 The speech banks live in `Assets/Resources/BriarSpeech`. Their Unity import setting must remain **Decompress On Load** so the player can separate the takes and measure each one. Playback is offline; the game ships only compressed recordings, with no synthesis model or runtime inference. Each mono bank has 48 slots of 2 seconds at 24 kHz. The loader trims trailing silence and caches the speech envelopes. `Tools/make_briar_voices.py LOCAL_MODEL_ROOT` regenerates the banks from the pinned Kokoro ONNX model and original phoneme scripts; see [voice build and provenance](Tools/BRIAR_VOICES.md) for exact dependencies, model revision and validation. These are synthesized character-inspired voices, not recordings or voice clones of the show's actors. Environmental effects use procedural synthesis in `Soundscape.cs`.
 
@@ -96,15 +106,15 @@ The academy uses the six fields in the public 2021 `SkillStats` class. Coursewor
 
 ### Living at Orchard Lane
 
-In Live mode, click one of the eight needs to queue an appropriate activity. The pony looks for a reachable object or a free housemate. Hunger first considers available food and ripe fruit. If those are unavailable a trip to the icebox costs $10. Missing furniture prompts a suggestion. The camera controls stay on the left. Click the selected portrait to centre it, or use **F** to follow the selected pony. Manual camera movement stops following.
+In Live mode, click one of the eight needs to read its information. To queue care, choose **House > My day > Care** and the appropriate **Help** action. The pony looks for a reachable object or a free housemate. Hunger first considers available food and ripe fruit. If those are unavailable a trip to the icebox costs $10. Missing furniture prompts a suggestion. The camera controls stay on the left. Click the selected portrait to centre it, or right-click its portrait to follow the selected pony. Manual camera movement stops following.
 
 **J** opens My day. Each pony earns one star per daily wish for a friendly conversation, a completed study or practice session, and tending a crop or harvesting fruit. Click an unfinished wish to queue an activity. Collect the reward before midnight. The first day pays $70 and consecutive days add $5 up to $90. Friday and weekend play use the same rules.
 
-**Style** changes coat and mane colours, accessories and temperament. Easygoing ponies get extra comfort while reading or resting. Gardeners earn more for produce, scholars learn faster from books, outgoing ponies make friends faster and creative ponies gain more from creative practice. Appearance, preferences, harvests and progress are saved separately for each pony with **F5**. Existing households keep their preset number and use its new colours.
+**Style** changes coat and mane colours, accessories and temperament. Easygoing ponies get extra comfort while reading or resting. Gardeners earn more for produce, scholars learn faster from books, outgoing ponies make friends faster and creative ponies gain more from creative practice. Appearance, preferences, harvests and progress are saved separately for each pony with **Ctrl+S**. Existing households keep their preset number and use its new colours.
 
 Look for **LARK** on the title screen. In Briar Cottage, the Natural preset pairs a honey coat with a straw mane for Sorrel and a pearl coat with an iris mane for Clover. The palette uses video samples from the German version of *Friendship Is Magic*, season one, episode one. These are measurements from decoded frames, so they may differ from studio paint values. Accent colours and hairstyles are specific to these residents. The ponies use flat fills in clear daylight, with coloured outlines and a darker band under each form. The house, trees and furniture keep their own lighting.
 
-**Style > Mix colors** opens the palette. Choose Coat, Mane, Stripe or Scarf, then select one of 21 measured colours. The preview shows its sRGB hex value. The room lights and time of day affect the shade you see on the pony. **Reset color** restores the selected part. **Reset all colors** restores the whole preset. Choosing any preset also clears custom colours, while changing accessories keeps them. Click **Done** to return to Style and press **F5** to save.
+**Style > Mix colors** opens the palette. Choose Coat, Mane, Stripe or Scarf, then select one of 21 measured colours. The preview shows its sRGB hex value. The room lights and time of day affect the shade you see on the pony. **Reset color** restores the selected part. **Reset all colors** restores the whole preset. Choosing any preset also clears custom colours, while changing accessories keeps them. Click **Done** to return to Style and press **Ctrl+S** to save.
 
 Choose **Buy > Garden** from the opening view or **Build > Garden**. Place a Kitchen box with a free space next to it. Sow berries, tomatoes or squash, water the soil and watch for flowers and fruit. Crops take 65, 90 or 125 game minutes after watering. A ripe crop can be eaten or sold once. With full free will, **Auto tend** lets a pony sow berries in empty boxes and water dry ones during the day. Harvesting remains a player choice. Rest beside a Song fountain, apple tree or hearth to improve comfort and fun.
 
@@ -142,16 +152,17 @@ Briar Cottage builds on the public 2021 code. The team described the [later rewr
 
 ## Play Mode tests
 
-In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.Tests.StartupTests` in Play Mode. The tests skip if lot zero already has a save.
+In a clean checkout, open **Window > General > Test Runner** and run the `ThePonies.Tests` assembly in Play Mode with graphics enabled. `WallOpeningTests` renders the actual low opening geometry, so do not pass `-nographics` for that fixture. The tests skip if lot zero already has a save.
 
 - `LoadFirstLotAndWalk` loads the startup scene, clicks the first lot, checks the household, queues a move and verifies that the clock and character advance.
+- The three `WallOpeningTests` regressions cover all four doorway orientations, visible low jambs and threshold, the clear central gap, restored full geometry, the actual pickup/cancel path and low window panels.
 - `WallBlocksFollowVisibilityAndDirection` places walls in both directions, checks their dimensions and material slots in both views, and removes them.
 - `PublicControlsOpenTheWallTool` verifies the ground texture, clicks through the wall controls, cycles visibility and switches household members.
 - `CottageContentAndLayoutSurviveSerialization` checks the models, occupied tiles, catalog, rotation, wall opening and JSON save data.
 - `DiningChairAndKitchenAreReachable` seats a pony at the table and follows the trip to the icebox and stove until the pancakes are ready.
 - `PointerUsesSystemArrowAndTransparentActionIcons` checks the default cursor and the alpha channel and hotspot of each custom cursor.
 - `LandscapeToolsPreserveRoutesFundsAndSaveData` checks catalog controls, land and water editing, blocked paths, purchase costs, roof removal and save serialization.
-- `LiveGuideChangesSelectionAndPreservesSpeed` verifies switching and centering, the active pony label and the previous speed after pause.
+- `OriginalShortcutsSelectResidentsAndPreserveClockSpeed` verifies Space/N selection, Enter centering, pause/resume, original wall keys and F5 opening Options without writing a save.
 - `ConversationsAreMutualCancelableAndSaved` checks partner selection, cancellation, opinions, unlocks and serialized exchanges.
 - `OrchardPaysOnceAndRegrowsAtSix` checks cancellation, payment, harvest records, the daily reset and eating an apple.
 - `LightPreviewLeavesHouseholdTimeAlone` cycles the light control, checks local lights and confirms the clock stays paused.
@@ -160,7 +171,11 @@ In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.
 - `MarketKeepersUseThreeDistinctNaturalVoices` checks each keeper's actual trade dialogue and separate bank.
 - `DialoguePausesAndResumesWithoutChangingVocalPitch` checks held playback, resume, fast clock, immediate cancellation while paused and a greeting without a game tick.
 - `ConversationVoicesFollowTurnsAndCancel` checks turn taking and cancellation in a live conversation.
-- `CompactLiveHudHidesLegacyControlsAndRestoresOtherModes` checks that the older controls remain noninteractive and invisible in Live mode, then return in Buy, Build and Options.
+- `ClassicShellKeepsLegacyControlsHiddenInEveryMode` checks that the obsolete menu remains hidden and noninteractive while the classic shell and selected mode stay accessible.
+- The empty-lot regression verifies that the same classic shell exposes Build and Options without a household, while Live remains disabled.
+- `ClassicSoundOptionsSeparateEffectsMusicAndVoices` checks actual UI, music, environment and speech sources against the three independent channels without persisting test values.
+- `OriginalSoundSlidersKeepFillAndHandleWithinTheirTracks` checks the real slider geometry at minimum, midpoint and maximum without saving preferences.
+- `ClassicClockTracksTheActualTwelveHourOption` exercises the real Options checkbox and visible clock at afternoon, midnight and noon, then restores the original setting, preference and household time.
 - `GardenAndSoundRespondToNight` checks ground and water materials, butterfly activity, crickets and fireplace levels.
 - `EveryCourseHasAReachableStationAndDeskControls` opens the journal and checks all six subjects in a fresh cottage.
 - `StudyAndPracticeSurviveQueueSaveAndCancellation` checks saved XP, queued progress, cancellation, legacy defaults, practice and a retake.
@@ -168,7 +183,7 @@ In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.
 - `CoachingRequiresAnExperiencedTeacherAndImprovesTheStudent` checks the level gap and both ponies' gains.
 - `GraduationAndPromotionsRequireRealCreditsAndMutualFriends` checks grades, the level cap, payments, daily limits and rank requirements.
 - `StudioToolsGiveFasterPracticeAndLowNeedsStopIt` exercises all six dedicated stations and resource release.
-- `LiveDashboardDrivesRealNeedsAndPhotoMode` exercises the new controls and action queue.
+- `ClassicCharacterPanelsKeepNeedsInformationalAndActionsExplicit` verifies informational need clicks, wardrobe, learning, camera mode and explicit care commands.
 - `NewLooksAndWishesAreIndividualAndPersisted` checks personality bonuses, appearance, streaks and save independence.
 - `PlantWaterHarvestAndSellOnlyOnce` covers growth stages, cancellation, save restoration and consumption.
 - `OnlyRealRainWatersExposedPlanters` checks rain timing, shelter and previews.
@@ -182,7 +197,7 @@ In a clean checkout, open **Window > General > Test Runner** and run `ThePonies.
 - The home tests cover room and door access, household creation, separate schedules, sleep across midnight, naps, player overrides, washroom exits and daily feeding.
 - Save tests switch between German, French and English number formats and exercise a previously corrupted meal. Decimal values in save data always use a point.
 
-- Camera and menu tests cover screen alignment across rotations and zooms, short and 4K windows, portrait cancellation, screen edges, duplicate clicks, Ctrl rotation, canceling a return and leaving for the main menu without writing a save.
+- Camera and menu tests cover screen alignment across rotations and zooms, short and 4K windows, portrait cancellation, screen edges, duplicate clicks, original angle-bracket rotation, canceling a return and leaving for the main menu without writing a save.
 
 # License
 Upon agreement of all the former programmers who could be contacted, the project's codebase is provided under the GNU General Public License v3.0.

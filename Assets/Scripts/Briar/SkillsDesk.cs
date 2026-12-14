@@ -12,7 +12,7 @@ namespace Briar {
             Accent=OrchardUI.Amber, Jade=OrchardUI.Green, Active=OrchardUI.Selected;
         private const int Width=562, Height=696;
         private Font face;
-        private Button open,primary,secondary,schedule;
+        private Button primary,secondary,schedule;
         private RectTransform root;
         private Text title,summary,detail,note,hint,status;
         private RawImage portrait;
@@ -94,10 +94,9 @@ namespace Briar {
             b.interactable=enabled;
         }
 
-        internal void Initialize(Button launcher) {
-            open=launcher;
+        internal void Initialize(Transform parent) {
             face=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            meter=Paper(open.transform.parent,"Lesson meter",0,0,208,48,Deep).rectTransform;
+            meter=Paper(parent,"Lesson meter",0,0,208,48,Deep).rectTransform;
             meter.pivot=new Vector2(.5f,0);
             badge=Paper(meter,"Subject",7,6,36,36,Color.white);
             badge.type=Image.Type.Simple;
@@ -105,7 +104,7 @@ namespace Briar {
             Paper(meter,"Track",49,32,146,7,Panel);
             fill=Paper(meter,"XP",49,32,0,7,Jade);
             meter.gameObject.SetActive(false);
-            var border=Paper(open.transform.parent,"Skills journal",0,0,Width,Height,OrchardUI.Sky);
+            var border=Paper(parent,"Skills journal",0,0,Width,Height,OrchardUI.Sky);
             border.raycastTarget=true;
             root=border.rectTransform;
             root.anchorMin=root.anchorMax=root.pivot=Vector2.one;
@@ -299,7 +298,6 @@ namespace Briar {
 
         void Update() {
             bool live=ModeController.Instance.CurrentMode==HudPanel.Live && Actor;
-            if(open.gameObject.activeSelf!=live) open.gameObject.SetActive(live);
             if(!live) { Close(); return; }
             var focus=EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
             if(Application.isFocused && !(focus && focus.GetComponent<InputField>())) {

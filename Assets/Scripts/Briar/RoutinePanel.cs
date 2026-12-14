@@ -47,7 +47,7 @@ namespace Briar {
             B(routine,"Quick wash","Wash up",291,321,258,45,()=>AtHome.Queue(Actor,AtHome.Wash));
             feed=B(routine,"Feed aquarium"," ",21,376,258,45,()=>AtHome.Queue(Actor,AtHome.Feed));
             careForFish=B(routine,"Auto feed"," ",291,376,258,45,()=>Actor.life.FeedFish=!Actor.life.FeedFish);
-            T(routine,"T   Routine       J   Wishes       F5   Save",22,433,520,30,17,Mint);
+            T(routine,"T   Routine       J   Wishes       Ctrl+S   Save",22,433,520,30,17,Mint);
         }
         private void RefreshRoutine() {
             var life=Actor.life;

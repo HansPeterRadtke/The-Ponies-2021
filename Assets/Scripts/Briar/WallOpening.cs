@@ -8,14 +8,28 @@ namespace Briar {
     public sealed class WallOpening : MonoBehaviour {
         private PropertyObject owner;
         private Wall span;
-        private Renderer frame;
-        private Collider hit;
+        private Renderer frame, loweredFrame;
+        private BoxCollider hit;
+        private Vector3 fullCenter, fullSize, lowCenter, lowSize;
+        private bool lowered;
         private Vector2Int tile;
         private ObjectRotation facing;
 
         private void Awake() {
             frame = GetComponentInChildren<MeshRenderer>();
             hit = GetComponentInChildren<BoxCollider>();
+            if (hit) {
+                fullCenter = hit.center;
+                fullSize = hit.size;
+            }
+        }
+
+        internal void Prepare(Transform lower) {
+            loweredFrame = lower.GetComponent<MeshRenderer>();
+            loweredFrame.enabled = false;
+            var bounds = lower.GetComponent<MeshFilter>().sharedMesh.bounds;
+            lowCenter = new Vector3(fullCenter.x,bounds.center.y,fullCenter.z);
+            lowSize = new Vector3(fullSize.x,bounds.size.y,fullSize.z);
         }
 
         private void OnTransformParentChanged() {
@@ -32,8 +46,21 @@ namespace Briar {
                 span=PropertyController.Property.GetWalls(owner.GetRequiredWallBorders()).FirstOrDefault();
             }
             if (!span) return;
-            span.meshRenderer.enabled = span.Lowered;
-            frame.enabled = hit.enabled = !span.Lowered;
+            // Both representations include the wall edges; the plain wall would fill the doorway.
+            span.meshRenderer.enabled = false;
+            SetLowered(span.Lowered);
+        }
+
+        private void SetLowered(bool value, bool force=false) {
+            if (!force && lowered==value) return;
+            lowered=value;
+            if (frame) frame.enabled=!value || !loweredFrame;
+            if (loweredFrame) loweredFrame.enabled=value;
+            if (hit) {
+                hit.enabled=true;
+                hit.center=value && loweredFrame ? lowCenter : fullCenter;
+                hit.size=value && loweredFrame ? lowSize : fullSize;
+            }
         }
 
         private void OnDisable() { Release(); }
@@ -41,8 +68,7 @@ namespace Briar {
         private void Release() {
             if (span) span.meshRenderer.enabled=true;
             span=null;
-            if (frame) frame.enabled=true;
-            if (hit) hit.enabled=true;
+            SetLowered(false,true);
         }
     }
 }

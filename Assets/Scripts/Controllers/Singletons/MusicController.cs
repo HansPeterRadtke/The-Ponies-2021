@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using Assets.Scripts.Util;
 using Controllers;
@@ -40,6 +40,7 @@ public class MusicController : SingletonMonoBehaviour<MusicController> {
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode) {
         audioSource = Camera.main.gameObject.AddComponent<AudioSource>();
+        Briar.ClassicSoundMix.Bind(audioSource,1);
     }
 
     /// <summary>

@@ -79,59 +79,74 @@ namespace ThePonies.Tests {
 
         [UnityTest]
         public IEnumerator PublicControlsOpenTheWallTool() {
-            if (new PropertyLoader().PropertyExists(0)) {
-                Assert.Ignore("The starter lot already has a save. Run in a clean checkout.");
-            }
-
-            yield return SceneManager.LoadSceneAsync("LoadScreen");
-            yield return WaitForScene("PropertyScene");
-            Object.FindAnyObjectByType<PropertyMenuController>().lotButtons[0].onClick.Invoke();
-            yield return WaitForScene("GameSceneTest");
-
+            yield return OpenFreshCottage();
+            yield return null;
             var lot = PropertyController.Property;
             var ground = lot.terrainTiles[0, 0].model.GetComponent<MeshRenderer>().sharedMaterial;
             Assert.IsNotNull(ground.mainTexture);
             Assert.AreSame(ground, lot.terrainTiles[0, 1].model.GetComponent<MeshRenderer>().sharedMaterial);
-
             var hud = HUDController.Instance;
-            var build = ModeController.Instance.buildModeButton.GetComponent<Button>();
-            var label = build.GetComponentInChildren<Text>();
-            Assert.AreEqual("Build", label.text);
-            Assert.IsFalse(label.raycastTarget);
+            Button Find(string id) => hud.GetComponentsInChildren<Button>().Single(b => b.name == id);
+            var build = Find("Go build");
+            Assert.IsTrue(build.IsInteractable());
             build.onClick.Invoke();
             yield return null;
             Assert.AreEqual(HudPanel.Build, ModeController.Instance.CurrentMode);
-            Assert.AreEqual(build.colors.highlightedColor, build.colors.normalColor);
-            var walls = hud.GetComponentsInChildren<Button>().Single(b => b.name == "cat_walls");
-            Assert.AreEqual("Walls", walls.GetComponentInChildren<Text>().text);
+            var walls = Find("cat_walls");
+            Assert.IsTrue(walls.IsInteractable());
             walls.onClick.Invoke();
             yield return null;
             var catalog = CatalogController.Instance;
             Assert.IsTrue(catalog.catalogBar.gameObject.activeInHierarchy);
-            var item = catalog.catalogBar.GetComponentsInChildren<Button>()
-                .Single(b => b.GetComponentInChildren<Text>()?.text == "Wall\n$20");
+            var item = catalog.catalogBar.GetComponentsInChildren<Button>().First(b =>
+                b.transform.parent == catalog.catalogBar && b != catalog.catalogPreviousButton && b != catalog.catalogNextButton);
+            Assert.IsTrue(item.IsInteractable());
             item.onClick.Invoke();
             Assert.AreSame(catalog.toolController.wallTool, catalog.toolController.ActiveTool);
             Assert.AreEqual("Wall", catalog.objectInfoPanel.titleText.text);
-            StringAssert.Contains("Shift + drag", catalog.objectInfoPanel.previewImage.GetComponentInChildren<Text>().text);
-
-            var view = WallVisibilityController.Instance;
-            view.SetWallVisibility(WallVisibility.Full);
-            view.wallVisibilityButton.onClick.Invoke();
-            Assert.AreEqual(WallVisibility.Low, view.wallVisibility);
-            Assert.AreEqual("Low", view.wallVisibilityButton.GetComponentInChildren<Text>().text);
-            ModeController.Instance.liveModeButton.GetComponent<Button>().onClick.Invoke();
+            Find("Go live").onClick.Invoke();
             yield return null;
             Assert.IsFalse(catalog.objectInfoPanel.gameObject.activeSelf);
-            Assert.AreNotEqual(build.colors.highlightedColor, build.colors.normalColor);
             var household = HouseholdController.Instance;
-            var pane = household.playableCharactersView;
             var before = household.selectedPony;
-            var other = pane.charactersButtonsPane.GetComponentInChildren<Button>();
-            other.onClick.Invoke();
+            Find("Resident 1").onClick.Invoke();
             Assert.AreNotSame(before, household.selectedPony);
-            Assert.AreEqual(household.selectedPony.ponyName,
-                pane.selectedCharacterPortrait.GetComponentInChildren<Text>().text);
+            Find("Resident 1").onClick.Invoke();
+            var centre = CameraController.Instance.holder.position;
+            Assert.AreEqual(household.selectedPony.transform.position.x, centre.x, .01f);
+            Assert.AreEqual(household.selectedPony.transform.position.z, centre.z, .01f);
+        }
+
+        [UnityTest]
+        public IEnumerator EmptyBuildingPlotsUseTheSameClassicControls() {
+            if (new PropertyLoader().PropertyExists(1)) Assert.Ignore("Empty plot has a saved property; do not replace it.");
+            yield return SceneManager.LoadSceneAsync("LoadScreen");
+            yield return WaitForScene("PropertyScene");
+            Object.FindAnyObjectByType<PropertyMenuController>().lotButtons[1].onClick.Invoke();
+            yield return WaitForScene("GameSceneTest");
+            yield return null;
+            yield return null;
+            var lot = PropertyController.Property;
+            Assert.IsNull(lot.household);
+            var rail = lot.GetComponent<HearthHud>();
+            Assert.IsTrue(rail.enabled);
+            Assert.NotNull(rail.ClassicModeContent);
+            var hud = HUDController.Instance;
+            Button Find(string id) => hud.GetComponentsInChildren<Button>().Single(b => b.name == id);
+            Assert.IsFalse(Find("Go live").IsInteractable());
+            Find("Go build").onClick.Invoke();
+            yield return null;
+            yield return null;
+            Assert.AreEqual(HudPanel.Build, ModeController.Instance.CurrentMode);
+            Assert.IsTrue(Find("cat_walls").IsInteractable());
+            Find("cat_walls").onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(CatalogController.Instance.catalogBar.gameObject.activeInHierarchy);
+            Assert.IsFalse(rail.ClassicLiveVisible);
+            Find("Go options").onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(Find("opt_quit").IsInteractable());
+            Assert.IsFalse(new PropertyLoader().PropertyExists(1));
         }
 
         [UnityTest]
@@ -161,12 +176,12 @@ namespace ThePonies.Tests {
             Assert.AreEqual(41, furniture.Select(p => p.guid).Distinct().Count());
             Assert.GreaterOrEqual(CatalogItemProvider.GetCatalogItems(ObjectCategory.Floors).Count, 6);
             Assert.GreaterOrEqual(CatalogItemProvider.GetCatalogItems(ObjectCategory.WallCover).Count, 6);
-            // Cutaway mode intentionally hides the opening frames on lowered walls.
+            // Full walls show the complete opening; low walls retain the lower frame.
             WallVisibilityController.Instance.SetWallVisibility(WallVisibility.Full);
             yield return null;
             foreach (var obj in lot.propertyObjects.Values) {
-                var renderer = obj.Model.GetComponentInChildren<MeshRenderer>();
-                Assert.IsTrue(renderer.enabled && renderer.sharedMaterial.shader.isSupported, obj.preset.name+" at "+obj.TilePosition);
+                var renderers = obj.Model.GetComponentsInChildren<MeshRenderer>();
+                Assert.IsTrue(renderers.Any(r => r.enabled && r.sharedMaterial.shader.isSupported), obj.preset.name+" at "+obj.TilePosition);
                 Assert.IsNotNull(obj.Model.GetComponentInChildren<Collider>());
             }
 
@@ -200,7 +215,8 @@ namespace ThePonies.Tests {
             Assert.IsFalse(span.meshRenderer.enabled);
             view.SetWallVisibility(WallVisibility.Low);
             yield return null;
-            Assert.IsTrue(span.meshRenderer.enabled);
+            Assert.IsFalse(span.meshRenderer.enabled, "The low wall must not fill the doorway gap.");
+            Assert.IsTrue(door.Model.GetComponentsInChildren<MeshRenderer>().Any(r => r.enabled));
             view.SetWallVisibility(WallVisibility.Full);
             lot.RemovePropertyObject(door);
             yield return null;
@@ -294,11 +310,15 @@ namespace ThePonies.Tests {
             Assert.AreEqual(1, lot.roofs.Count);
             Assert.GreaterOrEqual(CatalogItemProvider.GetCatalogItems(ObjectCategory.WallCover).Count, 10);
             ModeController.Instance.SwitchMode(HudPanel.Build);
+            yield return null;
+            yield return null;
             foreach (var category in new[] {"cat_water", "cat_terrain", "cat_roof"}) {
                 hud.GetComponentsInChildren<Button>().Single(b => b.name == category).onClick.Invoke();
                 yield return null;
                 Assert.AreSame(garden, catalog.toolController.ActiveTool);
-                Assert.IsTrue(catalog.catalogBar.GetComponentsInChildren<Button>().Any(b => b.name.StartsWith("CatalogItem")));
+                Assert.IsTrue(catalog.catalogBar.GetComponentsInChildren<Button>().Any(b =>
+                    b.transform.parent == catalog.catalogBar && b != catalog.catalogPreviousButton && b != catalog.catalogNextButton));
+                Assert.AreEqual(category == "cat_water" ? ObjectCategory.Water : category == "cat_terrain" ? ObjectCategory.Terrain : ObjectCategory.Roofs, catalog.CurrentCategory);
             }
             var water = CatalogItemProvider.GetCatalogItems(ObjectCategory.Water)[0];
             var roof = CatalogItemProvider.GetCatalogItems(ObjectCategory.Roofs)[1];
@@ -337,35 +357,45 @@ namespace ThePonies.Tests {
         }
 
         [UnityTest]
-        public IEnumerator LiveGuideChangesSelectionAndPreservesSpeed() {
-            if (new PropertyLoader().PropertyExists(0)) {
-                Assert.Ignore("The starter lot already has a save. Run in a clean checkout.");
-            }
-            yield return SceneManager.LoadSceneAsync("LoadScreen");
-            yield return WaitForScene("PropertyScene");
-            Object.FindAnyObjectByType<PropertyMenuController>().lotButtons[0].onClick.Invoke();
-            yield return WaitForScene("GameSceneTest");
-            var guide = Object.FindAnyObjectByType<Briar.CottageGuide>();
-            Assert.IsNotNull(guide);
+        public IEnumerator OriginalShortcutsSelectResidentsAndPreserveClockSpeed() {
+            yield return OpenFreshCottage();
+            yield return null;
+            var mode = ModeController.Instance;
             var family = HouseholdController.Instance;
             var first = family.selectedPony;
-            guide.NextPony();
-            yield return null;
+            Assert.IsTrue(mode.ApplyClassicShortcut(KeyCode.Space));
             Assert.AreNotSame(first, family.selectedPony);
-            StringAssert.Contains(family.selectedPony.ponyName, guide.GetComponent<Text>().text);
-            guide.CenterView();
-            var center = CameraController.Instance.holder.position;
-            Assert.AreEqual(family.selectedPony.transform.position.x, center.x, .01f);
-            Assert.AreEqual(family.selectedPony.transform.position.z, center.z, .01f);
-            guide.NextPony();
+            mode.ApplyClassicShortcut(KeyCode.Return);
+            var centre = CameraController.Instance.holder.position;
+            Assert.AreEqual(family.selectedPony.transform.position.x, centre.x, .01f);
+            Assert.AreEqual(family.selectedPony.transform.position.z, centre.z, .01f);
+            mode.ApplyClassicShortcut(KeyCode.N);
             Assert.AreSame(first, family.selectedPony);
+            Assert.IsFalse(PropertyController.Property.GetComponent<HearthHud>().AtMarket);
             var clock = Assets.Scripts.Controllers.TimeController.Instance;
-            clock.SetSpeed(2);
-            guide.TogglePause();
-            Assert.IsTrue(clock.IsPaused());
-            guide.TogglePause();
+            mode.ApplyClassicShortcut(KeyCode.Alpha2);
             Assert.AreEqual(2, clock.GetCurrentSpeed().GetIndex());
-            clock.SetSpeed(1);
+            mode.ApplyClassicShortcut(KeyCode.P);
+            Assert.IsTrue(clock.IsPaused());
+            mode.ApplyClassicShortcut(KeyCode.P);
+            Assert.AreEqual(2, clock.GetCurrentSpeed().GetIndex());
+            mode.ApplyClassicShortcut(KeyCode.Alpha1);
+            mode.ApplyClassicShortcut(KeyCode.F5);
+            yield return null;
+            Assert.AreEqual(HudPanel.Options, mode.CurrentMode);
+            Assert.IsFalse(new PropertyLoader().PropertyExists(0), "F5 opens Options; it must not save.");
+            mode.ApplyClassicShortcut(KeyCode.F1);
+            yield return null;
+            Assert.AreEqual(HudPanel.Live, mode.CurrentMode);
+            Assert.AreEqual(1, clock.GetCurrentSpeed().GetIndex());
+            var view = WallVisibilityController.Instance;
+            view.SetWallVisibility(WallVisibility.Low);
+            mode.ApplyClassicShortcut(KeyCode.Home);
+            Assert.AreEqual(WallVisibility.Partially, view.wallVisibility);
+            mode.ApplyClassicShortcut(KeyCode.Home);
+            Assert.AreEqual(WallVisibility.Full, view.wallVisibility);
+            mode.ApplyClassicShortcut(KeyCode.End);
+            Assert.AreEqual(WallVisibility.Partially, view.wallVisibility);
         }
 
         private static IEnumerator OpenFreshCottage() {
@@ -471,6 +501,7 @@ namespace ThePonies.Tests {
             yield return OpenFreshCottage();
             var lot = PropertyController.Property;
             var clock = Assets.Scripts.Controllers.DayCycleController.Instance;
+            lot.GetComponent<HearthHud>().OpenClassicTab(4);
             var button = HUDController.Instance.GetComponentsInChildren<Button>().Single(b => b.name == "Clock  L");
             var initial = lot.GameTime;
             button.onClick.Invoke();
@@ -512,7 +543,8 @@ namespace ThePonies.Tests {
         public IEnumerator SixSpeechBanksDecodeAndPreviewWithoutSpendingTime() {
             yield return OpenFreshCottage();
             var lot = PropertyController.Property;
-            var button = HUDController.Instance.GetComponentsInChildren<Button>().Single(b => b.name == "Voice  V");
+            lot.GetComponent<HearthHud>().OpenClassicTab(1);
+            var button = HUDController.Instance.GetComponentsInChildren<Button>().Single(b => b.name == "Voice preview");
             long before = lot.GameTime;
             Assert.AreEqual(0, Briar.OrchardVoice.Available(-1));
             Assert.AreEqual(0, Briar.OrchardVoice.Available(6));
@@ -539,6 +571,133 @@ namespace ThePonies.Tests {
             }
             HouseholdController.Instance.SetSelectedPony(selected);
             Assert.AreEqual(before, lot.GameTime);
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicSoundOptionsSeparateEffectsMusicAndVoices() {
+            yield return OpenFreshCottage();
+            yield return null;
+            var previous = Enumerable.Range(0, 3).Select(ClassicSoundMix.GetVolume).ToArray();
+            try {
+                for (int i = 0; i < 3; i++) ClassicSoundMix.SetVolume(i, 1, false);
+                var actor = HouseholdController.Instance.selectedPony;
+                Assert.IsTrue(actor.GetComponent<OrchardVoice>().Greet());
+                MusicController.Instance.SwitchMusic(MusicType.BuyMode);
+                yield return null;
+                var speech = actor.GetComponents<AudioSource>().Single(a => a.clip && a.clip.name.StartsWith(actor.ponyName));
+                var music = Camera.main.GetComponents<AudioSource>().Single(a => a.clip);
+                var wind = PropertyController.Property.GetComponents<AudioSource>().Single(a => a.clip && a.clip.name == "Briar Breeze");
+                float voiceGain = ClassicSoundMix.SourceGain(speech);
+                float musicGain = ClassicSoundMix.SourceGain(music);
+                Assert.Greater(voiceGain, 0);
+                Assert.Greater(musicGain, 0);
+                ClassicSoundMix.SetVolume(2, 0, false);
+                Assert.AreEqual(0, speech.volume);
+                Assert.AreEqual(musicGain, music.volume, .0001f);
+                ClassicSoundMix.SetVolume(2, .25f, false);
+                ClassicSoundMix.SetVolume(1, .4f, false);
+                ClassicSoundMix.SetVolume(0, .2f, false);
+                yield return null;
+                Assert.AreEqual(ClassicSoundMix.SourceGain(speech) * .25f, speech.volume, .0001f);
+                Assert.AreEqual(ClassicSoundMix.SourceGain(music) * .4f, music.volume, .0001f);
+                Assert.AreEqual(ClassicSoundMix.SourceGain(wind) * .2f, wind.volume, .0001f);
+                ClassicSoundMix.SetVolume(0, 0, false);
+                Assert.AreEqual(0, wind.volume);
+                Assert.Greater(speech.volume, 0);
+                Assert.Greater(music.volume, 0);
+            } finally {
+                for (int i = 0; i < 3; i++) ClassicSoundMix.SetVolume(i, previous[i], false);
+                MusicController.Instance.SwitchMusic(MusicType.NoMusic);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OriginalSoundSlidersKeepFillAndHandleWithinTheirTracks() {
+            yield return OpenFreshCottage();
+            yield return null;
+            ModeController.Instance.ApplyClassicShortcut(KeyCode.F5);
+            yield return null;
+            yield return null;
+            var hud = HUDController.Instance;
+            hud.GetComponentsInChildren<Button>().Single(b => b.name == "opt_audio").onClick.Invoke();
+            yield return null;
+            var sliders = hud.GetComponentsInChildren<Slider>();
+            Assert.AreEqual(3, sliders.Length);
+            foreach (var slider in sliders) {
+                float previous = slider.value;
+                var root = (RectTransform)slider.transform;
+                var track = (RectTransform)slider.transform.Find("Track");
+                try {
+                    foreach (float value in new[] { 0f, .5f, 1f }) {
+                        slider.SetValueWithoutNotify(value);
+                        Canvas.ForceUpdateCanvases();
+                        Assert.AreEqual(track.rect.width * value, slider.fillRect.rect.width, .01f);
+                        Assert.AreEqual(track.rect.height, slider.fillRect.rect.height, .01f);
+                        var corners = new Vector3[4];
+                        slider.handleRect.GetWorldCorners(corners);
+                        foreach (var corner in corners) {
+                            var point = root.InverseTransformPoint(corner);
+                            Assert.That(point.x, Is.InRange(root.rect.xMin - .01f, root.rect.xMax + .01f));
+                            Assert.That(point.y, Is.InRange(root.rect.yMin - .01f, root.rect.yMax + .01f));
+                        }
+                    }
+                } finally { slider.SetValueWithoutNotify(previous); }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ClassicClockTracksTheActualTwelveHourOption() {
+            yield return OpenFreshCottage();
+            yield return null;
+            ModeController.Instance.ApplyClassicShortcut(KeyCode.F5);
+            yield return null;
+            yield return null;
+            var hud = HUDController.Instance;
+            hud.GetComponentsInChildren<Button>().Single(b => b.name == "opt_miscoptions").onClick.Invoke();
+            yield return null;
+            var panel = hud.GetComponentInChildren<UI.Playmode.SettingsPanel>();
+            Assert.IsNotNull(panel);
+            var toggle = panel.twelveHourClockToggle;
+            var clock = hud.GetComponentsInChildren<Text>().Single(t => t.name == "Household clock");
+            var setting = Controllers.Global.SettingsController.Instance.twelveHourClock;
+            var lot = PropertyController.Property;
+            const string key = "TwelveHourClock";
+            bool hadPreference = PlayerPrefs.HasKey(key);
+            int rawPreference = PlayerPrefs.GetInt(key);
+            bool originalSetting = setting.Value, originalToggle = toggle.isOn;
+            var originalTime = lot.GameTime;
+            try {
+                lot.GameTime = 13 * 60 + 7;
+                toggle.isOn = false;
+                yield return null;
+                yield return null;
+                Assert.IsFalse(setting.Value);
+                Assert.AreEqual("13:07", clock.text);
+                toggle.isOn = true;
+                yield return null;
+                yield return null;
+                Assert.IsTrue(setting.Value);
+                Assert.AreEqual("PM 1:07", clock.text);
+                lot.GameTime = 0;
+                yield return null;
+                yield return null;
+                Assert.AreEqual("AM 12:00", clock.text);
+                lot.GameTime = 12 * 60;
+                yield return null;
+                yield return null;
+                Assert.AreEqual("PM 12:00", clock.text);
+                toggle.isOn = false;
+                yield return null;
+                yield return null;
+                Assert.AreEqual("12:00", clock.text);
+            } finally {
+                toggle.SetIsOnWithoutNotify(originalToggle);
+                setting.Value = originalSetting;
+                if (hadPreference) PlayerPrefs.SetInt(key, rawPreference);
+                else PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+                lot.GameTime = originalTime;
+            }
         }
 
         [UnityTest]
@@ -642,31 +801,26 @@ namespace ThePonies.Tests {
         }
 
         [UnityTest]
-        public IEnumerator CompactLiveHudHidesLegacyControlsAndRestoresOtherModes() {
+        public IEnumerator ClassicShellKeepsLegacyControlsHiddenInEveryMode() {
             yield return OpenFreshCottage();
-            // Landscape adds the dashboard during Start; its own Start follows next frame.
             yield return null;
             yield return null;
-            var hud=HUDController.Instance;
-            var menu=hud.transform.Find("GUI/Menu").GetComponent<CanvasGroup>();
-            var panels=hud.transform.Find("GUI/Panels").GetComponent<CanvasGroup>();
+            var hud = HUDController.Instance;
+            var rail = PropertyController.Property.GetComponent<HearthHud>();
+            var menu = hud.transform.Find("GUI/Menu").GetComponent<CanvasGroup>();
             Assert.NotNull(menu);
-            Assert.NotNull(panels);
-            void Check(bool visible) {
-                foreach(var group in new[]{menu,panels}) {
-                    Assert.AreEqual(visible?1:0,group.alpha);
-                    Assert.AreEqual(visible,group.interactable);
-                    Assert.AreEqual(visible,group.blocksRaycasts);
-                    Assert.IsTrue(group.gameObject.activeSelf,"Data bindings must continue updating");
-                }
-            }
-            Check(false);
-            foreach(var mode in new[]{HudPanel.Buy,HudPanel.Build,HudPanel.Options,HudPanel.Live}) {
-                hud.ActivatePanel((int)mode);
+            Assert.NotNull(rail.ClassicModeContent);
+            foreach (var mode in new[] { HudPanel.Live, HudPanel.Buy, HudPanel.Build, HudPanel.Options, HudPanel.Camera, HudPanel.Live }) {
+                if (ModeController.Instance.CurrentMode != mode) hud.ActivatePanel((int)mode);
                 yield return null;
                 yield return null;
-                Assert.AreEqual(mode,ModeController.Instance.CurrentMode);
-                Check(mode!=HudPanel.Live);
+                Assert.AreEqual(mode, ModeController.Instance.CurrentMode);
+                Assert.AreEqual(0, menu.alpha);
+                Assert.IsFalse(menu.interactable);
+                Assert.IsFalse(menu.blocksRaycasts);
+                Assert.IsTrue(menu.gameObject.activeSelf, "Clock and funds data bindings must continue updating.");
+                Assert.AreEqual(mode == HudPanel.Live, rail.ClassicLiveVisible);
+                Assert.IsTrue(rail.ClassicModeContent.parent.gameObject.activeInHierarchy);
             }
         }
 
@@ -681,6 +835,7 @@ namespace ThePonies.Tests {
             Assert.AreEqual(0f, ground.GetFloat("_Brook"));
             Assert.AreEqual(1f, pond.GetFloat("_Brook"));
             var sound = lot.GetComponent<Briar.Soundscape>();
+            lot.GetComponent<HearthHud>().OpenClassicTab(4);
             var button = HUDController.Instance.GetComponentsInChildren<Button>().Single(b => b.name == "Clock  L");
             button.onClick.Invoke();
             button.onClick.Invoke();
@@ -702,7 +857,9 @@ namespace ThePonies.Tests {
             yield return OpenFreshCottage();
             var actor = HouseholdController.Instance.selectedPony;
             Button Find(string name) => HUDController.Instance.GetComponentsInChildren<Button>().Single(b => b.name == name);
-            Find("Skills  K").onClick.Invoke();
+            PropertyController.Property.GetComponent<HearthHud>().OpenClassicTab(3);
+            PropertyController.Property.GetComponent<HearthHud>().OpenClassicTab(3);
+            Find("Study book").onClick.Invoke();
             for (int i = 0; i < Academy.Count; i++) {
                 var subject = (Skill)i;
                 Find("Course " + subject).onClick.Invoke();
@@ -902,17 +1059,23 @@ namespace ThePonies.Tests {
         }
 
         [UnityTest]
-        public IEnumerator LiveDashboardDrivesRealNeedsAndPhotoMode() {
+        public IEnumerator ClassicCharacterPanelsKeepNeedsInformationalAndActionsExplicit() {
             yield return OpenFreshCottage();
+            yield return null;
             var actor = HouseholdController.Instance.selectedPony;
             var lot = PropertyController.Property;
             var rail = lot.GetComponent<HearthHud>();
             var hud = HUDController.Instance;
             var clock = Assets.Scripts.Controllers.TimeController.Instance;
             Button Find(string id) => hud.GetComponentsInChildren<Button>().Single(b => b.name == id);
-            yield return null;
             Assert.IsNotNull(rail);
             Assert.IsTrue(clock.IsPaused());
+            Assert.IsEmpty(actor.queuedActions);
+            rail.OpenClassicTab(0);
+            Find("Care Hunger").onClick.Invoke();
+            Assert.IsEmpty(actor.queuedActions, "Opening the original need information must not issue an order.");
+            Find("Close need information").onClick.Invoke();
+            rail.OpenClassicTab(4);
             Find("Open journal").onClick.Invoke();
             Assert.IsTrue(rail.Open);
             Find("Journal page 1").onClick.Invoke();
@@ -922,28 +1085,35 @@ namespace ThePonies.Tests {
             Assert.AreEqual(Temperament.Gardener, actor.life.Nature);
             Assert.AreEqual(2, actor.life.Palette);
             Assert.AreEqual(3, actor.life.Accessory);
+            rail.CloseBook();
+            rail.OpenClassicTab(3);
             Find("Study book").onClick.Invoke();
             Assert.IsFalse(rail.Open);
             Assert.IsTrue(lot.GetComponent<SkillsDesk>().IsOpen);
             Find("Close journal").onClick.Invoke();
-            Find("Follow resident").onClick.Invoke();
+            rail.ToggleFollow();
             Assert.IsTrue(rail.Following);
             Find("Photo mode").onClick.Invoke();
-            Assert.IsTrue(rail.Photo);
-            Assert.IsFalse(actor.indicator.activeSelf);
-            rail.Photography(false);
+            yield return null;
+            Assert.AreEqual(HudPanel.Camera, ModeController.Instance.CurrentMode);
+            Find("Go live").onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(HudPanel.Live, ModeController.Instance.CurrentMode);
             Assert.IsTrue(actor.indicator.activeSelf);
             Assert.IsTrue(clock.IsPaused());
-            Find("Care Social").onClick.Invoke();
-            Assert.AreEqual("briar.chat",actor.queuedActions.Single().identifier);
-            Assert.IsFalse(Care.Help(actor,5));
+            rail.OpenClassicTab(4);
+            Find("Open journal").onClick.Invoke();
+            Find("Journal page 3").onClick.Invoke();
+            Find("Help Social").onClick.Invoke();
+            Assert.AreEqual("briar.chat", actor.queuedActions.Single().identifier);
+            Assert.IsFalse(Care.Help(actor, 5));
             actor.CancelAction(actor.queuedActions.Single());
-            Find("Care Hunger").onClick.Invoke();
-            Assert.AreEqual("briar.apple",actor.queuedActions.Single().identifier);
-            Assert.IsTrue(Care.Help(actor,1));
+            Find("Help Hunger").onClick.Invoke();
+            Assert.AreEqual("briar.apple", actor.queuedActions.Single().identifier);
+            Assert.IsTrue(Care.Help(actor, 1));
             Assert.AreEqual("singleBedSleep", actor.queuedActions.Last().identifier);
-            Assert.IsFalse(Care.Help(actor,1), "Do not duplicate a bed order.");
-            Assert.IsFalse(Care.Help(actor,-1));
+            Assert.IsFalse(Care.Help(actor, 1), "Do not duplicate a bed order.");
+            Assert.IsFalse(Care.Help(actor, -1));
         }
 
         [UnityTest]
@@ -1105,9 +1275,9 @@ namespace ThePonies.Tests {
             var actor=HouseholdController.Instance.selectedPony;
             var hud=HUDController.Instance;
             var bar=CatalogController.Instance;
-            ModeController.Instance.SwitchMode(HudPanel.Buy);
+            ModeController.Instance.SwitchMode(HudPanel.Build);
             yield return null;
-            var browse=hud.GetComponentsInChildren<Button>().Single(b=>b.name=="Browse Garden");
+            var browse=hud.GetComponentsInChildren<Button>().Single(b=>b.name=="cat_flora");
             browse.onClick.Invoke();
             yield return null;
             Assert.IsTrue(bar.catalogBar.gameObject.activeSelf);
@@ -1199,6 +1369,7 @@ namespace ThePonies.Tests {
             float size=camera.orthographicSize;
             int objects=lot.propertyObjects.Count;
             Button Find(string id) => HUDController.Instance.GetComponentsInChildren<Button>().Single(b=>b.name==id);
+            rail.OpenClassicTab(4);
             Find("Market  N").onClick.Invoke();
             yield return null;
             Assert.IsTrue(rail.AtMarket);
@@ -1219,6 +1390,7 @@ namespace ThePonies.Tests {
             Assert.Less(Vector3.Distance(holder.position,at),.01f);
             Assert.Less(Quaternion.Angle(holder.rotation,angle),.05f);
             Assert.AreEqual(size,camera.orthographicSize);
+            PropertyController.Property.GetComponent<HearthHud>().OpenClassicTab(3);
             Find("Study book").onClick.Invoke();
             Assert.IsFalse(rail.AtMarket);
             Assert.IsTrue(lot.GetComponent<SkillsDesk>().IsOpen);
@@ -1721,6 +1893,7 @@ namespace ThePonies.Tests {
             var peer=PropertyController.Property.ponies.Values.First(other=>other!=p);
             var hud=HUDController.Instance;
             Button Find(string id) => hud.GetComponentsInChildren<Button>().Single(b=>b.name==id);
+            PropertyController.Property.GetComponent<HearthHud>().OpenClassicTab(4);
             Find("Open journal").onClick.Invoke();
             Find("Journal page 2").onClick.Invoke();
             Find("Wake next").onClick.Invoke();
@@ -1940,22 +2113,15 @@ namespace ThePonies.Tests {
         }
 
         [UnityTest]
-        public IEnumerator ControlAndArrowsTurnInPlaceByOneQuarter() {
+        public IEnumerator OriginalAngleBracketKeysTurnInPlaceByOneQuarter() {
             yield return OpenFreshCottage();
             yield return null;
-            Assert.AreEqual(0,CameraController.Shortcut(false,true,false));
-            Assert.AreEqual(0,CameraController.Shortcut(true,true,true));
-            Assert.AreEqual(0,CameraController.Shortcut(true,false,false));
-            int left=CameraController.Shortcut(true,true,false);
-            int right=CameraController.Shortcut(true,false,true);
-            Assert.AreEqual(-1,left);
-            Assert.AreEqual(1,right);
             var holder=CameraController.Instance.holder;
             var position=holder.position;
             var angle=holder.rotation;
-            HUDController.Instance.Rotate(left>0);
+            ModeController.Instance.ApplyClassicShortcut(KeyCode.Comma);
             Assert.AreEqual(90f,Quaternion.Angle(holder.rotation,angle),.05f);
-            HUDController.Instance.Rotate(right>0);
+            ModeController.Instance.ApplyClassicShortcut(KeyCode.Period);
             Assert.Less(Quaternion.Angle(holder.rotation,angle),.05f);
             Assert.AreEqual(position,holder.position);
         }
@@ -2008,6 +2174,7 @@ namespace ThePonies.Tests {
             var hud=HUDController.Instance;
             var life=HouseholdController.Instance.selectedPony.life;
             Button Find(string id) => hud.GetComponentsInChildren<Button>().Single(b=>b.name==id);
+            PropertyController.Property.GetComponent<HearthHud>().OpenClassicTab(1);
             Find("Dress up").onClick.Invoke();
             Find("Mix colors").onClick.Invoke();
             int[] colours={

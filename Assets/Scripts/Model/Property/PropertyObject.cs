@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -188,6 +188,7 @@ public class PropertyObject : MonoBehaviour, IActionTarget {
     public void PlaySound(AudioClip clip) {
         if (audioSource == null)
             audioSource = gameObject.AddComponent<AudioSource>();
+        Briar.ClassicSoundMix.Bind(audioSource,Type=="stereo"?1:0);
         audioSource.clip = clip;
         audioSource.Play();
     }

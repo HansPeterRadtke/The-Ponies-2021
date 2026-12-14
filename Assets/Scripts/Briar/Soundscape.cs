@@ -18,12 +18,13 @@ namespace Briar {
         public float NightLevel => night ? night.volume : 0;
         public float HearthLevel => hearth ? hearth.volume : 0;
 
-        internal static AudioSource Channel(GameObject owner,int priority) {
+        internal static AudioSource Channel(GameObject owner,int priority,int channel=0) {
             var s=owner.AddComponent<AudioSource>();
             s.playOnAwake=false;
             s.spatialBlend=0;
             s.dopplerLevel=0;
             s.priority=priority;
+            ClassicSoundMix.Bind(s,channel);
             return s;
         }
 
@@ -131,7 +132,7 @@ namespace Briar {
         private AudioSource Loop(Sound id) {
             var source=Channel(gameObject,165);
             source.clip=Get(id);
-            source.volume=0;
+            ClassicSoundMix.SetSourceGain(source,0);
             source.loop=true;
             source.Play();
             return source;
@@ -168,13 +169,13 @@ namespace Briar {
             float close=Mathf.InverseLerp(13,3,cam.orthographicSize);
             float air=live*(1-.41f*close);
             float light=sun.Daylight;
-            wind.volume=Mathf.Lerp(wind.volume,air*(.165f+.043f*Mathf.Sin(.49f*Time.unscaledTime)),dt);
-            night.volume=Mathf.Lerp(night.volume,(1-light)*.064f*air,dt);
-            hearth.volume=Mathf.Lerp(hearth.volume,heat*live*.169f,dt);
+            ClassicSoundMix.SetSourceGain(wind,Mathf.Lerp(ClassicSoundMix.SourceGain(wind),air*(.165f+.043f*Mathf.Sin(.49f*Time.unscaledTime)),dt));
+            ClassicSoundMix.SetSourceGain(night,Mathf.Lerp(ClassicSoundMix.SourceGain(night),(1-light)*.064f*air,dt));
+            ClassicSoundMix.SetSourceGain(hearth,Mathf.Lerp(ClassicSoundMix.SourceGain(hearth),heat*live*.169f,dt));
             hearth.panStereo=pan;
             float wet=skies?skies.Rain:0;
-            rain.volume=Mathf.Lerp(rain.volume,live*wet*.245f,dt);
-            bird.volume=air*light*.132f*(1-wet);
+            ClassicSoundMix.SetSourceGain(rain,Mathf.Lerp(ClassicSoundMix.SourceGain(rain),live*wet*.245f,dt));
+            ClassicSoundMix.SetSourceGain(bird,air*light*.132f*(1-wet));
             if(light>.45f && Time.unscaledTime>=call) {
                 call=Time.unscaledTime+7.6f+random.Next(10);
                 robin=!robin;

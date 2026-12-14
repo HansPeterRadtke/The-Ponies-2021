@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -19,6 +19,7 @@ public class MessageWindow : MonoBehaviour {
 	public void Initialize (Messages messages, AudioSource audioSource, string title, string content, string[] buttonStrings) {
 		this.messages = messages;
 		this.audioSource = audioSource;
+        Briar.ClassicSoundMix.Bind(audioSource,0);
 		titleText.text = title;
 		contentText.text = content;
 		SetupButtons(buttonStrings);

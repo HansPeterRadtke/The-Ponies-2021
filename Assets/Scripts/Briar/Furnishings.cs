@@ -17,6 +17,36 @@ namespace Briar {
                 }
         }
 
+        // Keep the doorway's threshold and jambs when the surrounding walls are down.
+        // This is the same 0.3-tile cutaway height used by Wall's short mesh.
+        internal static void DrawOpening(Carve b, bool window, bool lowered) {
+            float height = lowered ? .3f : 2.5f;
+            for(int i=-1;i<=1;i+=2) {
+                b.Box(Pine,V(i*.45f,height*.5f,0),V(.106f,height,.172f),.014f);
+                b.Box(Mint,V(i*.45f,.13f,0),V(.114f,.26f,.214f),.013f);
+                if (!lowered) {
+                    b.Box(Oak,V(0,2.14f,i*.096f),V(.97f,.1f,.053f));
+                    b.Oval(Brass,V(0,2.314f,i*.09f),V(.092f,.092f,.028f),sides:10);
+                }
+            }
+            if (!lowered) {
+                b.Box(Pine,V(0,2.296f,0),V(.898f,.409f,.159f),.014f);
+                b.Box(Mint,V(0,2.442f,0),V(.99f,.109f,.196f),.015f);
+            }
+            if (window) {
+                float panelHeight = lowered ? height : .998f;
+                b.Box(Mint,V(0,panelHeight*.5f,0),V(.868f,panelHeight,.125f),.01f);
+                if (!lowered) {
+                    b.Box(Oak,V(0,.989f,0),V(.942f,.106f,.275f),.012f);
+                    b.Box(Pine,V(0,1.631f,0),V(.047f,1.102f,.063f),.008f);
+                    b.Box(Pine,V(0,1.584f,0),V(.863f,.047f,.067f),.008f);
+                }
+                b.Box(Pine,V(0,.062f,0),V(.944f,.122f,.157f),.01f);
+            } else {
+                b.Box(Oak,V(0,.016f,0),V(.837f,.032f,.255f),.008f);
+            }
+        }
+
         internal static void Draw(Carve b,Item item) {
             switch(item) {
                 case Item.CanopyBed: case Item.Shower: case Item.Wardrobe:
@@ -264,24 +294,7 @@ namespace Briar {
                     break;
                 case Item.Passage:
                 case Item.Casement:
-                    bool window = item==Item.Casement;
-                    for(int i=-1;i<=1;i+=2) {
-                        b.Box(Pine,V(i*.45f,1.25f,0),V(.106f,2.5f,.172f),.014f);
-                        b.Box(Mint,V(i*.45f,.13f,0),V(.114f,.26f,.214f),.013f);
-                        b.Box(Oak,V(0,2.14f,i*.096f),V(.97f,.1f,.053f));
-                        b.Oval(Brass,V(0,2.314f,i*.09f),V(.092f,.092f,.028f),sides:10);
-                    }
-                    b.Box(Pine,V(0,2.296f,0),V(.898f,.409f,.159f),.014f);
-                    b.Box(Mint,V(0,2.442f,0),V(.99f,.109f,.196f),.015f);
-                    if (window) {
-                        b.Box(Mint,V(0,.499f,0),V(.868f,.998f,.125f),.01f);
-                        b.Box(Oak,V(0,.989f,0),V(.942f,.106f,.275f),.012f);
-                        b.Box(Pine,V(0,1.631f,0),V(.047f,1.102f,.063f),.008f);
-                        b.Box(Pine,V(0,1.584f,0),V(.863f,.047f,.067f),.008f);
-                        b.Box(Pine,V(0,.062f,0),V(.944f,.122f,.157f),.01f);
-                    } else {
-                        b.Box(Oak,V(0,.016f,0),V(.837f,.032f,.255f),.008f);
-                    }
+                    DrawOpening(b,item==Item.Casement,false);
                     break;
                 case Item.Board:
                     b.Box(Oak,V(0,.032f,0),V(.525f,.064f,.384f));

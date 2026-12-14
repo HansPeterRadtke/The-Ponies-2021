@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Controllers.Playmode;
@@ -29,6 +29,7 @@ public class BuyTool : MonoBehaviour, ITool {
 
     private PropertyObject movingObject;
     public bool IsMoving => movingObject != null;
+    public bool IsHoldingItem => buildMarker != null;
 
     private BuyToolMarker buildMarker;
     private IObjectSlot targetSlot;
@@ -346,12 +347,12 @@ public class BuyTool : MonoBehaviour, ITool {
     private void HandleRotationButtons() {
         if (buildMarker == null)
             return;
-        if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Comma)) {
+        if (Input.GetKeyDown(KeyCode.Comma)) {
             SoundController.Instance.PlaySound(SoundType.Rotate);
             buildMarker.MarkerRotation = buildMarker.MarkerRotation.RotateCounterClockwise();
             UpdateCanPlace();
         }
-        if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Period)) {
+        if (Input.GetKeyDown(KeyCode.Period)) {
             SoundController.Instance.PlaySound(SoundType.Rotate);
             buildMarker.MarkerRotation = buildMarker.MarkerRotation.RotateClockwise();
             UpdateCanPlace();

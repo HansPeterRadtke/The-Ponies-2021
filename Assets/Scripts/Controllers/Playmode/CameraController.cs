@@ -43,9 +43,6 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
             Dragging=false;
             return;
         }
-        bool control=Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
-        int turn=Shortcut(control,Input.GetKeyDown(KeyCode.LeftArrow),Input.GetKeyDown(KeyCode.RightArrow));
-        if(turn!=0) HUDController.Instance.Rotate(turn>0);
         // Fire2 also maps to Ctrl in some input configurations.
         if (Input.GetMouseButtonDown(1) && !HUDController.Instance.IsMouseOverGui()) {
             previousMouse = Input.mousePosition;
@@ -68,7 +65,7 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
 
         // Keyboard movement
         Vector3 keyboardMovement = new Vector2(
-            control ? 0f : Input.GetAxisRaw("Horizontal"),
+            Input.GetAxisRaw("Horizontal"),
             Input.GetAxisRaw("Vertical")
         );
 
@@ -115,10 +112,6 @@ public class CameraController : SingletonMonoBehaviour<CameraController> {
         Zoom(direction);
         MoveWithinLot(holder.position + (before - Ground(camera, pixel)));
     }
-
-    // The sign matches the existing left and right buttons in the live controls.
-    public static int Shortcut(bool control,bool leftPressed,bool rightPressed) =>
-        !control || leftPressed==rightPressed ? 0 : leftPressed ? -1 : 1;
 
     public void Rotate(bool counterClockwise) {
         holder.Rotate(0, counterClockwise ? -90 : 90, 0);

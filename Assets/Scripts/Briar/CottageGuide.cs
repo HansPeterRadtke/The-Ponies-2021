@@ -45,12 +45,6 @@ namespace Briar {
 
         void LateUpdate() {
             if(ModeController.Instance.CurrentMode!=HudPanel.Live) return;
-            var focus=EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
-            if(Application.isFocused && !(focus && focus.GetComponent<InputField>())) {
-                if(Input.GetKeyDown(KeyCode.P)) TogglePause();
-                if(Input.GetKeyDown(KeyCode.Tab)) NextPony();
-                if(Input.GetKeyDown(KeyCode.Home)) CenterView();
-            }
             var pony=HouseholdController.Instance.selectedPony;
             if(!pony || (lastPony==pony && Time.unscaledTime<refreshAt)) return;
             lastPony=pony;
@@ -68,7 +62,7 @@ namespace Briar {
                     " of "+session.Duration+" min";
             }
             tips.text=pony.ponyName+"   /   "+caption+"          "+bond+"\n"+hint+
-                "\n\nK  Skills    Tab  Switch    Home  Find    P  Pause    M  Mute";
+                "\n\nK  Skills    Space  Switch    Enter  Find    P  Pause    M  Mute";
         }
 
         private static string Advice(Pony pony) {

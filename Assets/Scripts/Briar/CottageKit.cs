@@ -53,7 +53,11 @@ namespace Briar {
                     var box = shape.gameObject.AddComponent<BoxCollider>();
                     box.center = bounds.center;
                     box.size = V(Mathf.Min(width-.025f,bounds.size.x),bounds.size.y,Mathf.Min(depth-.025f,bounds.size.z));
-                    if (opening) model.AddComponent<WallOpening>();
+                    if (opening) {
+                        var lower = Part(model.transform,"Briar "+id+" lowered",Vector3.zero,
+                            b => Furnishings.DrawOpening(b,id==Item.Casement,true));
+                        model.AddComponent<WallOpening>().Prepare(lower);
+                    }
                     if (id==Item.Planter) model.AddComponent<KitchenGarden.Display>();
                     if (id==Item.Basin || id==Item.Shower || id==Item.Aquarium)
                         model.AddComponent<HouseDetails>().Prepare(id);
@@ -85,8 +89,8 @@ namespace Briar {
             Add(Item.Mug,"Tea for one",ObjectCategory.Decoration,8,"A hand-thrown mug on a little saucer.",tabletop:true);
             Add(Item.AppleCrate,"Orchard crate",ObjectCategory.Misc,45,"Picked this morning at the orchard.");
             Add(Item.Lantern,"Path lantern",ObjectCategory.Lighting,56,"A warm light for the garden gate.");
-            Add(Item.Passage,"Orchard doorway",ObjectCategory.Doors,115,"An open passage. Straddle a wall with two clear tiles. Rotate with Q or E.","door",1,2);
-            Add(Item.Casement,"Sage casement",ObjectCategory.Windows,95,"A framed window. Straddle a wall with two clear tiles. Rotate with Q or E.","window",1,2);
+            Add(Item.Passage,"Orchard doorway",ObjectCategory.Doors,115,"An open passage. Straddle a wall with two clear tiles. Rotate with comma or period.","door",1,2);
+            Add(Item.Casement,"Sage casement",ObjectCategory.Windows,95,"A framed window. Straddle a wall with two clear tiles. Rotate with comma or period.","window",1,2);
             for(int i=0;i<Academy.Count;i++) {
                 Add((Item)((int)Item.Cart+i),Academy.Stations[i],ObjectCategory.Misc,165+20*i,
                     Academy.Activities[i]+". Earn one extra "+Academy.Titles[i]+" XP per practice minute.");
