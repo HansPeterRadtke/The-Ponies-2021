@@ -65,7 +65,7 @@ namespace Briar {
             (p.queuedActions.Count==1 && p.currentAction?.identifier=="seatSit" &&
              p.currentAction.trigger==PonyActionTrigger.FreeWill && p.currentAction.IsIdle);
         internal void ConsiderVisits(Pony pony,List<PonyAction> actions) {
-            if(pony.needs.Social>.38f || pony.IsWalking || !Available(pony) || Listening) return;
+            if(pony.needs.Social>(pony.life.Personality?.SocialThreshold??.38f) || pony.IsWalking || !Available(pony) || Listening) return;
             foreach(var friend in PropertyController.Property.ponies.Values) {
                 if(friend!=pony && MayVisit(friend) && friend.friends.MayVisit(pony) && !friend.IsWalking &&
                     !friend.friends.Listening && Available(friend) && friend.needs.Energy>.14f && friend.needs.Bladder>.14f && friend.needs.Hunger>.16f)
@@ -167,7 +167,9 @@ namespace Briar {
                 first+=6;second+=8;
             }
             if(!disagreement) {
-                second+=pony.skills.Level(Skill.Charisma)/2+(pony.life.Nature==Temperament.Outgoing?3:0);
+                second+=pony.skills.Level(Skill.Charisma)/2+(pony.life.UsesLegacyTemperament && pony.life.Nature==Temperament.Outgoing?3:0);
+                first+=pony.life.Personality?.FriendlyResponse??0;
+                second+=target.life.Personality?.FriendlyResponse??0;
                 pony.life.Finish(HomeLife.Kind);
                 target.life.Finish(HomeLife.Kind);
             }
@@ -178,8 +180,6 @@ namespace Briar {
             if(identifier=="briar.joke") { pony.needs.Fun+=.11f; target.needs.Fun+=.14f; }
             if(disagreement) target.needs.Fun-=.06f;
             else {
-                pony.skills.Learn(Skill.Charisma,9);
-                target.skills.Learn(Skill.Charisma,4);
                 if(identifier.StartsWith("briar.tutor",StringComparison.Ordinal)) {
                     var course=(Skill)(identifier[identifier.Length-1]-'0');
                     if(pony.skills.Level(course)>=target.skills.Level(course)+2) {

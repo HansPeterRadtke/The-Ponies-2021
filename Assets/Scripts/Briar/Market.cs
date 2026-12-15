@@ -256,11 +256,10 @@ namespace Briar {
                         result=skill+" practice   /   +56 XP";
                         break;
                     default:
-                        pony.skills.Learn(Skill.Charisma,12);
                         pony.life.Finish(HomeLife.Kind);
                         pony.needs.Social+=.285f;
                         pony.needs.Fun+=.075f;
-                        gain=10+pony.skills.Level(Skill.Charisma)/2+(pony.life.Nature==Temperament.Outgoing?4:0);
+                        gain=10+pony.skills.Level(Skill.Charisma)/2+(pony.life.UsesLegacyTemperament && pony.life.Nature==Temperament.Outgoing?4:0);
                         result=Hosts[n]+"   /   Friendship +"+gain;
                         break;
                 }

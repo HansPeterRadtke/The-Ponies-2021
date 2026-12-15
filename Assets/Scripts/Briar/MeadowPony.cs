@@ -568,11 +568,17 @@ namespace Briar {
             var use=pony ? pony.currentAction as Model.Actions.ObjectAction : null;
             bool engaged=use!=null && use.target && !pony.IsWalking && use.target.users.Contains(pony);
             string action=engaged?use.identifier:null;
-            bool sleeping=action=="singleBedSleep" || action==AtHome.Nap;
+            bool sleeping=action=="singleBedSleep" || action==AtHome.Nap || action==ClassicActivities.Nap;
             var training=engaged?use as Lessons.Lesson:null;
+            var practice=engaged?use as Lessons.Training:null;
+            var chess=engaged?use as ChessBoard.Play:null;
+            var classic=engaged?use as ClassicActivities.Use:null;
+            bool piano=practice!=null && practice.target.Type=="piano";
+            bool weights=practice!=null && practice.target.Type=="exercise";
             var visit=pony?pony.currentAction as Market.Visit:null;
             bool work=visit!=null && visit.Minutes>0 && (visit.Kind==Errand.Learn || visit.Kind==Errand.Shift);
-            Skill? trade=work?Market.Subjects[visit.Stall]:engaged && use is Kitchen.Cook?Skill.Cooking:(Skill?)null;
+            Skill? trade=practice!=null && !practice.Reading && practice.target.Type!="piano"?practice.Subject:
+                work?Market.Subjects[visit.Stall]:engaged && use is Kitchen.Cook?Skill.Cooking:(Skill?)null;
             Train(training,trade);
             var eating=pony?pony.currentAction as Kitchen.Eat:null;
             var sharing=pony?pony.friends.speaking:null;
@@ -580,14 +586,14 @@ namespace Briar {
                 ? sharing.identifier[sharing.identifier.Length-1]-'0' : eating?.Recipe??-1;
             Supper(meal);
             Water(action=="briar.garden.water");
-            bool reading=action=="briar.read" || training?.Mode==Session.Study;
+            bool reading=action=="briar.read" || action==PonyActivities.Read || training?.Mode==Session.Study || practice?.Reading==true;
             Read(reading);
             bool bathing=action=="bathUse";
-            bool sitting=action=="seatSit" || action=="toiletUse";
+            bool sitting=action=="seatSit" || action=="toiletUse" || chess?.Seated==true || classic?.Seated==true || piano || weights;
             sleep=Mathf.MoveTowards(sleep,sleeping?1:0,dt*2);
             soak=Mathf.MoveTowards(soak,bathing?1:0,dt*2);
             float dance=action=="stereoDance" ? Mathf.Sin(clock*9.6f) :
-                training?.Subject==Skill.Body ? Mathf.Sin(clock*5.2f) : 0;
+                training?.Subject==Skill.Body || practice?.Subject==Skill.Body && !weights ? Mathf.Sin(clock*5.2f) : 0;
             crouch=Mathf.MoveTowards(crouch,sitting?.19f:sleeping?.31f:0,dt*1.6f);
             float fold=Mathf.Clamp01(crouch*10+soak);
             var talk=pony ? pony.friends.speaking : null;
@@ -616,6 +622,10 @@ namespace Briar {
             } else if(bathing || action=="shower") {
                 direction=use.target.Model.rotation;
                 if(!bathing) offset=Vector3.up*.167f;
+            } else if(piano || weights) {
+                var station=use.target.Model;
+                direction=station.rotation*Quaternion.Euler(0,180,0);
+                offset=station.TransformPoint(piano?V(0,.05f,.35f):V(0,.08f,.28f))-root.parent.position;
             }
             heading=Quaternion.RotateTowards(heading,direction,dt*480);
             root.rotation=heading;
@@ -635,7 +645,9 @@ namespace Briar {
                 brush.localPosition=V(.07f*Mathf.Sin(clock*13),-.22f,.439f);
             }
             if(meal>=0) nod+=1.36f+Mathf.Sin(clock*4.8f);
+            if(action==PonyActivities.Apple)nod+=1.15f+.45f*Mathf.Sin(clock*6.5f);
             if((training!=null && !reading) || trade.HasValue) nod+=.61f+.56f*Mathf.Sin(4.2f*clock);
+            if(chess!=null)nod+=1.3f+.35f*Mathf.Sin(clock*1.7f);
             float bob=.013f*Mathf.Sin(2.7f*clock)+.039f*moving*Mathf.Abs(Mathf.Cos(stride*Mathf.PI*2));
             body.localPosition=V(.045f*dance,crouch+bob+.067f*Mathf.Abs(dance)-.056f*moving-.04f*soak,.387f*soak);
             body.localRotation=Quaternion.Euler(sleep*5-34*soak,0,dance*9+sleep*5);
@@ -654,6 +666,9 @@ namespace Briar {
                 eyes.gameObject.SetActive(open>=.16f);
             }
             for(int i=0;i<4;i++) PoseLeg(i,dance,fold,sleep);
+            if(chess!=null && chess.Reaching>0)legs[0].localRotation*=Quaternion.Euler(-54*chess.Reaching,0,0);
+            if(piano || weights || action==ClassicActivities.Computer || action==PonyActivities.Sew)
+                for(int i=0;i<2;i++)legs[i].localRotation*=Quaternion.Euler((weights?-22:-11)+(weights?19:7)*Mathf.Sin(clock*(weights?2.8f:8)+i*2),0,0);
             if(!pony) return;
             pony.indicator.transform.localPosition=V(.5f,2.095f+bob+.045f*Mathf.Sin(clock*3),.5f);
             bool show=myTurn && !sleeping;

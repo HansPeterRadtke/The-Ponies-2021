@@ -70,7 +70,11 @@ public class PropertyObject : MonoBehaviour, IActionTarget {
     /// <summary>
     /// Whether the object can be picked up in buy mode.
     /// </summary>
-    public bool Pickupable => preset.pickupable && !IsPickedUp && users.Count == 0;
+    public bool Pickupable => preset.pickupable && !IsPickedUp && !HasActiveUsers;
+
+    // Moving a surface also moves every child on it. Keep an appliance's support
+    // in place while a resident uses it, including nested surface contents.
+    private bool HasActiveUsers => users.Count > 0 || Children.Any(child => child.HasActiveUsers);
 
     public void Init(int id, IObjectSlot objectSlot, ObjectRotation rotation, FurniturePreset preset, int skin, int value,
         string animation) {

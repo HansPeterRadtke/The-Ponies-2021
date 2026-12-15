@@ -270,8 +270,6 @@ public class StereoActionProvider : IObjectActionProvider {
             if (canceled)
                 return true;
 
-            pony.skills.Learn(Briar.Skill.Body, 2);
-            pony.skills.Learn(Briar.Skill.Creativity, 1);
             // Hourly fun gain is 10% * fun score.
             pony.needs.Fun += 0.1f * target.preset.needStats.fun / 60f;
 

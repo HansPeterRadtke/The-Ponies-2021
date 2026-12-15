@@ -54,15 +54,14 @@ namespace Briar {
             var activity=pony.IsWalking ? "Walking" : conversation?.name ?? pony.currentAction?.name;
             if(string.IsNullOrEmpty(activity)) activity="Free time";
             string caption=TimeController.Instance.IsPaused() ? "Paused" : activity;
-            string bond=peer ? peer.ponyName+"    "+pony.friends.Status(peer)+"    "+pony.friends.Score(peer) : "";
             string hint=pony.friends.Feedback ?? (conversation!=null ? "Sharing a moment" : Advice(pony));
             if(pony.currentAction is Lessons.Lesson session && session.Started) {
                 var course=pony.skills[session.Subject];
                 hint=session.Subject+"    Level "+course.Level+"    "+course.xp+" XP      /      "+session.Minutes+
                     " of "+session.Duration+" min";
             }
-            tips.text=pony.ponyName+"   /   "+caption+"          "+bond+"\n"+hint+
-                "\n\nK  Skills    Space  Switch    Enter  Find    P  Pause    M  Mute";
+            Loc.ApplyFormat(tips,"{0}   /   {1}          {2}    {3}    {4}\n{5}\n\nK  Skills    Space  Switch    Enter  Find    P  Pause    M  Mute",
+                pony.ponyName,Loc.Term(caption),peer?peer.ponyName:"",Loc.Term(peer?pony.friends.Status(peer):""),peer?pony.friends.Score(peer).ToString():"",Loc.Term(hint));
         }
 
         private static string Advice(Pony pony) {

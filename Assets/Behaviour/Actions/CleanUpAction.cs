@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using JetBrains.Annotations;
 using Model.Actions;
 using Model.Ponies;
@@ -58,29 +60,57 @@ public class CleanUpAction : ObjectAction {
                 return true;
             }
             data.Put(DataDestination,destination);
+            data.Put("washTicks",0);
             data.Put(DataAttempt, ++attempt);
         }
 
-        ActionResult result = this.WalkNextTo(destination.TilePosition, destination.Rotation);
+        ActionResult result = this.WalkToClosest(Approach(destination).ToArray());
         if (result == ActionResult.Busy)
             return false;
         if (result == ActionResult.Failed) {
-            // Try again next tick.
+            // A newly blocked approach can invalidate an already-reserved sink.
+            destination.users.Remove(pony);
             data.Put(DataDestination, null);
             return false;
         }
 
+        if (destination.users.Count > 0 && !destination.users.Contains(pony)) {
+            data.Put(DataDestination, null);
+            return false;
+        }
+        destination.users.Add(pony);
+        if (destination.Type == "sink" || destination.Type == "briarBasin") {
+            int washing = data.GetInt("washTicks", 0) + 1;
+            data.Put("washTicks", washing);
+            if (washing < 5) return false;
+        }
+        destination.users.Remove(pony);
         target.ClearParent();
         PropertyController.Property.RemovePropertyObject(target);
         return true;
     }
 
+    protected override void OnFinish() {
+        PropertyObject destination = data.GetPropertyObjectOrNull(DataDestination);
+        if (destination) destination.users.Remove(pony);
+        if (target) target.users.Remove(pony);
+    }
+
+    private static IEnumerable<Vector2Int> Approach(PropertyObject item) {
+        PropertyObject support=item.ParentSlot is SurfaceSlot slot && slot.SlotOwner ? slot.SlotOwner : item;
+        var lot=PropertyController.Property;
+        var occupied=support.GetOccupiedTiles().ToArray();
+        foreach(var tile in occupied) {
+            var next=tile.GetNeighbourTile(support.Rotation);
+            if(!occupied.Contains(next) && lot.CanPassBorder(tile,next))yield return next;
+        }
+    }
     [CanBeNull]
     private PropertyObject FindBin() {
         Property property = PropertyController.Property;
         return pony.GetClosestObjectWhere(
-            obj => obj.Type == TrashBin && !property.WallExists(obj.TilePosition, obj.Rotation),
-            obj => new[] {obj.TilePosition.GetNeighbourTile(obj.Rotation)});
+            obj => (obj.Type == TrashBin || obj.Type == "sink" || obj.Type == "briarBasin") && obj.users.Count == 0,
+            obj => Approach(obj).ToArray());
     }
 }
 

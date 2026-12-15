@@ -160,7 +160,7 @@ namespace Briar {
 
         private void Say(string message) {
             if (!notice) return;
-            notice.text=message;
+            Loc.Apply(notice,message);
             notice.transform.parent.gameObject.SetActive(true);
             hideAt=Time.unscaledTime+2.6f;
         }

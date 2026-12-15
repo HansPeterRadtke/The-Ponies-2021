@@ -20,8 +20,8 @@ public class MessageWindow : MonoBehaviour {
 		this.messages = messages;
 		this.audioSource = audioSource;
         Briar.ClassicSoundMix.Bind(audioSource,0);
-		titleText.text = title;
-		contentText.text = content;
+		Briar.Loc.Apply(titleText, title);
+		Briar.Loc.Apply(contentText, content);
 		SetupButtons(buttonStrings);
 		if (imageSprite != null) {
 			SetupImage();
@@ -47,7 +47,7 @@ public class MessageWindow : MonoBehaviour {
 			if (i > 0) {
 				button = Instantiate(button, transform);
 			}
-			button.GetComponentInChildren<Text>().text = buttonStrings[i];
+			Briar.Loc.Apply(button.GetComponentInChildren<Text>(), buttonStrings[i]);
 			RectTransform buttonTransform = button.GetComponent<RectTransform>();
 			Vector3 pos = buttonTransform.anchoredPosition;
 			pos.x = widthPerButton * (i + 0.5f) - width / 2; 

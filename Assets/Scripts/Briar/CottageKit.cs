@@ -16,7 +16,15 @@ namespace Briar {
             Fridge=17, Range=18, Bin=19, Stereo=20, Toilet=21, Mug=22, AppleCrate=23, Lantern=24,
             Passage=25, Casement=26, Cart=27, Workshop=28, Mirror=29, Barre=30, Chess=31, Easel=32, Planter=33, Spring=34, Roses=35,
             CanopyBed=36, Shower=37, Basin=38, Wardrobe=39, NightLight=40, Aquarium=41,
-            Board=81, Breakfast=82, Puddle=83
+            Piano=42, Exercise=43, Television=44, Computer=45, CoffeeMaker=46,
+            ColorTelevision=47, EspressoMachine=48, Basketball=49, Pinball=50, PineBookcase=51,
+            ClassicMirror=52, ClassicChair=53, ClassicTable=54, ClassicSofa=55, ClassicCounter=56,
+            ClassicFridge=57, ClassicRange=58, ClassicSink=59, ClassicToilet=60, ClassicBed=61,
+            ClassicTub=62, ClassicLamp=63, BottleLamp=64, AfricanViolet=65, SpiderPlant=66,
+            RubberTree=67, Watercolor=68, ClassicDresser=69, ClassicAquarium=70, ClassicBin=71,
+            Board=81, Breakfast=82, Puddle=83,
+            PartyCannon=100, SewingMachine=101, LibraryLectern=102, DressForm=103,
+            AppleBarrel=104, DaringDoBook=105, BirdPerch=106
         }
 
         // Match the existing cooking and needs action identifiers, with mod assets taking precedence.
@@ -31,7 +39,7 @@ namespace Briar {
 
         internal static void Stock(Dictionary<Guid,FurniturePreset> stock) {
             void Add(Item id, string name, ObjectCategory category, int price, string description, string tag="decor",
-                int width=1, int depth=1, bool tabletop=false, NeedStats needs=null) {
+                int width=1, int depth=1, bool tabletop=false, NeedStats needs=null,PlacementType? placement=null) {
                 Guid key = Key(id);
                 if (stock.ContainsKey(key)) return;
                 var tiles = new Vector2Int[width*depth];
@@ -41,8 +49,8 @@ namespace Briar {
                     uuid=key.ToString(), name=name, category=category, price=price, description=description,
                     tags=new[]{new JsonFurniture.TagJson {name="type", value=tag}},
                     pickupable=true, sellable=true, occupiedTiles=tiles,
-                    placementType=opening ? PlacementType.ThroughWall :
-                        tabletop ? PlacementType.GroundOrSurface : PlacementType.Ground,
+                    placementType=placement??(opening ? PlacementType.ThroughWall :
+                        tabletop ? PlacementType.GroundOrSurface : PlacementType.Ground),
                     needStats=needs ?? new NeedStats(), skillStats=Lessons.Stats(id), requiredAge=RequiredAge.Any
                 };
                 var furniture = new Furniture(spec,null,Array.Empty<Texture2D>());
@@ -62,6 +70,10 @@ namespace Briar {
                     if (id==Item.Basin || id==Item.Shower || id==Item.Aquarium)
                         model.AddComponent<HouseDetails>().Prepare(id);
                     if (id==Item.BerryTree) OrchardTree.Plant(model.transform);
+                    if (id==Item.Chess || tag=="chess") ChessBoard.Prepare(model);
+                    if (id>=Item.Piano && id<=Item.Pinball || id==Item.ClassicAquarium)
+                        model.AddComponent<ClassicFixture>().Prepare(id);
+                    if (PonyObjects.Contains(id))model.AddComponent<PonyObjectDetails>().Prepare(id);
                     return model;
                 }));
             }
@@ -73,7 +85,7 @@ namespace Briar {
             Add(Item.Pot,"Fern in clay",ObjectCategory.Decoration,26,"A spray of glossy leaves in a glazed pot.",tabletop:true);
             Add(Item.Clock,"Copper clock",ObjectCategory.Decoration,75,"A miniature mantelpiece clock.",tabletop:true);
             Add(Item.Lamp,"Honey lamp",ObjectCategory.Lighting,94,"Pleated gold shade on a dark spindle.");
-            Add(Item.Books,"Library ladder",ObjectCategory.Decoration,185,"Read for fun, study any course or rehearse a speech.");
+            Add(Item.Books,"Library ladder",ObjectCategory.Misc,185,"Read for fun, study Cooking or study Mechanical.","bookcase",needs:new NeedStats{fun=1});
             Add(Item.BerryTree,"Orchard apple",ObjectCategory.Gardening,110,"Eat an apple or sell the harvest. Fruit returns at 6 AM.");
             Add(Item.Border,"Cottage flowers",ObjectCategory.Gardening,18,"A border of daisies and pink blossoms.");
             Add(Item.Spruce,"Blue spruce",ObjectCategory.Gardening,72,"A layered evergreen with a copper trunk.");
@@ -92,9 +104,12 @@ namespace Briar {
             Add(Item.Passage,"Orchard doorway",ObjectCategory.Doors,115,"An open passage. Straddle a wall with two clear tiles. Rotate with comma or period.","door",1,2);
             Add(Item.Casement,"Sage casement",ObjectCategory.Windows,95,"A framed window. Straddle a wall with two clear tiles. Rotate with comma or period.","window",1,2);
             for(int i=0;i<Academy.Count;i++) {
+                if(i==4 || i==5)continue;
                 Add((Item)((int)Item.Cart+i),Academy.Stations[i],ObjectCategory.Misc,165+20*i,
-                    Academy.Activities[i]+". Earn one extra "+Academy.Titles[i]+" XP per practice minute.");
+                    i==2?"Practice speech to improve Charisma.":i==3?"A wooden training barre.":i==0?"A kitchen worktable.":"A clock-making workbench.",i==2?"mirror":i==3?"exercise":"decor");
             }
+            Add(Item.Chess,"Chuck Matewell Chess Set",ObjectCategory.Misc,500,"Play chess to improve Logic and have fun. Add two opposite chairs to play together.","chess",needs:new NeedStats{fun=2});
+            Add(Item.Easel,"\"Dimanche\" Folding Easel",ObjectCategory.Misc,250,"Paint to improve Creativity and have fun.","easel",needs:new NeedStats{fun=2});
             Add(Item.Planter,"Kitchen box",ObjectCategory.Gardening,85,"Sow berries, tomatoes or squash. Water, then eat or sell. Rain waters outdoor boxes.");
             Add(Item.Spring,"Song fountain",ObjectCategory.Gardening,198,"Rest and enjoy the trickling water to restore comfort and fun.");
             Add(Item.Roses,"Rose trellis",ObjectCategory.Gardening,56,"Climbing roses on a cedar frame. Brightens the garden or a room.");
@@ -104,6 +119,8 @@ namespace Briar {
             Add(Item.Wardrobe,"Painted wardrobe",ObjectCategory.Decoration,240,"Choose a new outfit or change into your favourite colours.","briarWardrobe");
             Add(Item.NightLight,"Moon lamp",ObjectCategory.Lighting,94,"A crescent night light on a drawer chest.");
             Add(Item.Aquarium,"Finchglass aquarium",ObjectCategory.Decoration,325,"Watch the fish for fun. Feed them daily for a bigger boost.","briarFish");
+            foreach(var e in ClassicObjects.Items)Add(e.id,e.name,e.category,e.price,e.description,e.type,e.width,e.depth,needs:e.needs,placement:e.placement);
+            foreach(var e in PonyObjects.Items)Add(e.id,e.name,e.category,e.price,e.description,e.type,e.width,e.depth,needs:e.needs,placement:e.placement);
             Add(Item.Board,"Mixing board",ObjectCategory.None,0,"Ingredients for pancakes.","board",tabletop:true);
             Add(Item.Breakfast,"Berry pancakes",ObjectCategory.None,0,"A warm stack of pancakes.","food",tabletop:true);
             Add(Item.Puddle,"Puddle",ObjectCategory.None,0,"A little spill.","puddle");
@@ -229,11 +246,12 @@ namespace Briar {
                 Place(Item.Lantern,12,6);
                 Place(Item.Lantern,14,9);
                 Place(Item.Border,12,9);
-                Place(Item.Border,14,8);
+                if(willow)Place(Item.Border,14,8);
                 Place(Item.Roses,11,10);
                 Place(Item.Roses,12,10);
                 Place(Item.Roses,13,10);
                 Place(willow?Item.Easel:Item.Chess,14,7);
+                if(!willow){Place(Item.ClassicChair,14,6,1);Place(Item.ClassicChair,14,8,3);}
                 Place(willow?Item.Mirror:Item.Workshop,14,5);
                 for(int x=11;x<=14;x++) for(int z=5;z<=9;z++)
                     Floor(x,z,x==13 && z==7?2:4);

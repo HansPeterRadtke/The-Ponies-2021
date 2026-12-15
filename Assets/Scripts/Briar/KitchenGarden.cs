@@ -45,7 +45,7 @@ namespace Briar {
             return left<0?"Water the "+title:left==0?"Ripe "+title:title+" in "+left+" min";
         }
         private static int Price(Pony pony,PropertyObject item) =>
-            Prices[Variety(item)]+(pony.life.Nature==Temperament.Gardener?12:0)+2*pony.skills.Level(Skill.Mechanical);
+            Prices[Variety(item)]+(pony.life.UsesLegacyTemperament && pony.life.Nature==Temperament.Gardener?12:0)+2*pony.skills.Level(Skill.Mechanical);
 
         public IEnumerable<ObjectAction> GetActions(Pony pony,PropertyObject target) {
             if(!target || !target.preset.BuiltIn || target.IsChild) yield break;
@@ -127,7 +127,7 @@ namespace Briar {
                 int ticks=data.GetInt("garden.time",0)+1;
                 data.Put("garden.time",ticks);
                 if(Relax) {
-                    pony.needs.Comfort+=pony.life.Nature==Temperament.Easygoing?.021f:.015f;
+                    pony.needs.Comfort+=pony.life.UsesLegacyTemperament && pony.life.Nature==Temperament.Easygoing?.021f:.015f;
                     pony.needs.Fun+=.012f;
                     pony.needs.Room+=.024f;
                     return ticks>=18;
@@ -151,7 +151,6 @@ namespace Briar {
                         pony.friends.Say("Fresh "+crop+" from the garden");
                     }
                     pony.life.Harvest();
-                    pony.skills.Learn(Skill.Cooking,12);
                     target.data.Put(Crop,0);
                     target.data.Put(Water,-1);
                 } else {
@@ -160,8 +159,7 @@ namespace Briar {
                     target.data.Put(Water,-1);
                 }
                 pony.life.Finish(HomeLife.Grow);
-                pony.skills.Learn(Skill.Mechanical,5);
-                pony.needs.Fun+=pony.life.Nature==Temperament.Gardener?.12f:.065f;
+                pony.needs.Fun+=pony.life.UsesLegacyTemperament && pony.life.Nature==Temperament.Gardener?.12f:.065f;
                 if(Variety(target)!=0) pony.friends.Say(Describe(target));
                 return true;
             }

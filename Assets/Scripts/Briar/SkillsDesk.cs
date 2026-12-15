@@ -19,10 +19,11 @@ namespace Briar {
         private RectTransform meter;
         private Image badge,fill;
         private Text readout;
-        private Lessons.Lesson measured;
+        private Model.Actions.PonyAction measuredAction;
         private int lastMinute=-1;
         private readonly Button[] tabs=new Button[3],rows=new Button[Academy.Count],answers=new Button[3];
         private readonly Image[] bars=new Image[Academy.Count];
+        private readonly Image[,] points=new Image[Academy.Count,10];
         private readonly Text[] levels=new Text[Academy.Count],score=new Text[Academy.Count];
         private int page;
         private float refresh;
@@ -49,7 +50,7 @@ namespace Briar {
 
         internal Text Label(Transform parent,string caption,float x,float y,float w,float h,int size,Color color,
             bool bold=false,TextAnchor anchor=TextAnchor.MiddleLeft) {
-            var text=Box(parent,"Label",x,y,w,h).gameObject.AddComponent<Text>();
+            var text=Box(parent,"Label",x,y,w,h).gameObject.AddComponent<LocalizedText>();
             text.font=face;
             text.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;
             text.supportRichText=false;
@@ -120,7 +121,10 @@ namespace Briar {
             for(int i=0;i<tabs.Length;i++) {
                 int k=i;
                 tabs[i]=Action(root,"Tab "+headings[i],headings[i],18+178*i,90,170,42,()=>{ page=k; Refresh(); });
+                // Preserve coursework records and handlers for old saves; the default panel is the six original skills.
+                if(i>0)tabs[i].gameObject.SetActive(false);
             }
+            ((RectTransform)tabs[0].transform).sizeDelta=new Vector2(526,42);
             for(int i=0;i<Academy.Count;i++) {
                 int k=i;
                 var row=Action(root,"Course "+Academy.Titles[i],null,18,144+i*51,526,46,()=>{
@@ -135,6 +139,7 @@ namespace Briar {
                 levels[i]=Label(row.transform,"",194,0,64,46,18,CourseArt.Tints[i],true);
                 Paper(row.transform,"Track",263,17,137,12,Deep);
                 bars[i]=Paper(row.transform,"Progress",263,17,0,12,CourseArt.Tints[i]);
+                for(int p=0;p<10;p++)points[i,p]=Paper(row.transform,"Skill point "+(p+1),263+p*13.7f,17,11,12,Deep);
                 score[i]=Label(row.transform,"",409,0,105,46,17,Light,true,TextAnchor.MiddleRight);
             }
             Paper(root,"Lesson card",18,458,526,159,Deep);
@@ -163,6 +168,7 @@ namespace Briar {
 
         private void Run(bool right) {
             var book=Actor.skills;
+            if(page==0) {Lessons.QueueSkill(Actor,book.Focus);Refresh();return;}
             if(page==1 && book[book.Focus].Passed) { page=right?2:0; Refresh(); return; }
             if(page==2 && !right) { page=1; Refresh(); return; }
             Lessons.Queue(Actor,book.Focus,page==2?Session.Job:right?Session.Practice:Session.Study);
@@ -182,30 +188,40 @@ namespace Briar {
             var course=book[subject];
             var contract=actor.queuedActions.Find(a=>a is Lessons.Lesson job && job.Mode==Session.Job && !job.canceled) as Lessons.Lesson;
             int id=(int)subject;
-            title.text=actor.ponyName+"    /    "+(book.Graduated?"Graduate":actor.age==PonyAge.Foal?"School club":"Briar Academy");
-            summary.text=book.Credits+" of 6 credits     •     "+book.Total+" skill levels     •     $"+book.Earnings+" earned";
+            if(page==0) {title.text="Skills";Loc.Literal(summary,actor.ponyName);}
+            else {
+                Loc.ApplyFormat(title,"{0}   /   {1}",actor.ponyName,Loc.Term(book.Graduated?"Graduate":"School"));
+                summary.text=book.Credits+" of 6 credits     •     "+book.Total+" skill levels     •     $"+book.Earnings+" earned";
+            }
             for(int i=0;i<3;i++) Set(tabs[i],new[]{"Skills","School","Work"}[i],page==i?Accent:Panel,page==i?Deep:Light);
             for(int i=0;i<Academy.Count;i++) {
                 var row=book[(Skill)i];
                 Tint(rows[i],i==id?Active:Panel);
-                levels[i].text="Lv "+row.Level;
+                levels[i].text=page==0?row.Level+" / 10":"Lv "+row.Level;
                 float width=137*row.Progress;
-                bars[i].enabled=width>.1f;
+                bars[i].enabled=page!=0 && width>.1f;
                 bars[i].rectTransform.sizeDelta=new Vector2(width,12);
+                for(int p=0;p<10;p++) {
+                    points[i,p].gameObject.SetActive(page==0);
+                    points[i,p].color=p<row.Level?(Color)new Color32(57,159,246,255):
+                        p==row.Level?Color.Lerp(Deep,new Color32(57,159,246,255),row.Progress):Deep;
+                }
                 score[i].color=row.Passed && page!=0?Jade:Light;
-                score[i].text=page==0?(row.Level==10?"Mastered":row.Earned+" / "+row.Required+" XP"):
+                score[i].text=page==0?(row.Level==10?"Mastered":""):
                     page==1?(row.Passed?"Grade "+row.Grade:row.Ready?"Take test":
                         row.lessons<=0?"Study":row.practice<=0?"Practice":"Level 2"):
                     (row.Passed?"$"+(contract?.Subject==(Skill)i?contract.Quote:book.Pay((Skill)i)):"Locked");
             }
             bool quiz=page==1 && course.Ready;
             primary.gameObject.SetActive(!quiz);
-            secondary.gameObject.SetActive(!quiz);
+            secondary.gameObject.SetActive(!quiz && page!=0);
+            schedule.gameObject.SetActive(page!=0);
+            ((RectTransform)primary.transform).sizeDelta=new Vector2(page==0?501:244,43);
             for(int i=0;i<3;i++) answers[i].gameObject.SetActive(quiz);
             if(page==0) {
-                detail.text=Academy.Activities[id]+"   /   "+course.xp+" total XP";
+                detail.text=Academy.Activities[id];
                 note.text=Academy.Benefits[id];
-                hint.text="Practise with "+Academy.Equipment[id]+" or buy "+Academy.Stations[id]+" in Misc.";
+                Loc.ApplyFormat(hint,"Use {0}.",Loc.Term(Academy.Equipment[id]));
             } else if(page==1) {
                 detail.text=subject+"   /   "+(course.Passed?"Grade "+course.Grade:quiz?"Course test":"Coursework");
                 if(quiz) {
@@ -224,7 +240,9 @@ namespace Briar {
                 hint.text=course.Passed?book.Promotion(subject):"Pass this course for one paid project per day.";
             }
             if(!quiz) {
-                if(page==2) {
+                if(page==0) {
+                    Set(primary,"Train skill",Active,Light);
+                } else if(page==2) {
                     Set(primary,"View school",Panel,Light);
                     string job=book.Worked?"Back tomorrow":contract!=null?"Booked   $"+contract.Quote:
                         course.Passed?"Work   $"+book.Pay(subject):"Pass test first";
@@ -238,15 +256,19 @@ namespace Briar {
                 }
             }
             var task=actor.currentAction as Lessons.Lesson;
+            var original=actor.currentAction as Lessons.Training;
+            var chess=actor.currentAction as ChessBoard.Play;
             string feedback=Time.unscaledTime<book.NoticeUntil?book.Notice:null;
+            if(feedback==null && original!=null)feedback=original.name;
+            if(feedback==null && chess!=null)feedback=chess.Started?"Play Chess":"On the way";
             if(feedback==null && task!=null) feedback=task.name+"   /   "+(task.Started?task.Minutes+" of "+task.Duration+" min":"On the way");
             if(page==0 && task!=null && task.Subject==subject && task.Mode==Session.Study && task.Started) {
                 note.text=Academy.Notes[id];
                 hint.text="Studying   /   "+task.Minutes+" of "+task.Duration+" min    •    +"+task.Gained+" XP";
             }
             status.color=feedback!=null?Jade:Dim;
-            status.text=feedback??(book.AutoStudy?"Weekdays 8 am to 3 pm   /   "+book.Today+" of 2 done":
-                page==0?"Pick a subject. Study and practise, then take the test in School.":
+            status.text=feedback??(page==0?"Select a skill and choose a suitable object to practise.":
+                book.AutoStudy?"Weekdays 8 am to 3 pm   /   "+book.Today+" of 2 done":
                 page==1?"Earn six credits to graduate and receive $300.":"One project per pony each day. Pay rises with skill and rank.");
             Set(schedule,book.AutoStudy?"Auto study on":"Auto study off",book.AutoStudy?Jade:Panel,book.AutoStudy?Deep:Light);
             refresh=Time.unscaledTime+.21f;
@@ -270,7 +292,9 @@ namespace Briar {
             if(!meter) return;
             var actor=Actor;
             var lesson=actor ? actor.currentAction as Lessons.Lesson : null;
-            bool show=lesson!=null && lesson.Started && ModeController.Instance.CurrentMode==HudPanel.Live;
+            var practice=actor ? actor.currentAction as Lessons.Training:null;
+            var chess=actor ? actor.currentAction as ChessBoard.Play:null;
+            bool show=(lesson!=null && lesson.Started || practice!=null && practice.Started || chess!=null && chess.Started) && ModeController.Instance.CurrentMode==HudPanel.Live;
             if(show) {
                 var lens=Camera.main;
                 var screen=lens.WorldToScreenPoint(actor.model.position+Vector3.up*2.52f);
@@ -280,13 +304,15 @@ namespace Briar {
                     point.y<canvas.rect.yMax-115 && point.y>canvas.rect.yMin+204;
                 if(show) {
                     meter.localPosition=point;
-                    if(measured!=lesson || lastMinute!=lesson.Minutes) {
-                        measured=lesson;
-                        lastMinute=lesson.Minutes;
-                        int index=(int)lesson.Subject;
-                        var progress=actor.skills[lesson.Subject];
+                    int minutes=practice?.Minutes??chess?.Minutes??lesson.Minutes;
+                    if(measuredAction!=actor.currentAction || lastMinute!=minutes) {
+                        measuredAction=actor.currentAction;
+                        lastMinute=minutes;
+                        var subject=practice?.Subject??(chess!=null?Skill.Logic:lesson.Subject);
+                        int index=(int)subject;
+                        var progress=actor.skills[subject];
                         badge.sprite=CourseArt.Icon(index);
-                        readout.text=lesson.Subject+"   Lv "+progress.Level+"   +"+lesson.Gained+" XP";
+                        Loc.ApplyFormat(readout,"{0}   {1} / 10",Loc.Term(Academy.Titles[index]),progress.Level);
                         fill.color=CourseArt.Tints[index];
                         fill.rectTransform.sizeDelta=new Vector2(146*progress.Progress,7);
                         fill.enabled=progress.Progress>.001f;

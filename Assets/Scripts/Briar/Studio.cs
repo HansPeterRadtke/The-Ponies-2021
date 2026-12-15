@@ -90,10 +90,7 @@ namespace Briar {
                     for(int i=0;i<8;i++) for(int j=0;j<8;j++) {
                         var p=V((i-3.5f)*.096f,.85f,(j-3.5f)*.096f);
                         b.Box((i+j)%2==0?Ink:Cream,p,V(.096f,.028f,.096f),.002f);
-                        if((i*3+j*5)%9>1) continue;
-                        int color=j<4?0xbf4a39:Gold;
-                        b.Post(color,p,p+Vector3.up*.117f,.041f,.018f);
-                        b.Oval(color,p+Vector3.up*.128f,Vector3.one*.035f,sides:10);
+                        // ChessBoard owns the thirty-two pieces and their saved legal position.
                     }
                     break;
                 case Item.Easel:
@@ -125,9 +122,7 @@ namespace Briar {
                     b.Post(Ink,V(0,0,0),V(0,.056f,.218f),.025f,.019f);
                     break;
                 case Skill.Logic:
-                    b.Post(Oak,V(0,0,0),V(0,.039f,.206f),.029f,.017f);
-                    b.Oval(Gold,V(0,.137f,.218f),V(.102f,.101f,.017f));
-                    b.Oval(0x9bdde0,V(0,.137f,.218f),V(.081f,.08f,.021f));
+                    // The player moves the table's chess pieces; there is no puzzle prop.
                     break;
                 case Skill.Creativity:
                     b.Post(Oak,V(0,0,0),V(0,0,.226f),.019f,.015f);

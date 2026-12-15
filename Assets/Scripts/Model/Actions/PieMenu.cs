@@ -32,7 +32,7 @@ public class PieMenu : MonoBehaviour {
             Button choice = Instantiate(buttonPrefab, transform);
             choices.Add(choice);
             Text label = choice.GetComponentInChildren<Text>();
-            label.text = action.name;
+            Briar.Loc.Apply(label, action.name);
             Briar.OrchardUI.Format(choice, label, action.identifier == "briar.argue");
             choice.onClick.AddListener(() => {
                 if (closed) return;

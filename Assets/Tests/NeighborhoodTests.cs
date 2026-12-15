@@ -54,8 +54,12 @@ namespace ThePonies.Tests {
             var view=Object.FindAnyObjectByType<NeighborhoodView>();
             Find("Select or Create Family").onClick.Invoke();yield return null;
             Assert.IsTrue(view.FamilySelectionOpen);
-            Find("Family 101").onClick.Invoke();
-            Find("Enter selected family").onClick.Invoke();yield return null;
+            Assert.IsTrue(Find("Create Family").interactable);
+            Find("Create Family").onClick.Invoke();yield return null;
+            Assert.AreEqual(0,Object.FindAnyObjectByType<TownHomes>().MemberCount);
+            Find("Use Mane Six").onClick.Invoke();
+            Assert.AreEqual(6,Object.FindAnyObjectByType<TownHomes>().MemberCount);
+            Find("Choose resident 0").onClick.Invoke();Find("Edit Selected Pony").onClick.Invoke();yield return null;
             Assert.IsFalse(view.FamilySelectionOpen);Assert.IsTrue(view.HouseholdEditorOpen);
             yield return null;
             var preview=GameObject.Find("Household preview camera").GetComponent<Camera>();
@@ -78,8 +82,12 @@ namespace ThePonies.Tests {
             Assert.AreEqual("Rainbow Dash",name.text);
             Assert.AreEqual("Pegasus",Object.FindAnyObjectByType<TownHomes>().SelectedPreview.name);
             name.text="Unsaved preview";
-            Find("Back to homes").onClick.Invoke();yield return null;
+            Find("Cancel pony").onClick.Invoke();yield return null;
+            Find("Edit Selected Pony").onClick.Invoke();
+            Assert.AreEqual("Twilight Sparkle",GameObject.Find("Pony name").GetComponent<InputField>().text);
+            Find("Cancel pony").onClick.Invoke();Find("Cancel family").onClick.Invoke();yield return null;
             Assert.IsFalse(view.HouseholdEditorOpen);Assert.IsNull(GameObject.Find("Create A Family"));
+            Assert.IsTrue(view.FamilySelectionOpen);Find("Close family selection").onClick.Invoke();
             Assert.IsFalse(loader.PropertyExists(TownHomes.Willow));Assert.IsFalse(loader.PropertyExists(TownHomes.Maple));
             view.HoverLot(0,true);Assert.AreEqual(0,view.HoveredLot);view.HoverLot(0,false);
             Find("Exit to desktop").onClick.Invoke();yield return null;

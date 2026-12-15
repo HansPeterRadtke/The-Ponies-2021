@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using Model.Data;
 using Model.Ponies;
 using Model.Property;
 using UnityEngine;
@@ -17,23 +19,37 @@ namespace Briar {
         private static readonly string[] Keys={"Kind","Coat and mane","Accessory","Temperament"};
         private static readonly int[] Limits={3,6,6,5};
         private static readonly string[] Names={"Mallow","Basil","Bramble","Lilac","Juniper","Sorrel","Flint","Rue","Dahlia","Elm","Aster","Fern"};
-        private readonly MeadowPony[] models=new MeadowPony[2];
-        private readonly Button[] residents=new Button[2];
-        private readonly int[,] style=new int[2,4];
-        private readonly int[] appearance=new int[2];
-        private readonly string[] names=new string[2];
-        private readonly string[] biographies=new string[2];
+        private readonly MeadowPony[] models=new MeadowPony[HouseholdLibrary.MaximumMembers];
+        private readonly Button[] residents=new Button[HouseholdLibrary.MaximumMembers];
+        private readonly int[,] style=new int[HouseholdLibrary.MaximumMembers,4];
+        private readonly int[] appearance=new int[HouseholdLibrary.MaximumMembers];
+        private readonly SimsPersonality[] personalities=new SimsPersonality[HouseholdLibrary.MaximumMembers];
+        private readonly Text[] personalityLabels=new Text[5];
+        private readonly Button[,] personalityPoints=new Button[5,10];
+        private Text personalityRemaining;
+        private SimsPersonality previousPersonality;
+        private readonly string[] names=new string[HouseholdLibrary.MaximumMembers], biographies=new string[HouseholdLibrary.MaximumMembers], identities=new string[HouseholdLibrary.MaximumMembers];
         private Transform garden;
-        private RectTransform editor;
-        private Text title,explain,warn,character;
-        private InputField nameBox,bioBox;
-        private Button move;
+        private RectTransform editor,overview;
+        private Text warn,character,familyWarn,memberCount;
+        private InputField nameBox,bioBox,familyBox;
+        private Button finishPony,finishFamily,addPony,deletePony,editPony,useOriginals;
         private readonly Text[] values=new Text[4];
-        private int selected,slot;
-        private bool updating;
+        private int selected,count;
+        private int[] previousStyle;
+        private int previousAppearance;
+        private string previousName,previousBiography;
+        private bool updating,adding;
+        private HouseholdLibrary library;
+        private RawImage singlePreview,groupPreview;
         internal Action Closed;
-        public bool IsOpen => editor && editor.gameObject.activeInHierarchy;
-        public MeadowPony SelectedPreview => models[selected];
+        internal Action<FamilyRecord> Saved;
+        public bool IsOpen => editor&&editor.gameObject.activeInHierarchy||overview&&overview.gameObject.activeInHierarchy;
+        public bool PonyEditorOpen => editor&&editor.gameObject.activeInHierarchy;
+        public int MemberCount => count;
+        public SimsPersonality SelectedPersonality => selected>=0&&selected<count?personalities[selected]?.Copy():null;
+        public MeadowPony SelectedPreview => selected>=0&&selected<count?models[selected]:null;
+        public MeadowPony[] ActivePreviews => models.Where(m=>m&&m.gameObject.activeSelf).ToArray();
         private static Sprite creatorWell,creatorButton,creatorBackdrop,creatorAction;
         private static Font Face => HearthHud.ClassicFont;
         private static RectTransform Box(Transform p,string label,float x,float y,float w,float h) {
@@ -45,8 +61,9 @@ namespace Briar {
             r.offsetMax=r.offsetMin=Vector2.zero;
             return r;
         }
-        private static Text Caption(Transform p,string caption,int size,Color tint,bool bold=true) {
-            var t=Box(p,"Label",.025f,.02f,.95f,.96f).gameObject.AddComponent<Text>();
+        private static Text Caption(Transform p,string caption,int size,Color tint,bool bold=true,bool literal=false) {
+            var label=Box(p,"Label",.025f,.02f,.95f,.96f).gameObject;
+            Text t=literal?label.AddComponent<Text>():label.AddComponent<LocalizedText>();
             t.font=Face;t.fontSize=size;
             t.resizeTextForBestFit=true;t.resizeTextMaxSize=size;t.resizeTextMinSize=11;
             t.text=caption;t.color=tint;t.supportRichText=false;t.raycastTarget=false;
@@ -150,50 +167,72 @@ namespace Briar {
             Caption(panel,text,18,Cream,false);
             return button;
         }
+        private static InputField NameInput(Transform parent,string label,float x,float y,float width) {
+            var panel=Pixel(parent,label,x,y,width,38);
+            var image=CreatorWell(panel);
+            var input=panel.gameObject.AddComponent<InputField>();input.targetGraphic=image;
+            input.textComponent=Caption(Box(panel,"Text inset",.04f,.05f,.92f,.9f),"",20,Cream,false,true);
+            input.textComponent.alignment=TextAnchor.MiddleLeft;
+            input.customCaretColor=true;input.caretColor=Cream;input.selectionColor=new Color(.4f,.65f,1,.55f);
+            input.characterLimit=32;input.lineType=InputField.LineType.SingleLine;
+            input.onValidateInput=(s,i,c)=>char.IsControl(c)?(char)0:c;
+            return input;
+        }
         internal void Install(RectTransform panel,Transform stage,bool addresses=true) {
+            library=new HouseholdLibrary();
             garden=stage;
-            var loader=new PropertyLoader();
-            for(int i=0;addresses && i<2;i++) {
-                int id=i==0?Willow:Maple;
-                bool saved=loader.PropertyExists(id);
-                string note=i==0?"Art studio and garden":"Workshop and garden";
-                string heading="Create at "+Address(id);
-                if(saved) {
-                    var home=loader.LoadProperty(id);
-                    heading="Play "+home.name;
-                    note=home.householdData.ponies[0].ponyName+" and "+home.householdData.ponies[1].ponyName;
+            if(addresses) {
+                var loader=new PropertyLoader();
+                for(int i=0;i<2;i++) {
+                    int id=i==0?Willow:Maple;
+                    bool saved=loader.PropertyExists(id);
+                    string heading=saved?"Play {0}":"Create at {0}";
+                    var b=Control(panel,"Address "+id,"",.085f,.417f+.099f*i,.83f,.089f,
+                        ()=>{if(loader.PropertyExists(id))GameController.Instance.EnterLot(id);else Begin(id);});
+                    Loc.ApplyFormat(b.GetComponentInChildren<Text>(),heading,Address(id));
                 }
-                var b=Control(panel,"Address "+id,heading+"\n"+note,.085f,.417f+.099f*i,.83f,.089f,
-                    ()=>{if(loader.PropertyExists(id)) GameController.Instance.EnterLot(id);else Begin(id);});
-                SkillsDesk.Tint(b,saved?OrchardUI.Selected:Tile);
             }
+            overview=Box(panel,"Family overview",0,0,1,1);
+            overview.gameObject.AddComponent<Image>().sprite=Backdrop();
+            CreatorText(overview,"Family heading","CREATE A FAMILY",200,9,400,29,24);
+            CreatorText(overview,"Family name prompt","Enter Last Name:",107,49,149,32,18,TextAnchor.MiddleRight);
+            familyBox=NameInput(overview,"Family name",262,46,280);
+            familyBox.onValueChanged.AddListener(_=>{if(!updating)RefreshFamily();});
+            CreatorWell(Pixel(overview,"Family preview frame",70,102,510,308));
+            groupPreview=Pixel(overview,"Family preview",78,110,494,212).gameObject.AddComponent<RawImage>();
+            groupPreview.raycastTarget=false;
+            for(int i=0;i<residents.Length;i++) {
+                int member=i;
+                residents[i]=CreatorControl(overview,"Choose resident "+i,"",82+i%4*121,334+i/4*33,115,29,()=>SelectFamilyMember(member));
+            }
+            addPony=CreatorControl(overview,"Add New Pony","Add New Pony",593,104,137,96,AddPony);
+            deletePony=CreatorControl(overview,"Delete Selected Pony","Delete Selected Pony",593,209,137,96,DeletePony);
+            editPony=CreatorControl(overview,"Edit Selected Pony","Edit Selected Pony",593,314,137,96,EditPony);
+            useOriginals=CreatorControl(overview,"Use Mane Six","Use Mane Six",93,438,205,32,UseManeSix);
+            memberCount=CreatorText(overview,"Family members and funds","",320,429,270,49,16);
+            finishFamily=CreatorControl(overview,"Save family","Done",146,533,110,54,SaveFamily,true);
+            CreatorControl(overview,"Cancel family","Cancel",539,533,120,54,Back,true);
+            familyWarn=CreatorText(overview,"Family feedback","",268,529,268,58,13);
+
             editor=Box(panel,"New household",0,0,1,1);
             editor.gameObject.AddComponent<Image>().sprite=Backdrop();
-            title=CreatorText(editor,"Home","CREATE A PONY",200,9,400,29,24);
+            CreatorText(editor,"Home","CREATE A PONY",200,9,400,29,24);
             CreatorText(editor,"Name prompt","Enter First Name:",107,49,149,32,18,TextAnchor.MiddleRight);
-            var input=Pixel(editor,"Pony name",262,46,280,38);
-            var field=CreatorWell(input);
-            nameBox=input.gameObject.AddComponent<InputField>();nameBox.targetGraphic=field;
-            nameBox.textComponent=Caption(Box(input,"Text inset",.04f,.05f,.92f,.9f),"",20,Cream,false);
-            nameBox.textComponent.alignment=TextAnchor.MiddleLeft;
-            nameBox.customCaretColor=true;nameBox.caretColor=Cream;nameBox.selectionColor=new Color(.4f,.65f,1,.55f);
-            nameBox.characterLimit=16;nameBox.lineType=InputField.LineType.SingleLine;
-            nameBox.onValidateInput=(s,i,c)=>char.IsLetterOrDigit(c) || c==' ' || c=='-' || c==(char)39?c:(char)0;
-            nameBox.onValueChanged.AddListener(s=>{if(!updating){names[selected]=s;Refresh();}});
-
+            nameBox=NameInput(editor,"Pony name",262,46,280);
+            nameBox.onValueChanged.AddListener(s=>{if(!updating){names[selected]=s;RefreshPony();}});
             CreatorText(editor,"Personality heading","PERSONALITY",82,89,220,26,20);
             CreatorWell(Pixel(editor,"Personality well",82,119,220,203));
-            CreatorText(editor,"Temperament label","Temperament",96,132,192,24,17);
-            values[3]=CreatorText(editor,"Temperament value","",112,169,160,29,21);
-            explain=CreatorText(editor,"Perk","",97,208,190,62,16);
-            CreatorControl(editor,"Previous Temperament","<",95,279,36,29,()=>Change(3,-1));
-            CreatorControl(editor,"Next Temperament",">",253,279,36,29,()=>Change(3,1));
-            CreatorText(editor,"Temperament choice","Choose temperament",133,278,118,30,13);
-            for(int i=0;i<2;i++) {
-                int n=i;
-                residents[n]=CreatorControl(editor,"Choose resident "+i," ",82,335+i*34,220,30,()=>Select(n));
+            for(int trait=0;trait<5;trait++) {
+                int row=trait;float y=126+trait*33;
+                personalityLabels[trait]=CreatorText(editor,"Personality "+SimsPersonality.Names[trait],"",96,y,192,16,13,TextAnchor.MiddleLeft);
+                for(int point=1;point<=10;point++) {
+                    int level=point;
+                    personalityPoints[trait,point-1]=CreatorControl(editor,"Personality "+SimsPersonality.Names[trait]+" point "+point,
+                        "",96+(point-1)*18,y+18,16,11,()=>ChangePersonality(row,level));
+                }
             }
-
+            personalityRemaining=CreatorText(editor,"Personality remaining","",96,297,192,20,13,TextAnchor.MiddleLeft);
+            CreatorText(editor,"Editing help","Choose a character, or create your own pony.",82,335,220,55,16);
             CreatorControl(editor,"Previous original character","<",397,125,27,34,()=>ChangeOriginal(-1));
             CreatorControl(editor,"Next original character",">",528,125,27,34,()=>ChangeOriginal(1));
             CreatorText(editor,"Character setting","Character",398,103,156,22,17);
@@ -207,13 +246,15 @@ namespace Briar {
             }
             CreatorControl(editor,"Surprise","Shuffle",415,371,122,30,Shuffle);
             CreatorWell(Pixel(editor,"Character preview frame",562,103,204,289));
+            singlePreview=Pixel(editor,"Household preview",570,111,188,273).gameObject.AddComponent<RawImage>();
+            singlePreview.raycastTarget=false;
             CreatorText(editor,"Biography heading","BIO",18,389,60,27,17,TextAnchor.MiddleLeft);
             var bioPanel=Pixel(editor,"Pony biography",14,419,772,104);
             var bioImage=CreatorWell(bioPanel);
             bioBox=bioPanel.gameObject.AddComponent<InputField>();bioBox.targetGraphic=bioImage;
             var textPanel=Box(bioPanel,"Biography text area",.017f,.09f,.966f,.82f);
             textPanel.gameObject.AddComponent<RectMask2D>();
-            bioBox.textComponent=Caption(textPanel,"",17,Cream,false);
+            bioBox.textComponent=Caption(textPanel,"",17,Cream,false,true);
             bioBox.textComponent.alignment=TextAnchor.UpperLeft;
             bioBox.textComponent.resizeTextForBestFit=false;
             bioBox.textComponent.horizontalOverflow=HorizontalWrapMode.Wrap;
@@ -222,111 +263,211 @@ namespace Briar {
             bioBox.lineType=InputField.LineType.MultiLineNewline;
             bioBox.characterLimit=HomeLife.BiographyLimit;
             bioBox.onValueChanged.AddListener(s=>{if(!updating)biographies[selected]=s;});
-            move=CreatorControl(editor,"Move in","Done",146,533,110,54,Create,true);
-            CreatorControl(editor,"Back to homes","Cancel",539,533,120,54,Back,true);
+            finishPony=CreatorControl(editor,"Finish pony","Done",146,533,110,54,FinishPony,true);
+            CreatorControl(editor,"Cancel pony","Cancel",539,533,120,54,CancelPony,true);
             warn=CreatorText(editor,"Feedback","",278,537,243,45,13);
-            Back();
+            Hide();
+        }
+        internal void AttachTextures(Texture single,Texture group) {singlePreview.texture=single;groupPreview.texture=group;}
+        internal void BeginNew() {
+            Reset();
+            updating=true;familyBox.text="";updating=false;
+            ShowFamily();
+            familyBox.Select();familyBox.ActivateInputField();
         }
         internal void Begin(int id) {
-            slot=id;
-            appearance[0]=id==Willow?1:3;
-            appearance[1]=id==Willow?2:5;
-            names[0]=OriginalPonies.Names[appearance[0]];
-            names[1]=OriginalPonies.Names[appearance[1]];
-            int[,] initial=id==Willow?new[,]{{0,0,0,4},{2,0,0,2}}:new[,]{{1,0,0,1},{1,0,0,3}};
-            Array.Copy(initial,style,initial.Length);
-            biographies[0]=biographies[1]="";
-            title.text="CREATE A PONY";
-            editor.gameObject.SetActive(true);
-            Render(0);Render(1);
-            Select(0);
+            Reset();
+            updating=true;familyBox.text=Address(id);updating=false;
+            AddOriginal(id==Willow?1:3);AddOriginal(id==Willow?2:5);
+            selected=0;ShowFamily();
         }
-        private void Back() {
-            editor.gameObject.SetActive(false);
+        private void Reset() {
+            Hide();
+            for(int i=0;i<models.Length;i++)if(models[i]) {Destroy(models[i].gameObject);models[i]=null;}
+            count=0;selected=-1;adding=false;
+            Array.Clear(names,0,names.Length);Array.Clear(biographies,0,biographies.Length);
+            Array.Clear(identities,0,identities.Length);Array.Clear(appearance,0,appearance.Length);
+            Array.Clear(style,0,style.Length);Array.Clear(personalities,0,personalities.Length);
+        }
+        private void AddOriginal(int original) {
+            int n=count++;
+            identities[n]=Guid.NewGuid().ToString();names[n]=OriginalPonies.Names[original];biographies[n]="";
+            personalities[n]=new SimsPersonality();
+            appearance[n]=original;style[n,0]=(int)OriginalPonies.Race(original)-1;
+            style[n,1]=style[n,2]=0;style[n,3]=new[]{0,4,2,1,4,3,1}[original];
+            Render(n);
+        }
+        private void UseManeSix() {
+            if(count!=0)return;
+            for(int i=1;i<=6;i++)AddOriginal(i);
+            if(string.IsNullOrWhiteSpace(familyBox.text)) {updating=true;familyBox.text="Mane Six";updating=false;}
+            selected=0;ShowFamily();
+        }
+        internal void Hide() {
+            if(editor)editor.gameObject.SetActive(false);
+            if(overview)overview.gameObject.SetActive(false);
             foreach(var model in models)if(model)model.gameObject.SetActive(false);
-            Closed?.Invoke();
         }
+        private void Back() {Hide();Closed?.Invoke();}
         private void Render(int n) {
-            if(models[n]) { models[n].gameObject.SetActive(false);Destroy(models[n].gameObject); }
+            if(models[n]) {models[n].gameObject.SetActive(false);Destroy(models[n].gameObject);}
             models[n]=MeadowPony.Display(garden,(PonyRace)(style[n,0]+1),Vector3.zero,155);
             models[n].Apply(style[n,1],style[n,2],default,appearance[n]);
-            models[n].gameObject.SetActive(n==selected);
         }
-        private void Select(int n) {
-            selected=n;
-            for(int i=0;i<models.Length;i++)if(models[i])models[i].gameObject.SetActive(i==n);
-            updating=true;nameBox.text=names[n];bioBox.text=biographies[n]??"";updating=false;
-            Refresh();
+        private void ShowFamily() {
+            editor.gameObject.SetActive(false);overview.gameObject.SetActive(true);
+            for(int i=0;i<models.Length;i++)if(models[i]) {
+                models[i].gameObject.SetActive(i<count);
+                models[i].transform.localPosition=new Vector3((i-(count-1)*.5f)*1.03f,0,0);
+                models[i].transform.localRotation=Quaternion.Euler(0,155,0);
+            }
+            RefreshFamily();
+        }
+        private void SelectFamilyMember(int n) {if(n>=count)return;selected=n;RefreshFamily();}
+        private void AddPony() {
+            if(!addPony.interactable)return;
+            selected=count++;adding=true;
+            identities[selected]=Guid.NewGuid().ToString();names[selected]="";biographies[selected]="";
+            appearance[selected]=0;for(int k=0;k<4;k++)style[selected,k]=0;
+            personalities[selected]=new SimsPersonality();
+            Render(selected);ShowPony();nameBox.Select();nameBox.ActivateInputField();
+        }
+        private void EditPony() {
+            if(selected<0||selected>=count)return;
+            adding=false;previousName=names[selected];previousBiography=biographies[selected];previousAppearance=appearance[selected];
+            previousStyle=Enumerable.Range(0,4).Select(k=>style[selected,k]).ToArray();
+            previousPersonality=personalities[selected]?.Copy();
+            ShowPony();
+        }
+        private void ShowPony() {
+            overview.gameObject.SetActive(false);editor.gameObject.SetActive(true);
+            for(int i=0;i<models.Length;i++)if(models[i]) {
+                models[i].gameObject.SetActive(i==selected);models[i].transform.localPosition=Vector3.zero;
+            }
+            updating=true;nameBox.text=names[selected]??"";bioBox.text=biographies[selected]??"";updating=false;
+            RefreshPony();
+        }
+        private bool ValidMember(int n) => (personalities[n]==null||personalities[n].IsValid)&&HouseholdLibrary.ValidName(names[n])&&
+            !Enumerable.Range(0,count).Any(i=>i!=n&&string.Equals(names[i]?.Trim(),names[n]?.Trim(),StringComparison.OrdinalIgnoreCase));
+        private void FinishPony() {if(ValidMember(selected)){adding=false;ShowFamily();}}
+        private void CancelPony() {
+            if(adding)RemoveAt(selected);
+            else {
+                names[selected]=previousName;biographies[selected]=previousBiography;appearance[selected]=previousAppearance;
+                personalities[selected]=previousPersonality?.Copy();
+                for(int k=0;k<4;k++)style[selected,k]=previousStyle[k];Render(selected);
+            }
+            adding=false;ShowFamily();
+        }
+        private void DeletePony() {if(selected>=0&&selected<count){RemoveAt(selected);ShowFamily();}}
+        private void RemoveAt(int n) {
+            if(models[n]){models[n].gameObject.SetActive(false);Destroy(models[n].gameObject);}
+            for(int i=n;i<count-1;i++) {
+                models[i]=models[i+1];names[i]=names[i+1];biographies[i]=biographies[i+1];identities[i]=identities[i+1];appearance[i]=appearance[i+1];
+                personalities[i]=personalities[i+1];
+                for(int k=0;k<4;k++)style[i,k]=style[i+1,k];
+            }
+            count--;models[count]=null;names[count]=biographies[count]=identities[count]=null;personalities[count]=null;
+            selected=count==0?-1:Mathf.Min(n,count-1);
+        }
+        private void ChangePersonality(int trait,int level) {
+            var personality=selected>=0&&selected<count?personalities[selected]:null;
+            if(personality==null)return;
+            int next=personality[trait]==level?level-1:level;
+            if(personality.TrySet(trait,next))RefreshPony();
+        }
+        private void RefreshPersonality() {
+            var personality=personalities[selected];
+            for(int trait=0;trait<5;trait++) {
+                int points=personality?[trait]??0;
+                Loc.ApplyFormat(personalityLabels[trait],"{0}   {1} / 10",Loc.Term(SimsPersonality.Names[trait]),points);
+                for(int point=1;point<=10;point++) {
+                    var button=personalityPoints[trait,point-1];
+                    button.image.color=point<=points?Cream:Tile;
+                    button.interactable=personality!=null && (point<=points || point-points<=personality.Remaining);
+                }
+            }
+            Loc.ApplyFormat(personalityRemaining,"Points remaining: {0}",personality?.Remaining??0);
         }
         private void Change(int k,int delta) {
             style[selected,k]=(style[selected,k]+Limits[k]+delta)%Limits[k];
-            if(k==1 || k==0&&!OriginalPonies.Compatible(appearance[selected],(PonyRace)(style[selected,0]+1)))appearance[selected]=0;
-            if(k==0) Render(selected); else if(k<3) models[selected].Apply(style[selected,1],style[selected,2],default,appearance[selected]);
-            Refresh();
+            if(k==1||k==0&&!OriginalPonies.Compatible(appearance[selected],(PonyRace)(style[selected,0]+1)))appearance[selected]=0;
+            if(k==0)Render(selected);else if(k<3)models[selected].Apply(style[selected,1],style[selected,2],default,appearance[selected]);
+            RefreshPony();
         }
         private void ChangeOriginal(int delta) {
-            int original=(appearance[selected]+7+delta)%7;
-            appearance[selected]=original;
+            int original=(appearance[selected]+7+delta)%7;appearance[selected]=original;
             if(original!=0) {
-                style[selected,0]=(int)OriginalPonies.Race(original)-1;
-                style[selected,1]=0;style[selected,2]=0;
+                style[selected,0]=(int)OriginalPonies.Race(original)-1;style[selected,1]=style[selected,2]=0;
+                style[selected,3]=new[]{0,4,2,1,4,3,1}[original];
                 names[selected]=OriginalPonies.Names[original];
             }
-            Render(selected);Select(selected);
+            Render(selected);ShowPony();
         }
         private void Shuffle() {
-            appearance[selected]=0;
-            for(int i=0;i<4;i++) style[selected,i]=UnityEngine.Random.Range(0,Limits[i]);
-            int j=UnityEngine.Random.Range(0,Names.Length);
-            if(Names[j]==names[1-selected]) j=(j+1)%Names.Length;
-            names[selected]=Names[j];
-            Render(selected);
-            Select(selected);
+            appearance[selected]=0;for(int i=0;i<3;i++)style[selected,i]=UnityEngine.Random.Range(0,Limits[i]);
+            int start=UnityEngine.Random.Range(0,Names.Length);
+            for(int j=0;j<Names.Length;j++) {
+                string candidate=Names[(start+j)%Names.Length];
+                if(!Enumerable.Range(0,count).Any(i=>i!=selected&&names[i]==candidate)){names[selected]=candidate;break;}
+            }
+            Render(selected);ShowPony();
         }
-        private void Refresh() {
-            for(int i=0;i<2;i++)
-                SkillsDesk.Set(residents[i],string.IsNullOrWhiteSpace(names[i])?"Pony "+(i+1):names[i],selected==i?new Color(.66f,.87f,1):Color.white,Cream);
+        private void RefreshPony() {
             values[0].text=Labels[style[selected,0]];
-            character.text=OriginalPonies.Names[appearance[selected]];
+            if(appearance[selected]==0)character.text=OriginalPonies.Names[0];
+            else Loc.Literal(character,OriginalPonies.Names[appearance[selected]]);
             values[1].text=appearance[selected]==0?Outfits.Colours[style[selected,1]]:"Original colors";
             values[2].text=Outfits.Hats[style[selected,2]];
-            values[3].text=HomeLife.Names[style[selected,3]];
-            explain.text=HomeLife.Descriptions[style[selected,3]];
-            move.interactable=ValidNames(names[0],names[1]);
-            warn.text=move.interactable?Address(slot)+"\nTwo residents · §20,000":"Choose two different names.";
+            RefreshPersonality();
+            finishPony.interactable=ValidMember(selected);
+            warn.text=personalities[selected]!=null&&!personalities[selected].IsValid?"Use no more than 25 personality points.":
+                finishPony.interactable?"":"Enter a different name for every pony.";
         }
-        public static bool ValidNames(string a,string b) => !string.IsNullOrWhiteSpace(a) && !string.IsNullOrWhiteSpace(b)
-            && !string.Equals(a.Trim(),b.Trim(),StringComparison.OrdinalIgnoreCase);
-        private void Create() {
-            if(!move.interactable || !ValidNames(names[0],names[1])) return;
-            var loader=new PropertyLoader();
-            move.interactable=false;
-            if(loader.PropertyExists(slot)) {warn.text="This address already has a household.";return;}
-            try {
-                var home=loader.LoadOrCreateProperty(slot);
-                for(int i=0;i<2;i++) {
-                    var profile=home.householdData.ponies[i];
-                    profile.ponyName=names[i].Trim();
-                    profile.race=style[i,0]+1;
-                    home.ponies[i].homeLife=new LifeRecord {
-                        palette=style[i,1], accessory=style[i,2], nature=style[i,3], appearance=appearance[i],
-                        biography=HomeLife.NormalizeBiography(biographies[i])
-                    };
+        private void RefreshFamily() {
+            for(int i=0;i<residents.Length;i++) {
+                residents[i].gameObject.SetActive(i<count);
+                if(i<count) {
+                    Loc.Literal(residents[i].GetComponentInChildren<Text>(),names[i]??"");
+                    residents[i].image.color=i==selected?new Color(.66f,.87f,1):Color.white;
                 }
-                loader.StartHousehold(home);
-            } catch(Exception e) {
-                Debug.LogException(e);
-                warn.text="Could not create this save. Check the save folder.";
-                move.interactable=true;
-                return;
             }
-            GameController.Instance.EnterLot(slot);
+            bool named=HouseholdLibrary.ValidName(familyBox.text);
+            addPony.interactable=named&&count<HouseholdLibrary.MaximumMembers;
+            deletePony.interactable=editPony.interactable=selected>=0&&selected<count;
+            useOriginals.interactable=count==0;
+            finishFamily.interactable=named&&count>=1&&Enumerable.Range(0,count).All(ValidMember);
+            Loc.ApplyFormat(memberCount,"{0} / 8 ponies\n§20,000",count);
+            familyWarn.text=!named?"Enter a family name.":count==0?"Add a pony to your family.":
+                Enumerable.Range(0,count).Any(i=>personalities[i]!=null&&!personalities[i].IsValid)?"Use no more than 25 personality points.":
+                !finishFamily.interactable?"Enter a different name for every pony.":"";
+        }
+        public static bool ValidNames(string a,string b) => HouseholdLibrary.ValidName(a)&&HouseholdLibrary.ValidName(b)
+            &&!string.Equals(a.Trim(),b.Trim(),StringComparison.OrdinalIgnoreCase);
+        private void SaveFamily() {
+            if(!finishFamily.interactable)return;
+            var family=new FamilyRecord {id=Guid.NewGuid().ToString("N"),
+                household=new HouseholdData(familyBox.text.Trim(),HouseholdLibrary.StartingFunds,new PonyInfoData[count]),
+                ponies=new GamePonyData[count]};
+            for(int i=0;i<count;i++) {
+                family.household.ponies[i]=new PonyInfoData(identities[i],names[i].Trim(),style[i,0]+1,(int)Gender.Female,(int)PonyAge.Adult);
+                family.ponies[i]=new GamePonyData(identities[i],0,0) {
+                    homeLife=new LifeRecord {palette=style[i,1],accessory=style[i,2],nature=style[i,3],appearance=appearance[i],
+                        biography=HomeLife.NormalizeBiography(biographies[i]),personality=personalities[i]?.Copy()}
+                };
+            }
+            finishFamily.interactable=false;
+            try {library.Create(family);}
+            catch(Exception e) {Debug.LogException(e);familyWarn.text="Could not save this family. Check the save folder.";finishFamily.interactable=true;return;}
+            Hide();Saved?.Invoke(family);
+            if(Saved==null)Closed?.Invoke();
         }
         private void Update() {
-            if(!IsOpen) return;
-            if(Input.GetKeyDown(KeyCode.Escape) && !nameBox.isFocused && !bioBox.isFocused) Back();
-            if(Input.GetKeyDown(KeyCode.Tab) && !bioBox.isFocused) Select(1-selected);
-            if(SelectedPreview)SelectedPreview.transform.localRotation=Quaternion.Euler(0,155+Mathf.Sin(Time.unscaledTime*.65f)*12,0);
+            if(!IsOpen)return;
+            if(Input.GetKeyDown(KeyCode.Escape)&&!nameBox.isFocused&&!bioBox.isFocused&&!familyBox.isFocused) {
+                if(PonyEditorOpen)CancelPony();else Back();
+            }
+            if(PonyEditorOpen&&SelectedPreview)SelectedPreview.transform.localRotation=Quaternion.Euler(0,155+Mathf.Sin(Time.unscaledTime*.65f)*12,0);
         }
     }
 }

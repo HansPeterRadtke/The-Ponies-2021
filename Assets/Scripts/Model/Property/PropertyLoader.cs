@@ -69,11 +69,27 @@ public class PropertyLoader {
         return LoadPropertyData(id);
     }
 
-    // The household editor may create a new slot but must never replace a saved one.
+    // Creating residents is separate from buying a property. A saved vacant lot
+    // keeps every building/object field; an occupied one may never be replaced.
     public void StartHousehold(PropertyData lot) {
-        if (!Briar.TownHomes.IsNewAddress(lot.id) || lot.householdData==null || lot.ponies.Length!=2)
-            throw new ArgumentException("Expected a complete household at a new address.");
-        WriteFile(PropertyPath + propertyPrefix + lot.id, JsonUtility.ToJson(lot),false);
+        if(lot==null||lot.id<=0)throw new ArgumentException("Expected a complete household at an unoccupied address.");
+        Briar.HouseholdLibrary.Validate(new Briar.FamilyRecord {
+            id=Guid.NewGuid().ToString("N"),household=lot.householdData,ponies=lot.ponies
+        });
+        lock(typeof(PropertyLoader)) {
+            bool exists=PropertyExists(lot.id);
+            var current=exists?LoadProperty(lot.id):lot;
+            if(exists&&current.householdData!=null)
+                throw new InvalidOperationException("This home already has a family.");
+            if(exists&&Briar.HouseholdLibrary.AskingPrice(current)!=Briar.HouseholdLibrary.AskingPrice(lot))
+                throw new InvalidOperationException("This home's price changed. Choose it again.");
+            current.householdData=lot.householdData;
+            current.ponies=lot.ponies;
+            current.time=lot.time;
+            if(exists&&JsonUtility.ToJson(current)!=JsonUtility.ToJson(lot))
+                throw new InvalidOperationException("This home changed. Choose it again.");
+            WriteFile(PropertyPath+propertyPrefix+lot.id,JsonUtility.ToJson(current),exists);
+        }
     }
 
     void SavePropertyData(PropertyData propertyData) {

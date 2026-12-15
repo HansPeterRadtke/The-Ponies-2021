@@ -93,10 +93,10 @@ namespace Briar {
         }
         private Text CT(Transform parent,string value,float x,float y,float w,float h,int size=11,Color? color=null,
             TextAnchor alignment=TextAnchor.MiddleLeft) {
-            var t=Box(parent,"Label",x,y,w,h).gameObject.AddComponent<Text>();
+            var t=Box(parent,"Label",x,y,w,h).gameObject.AddComponent<LocalizedText>();
             t.font=ClassicFont;t.fontSize=size;t.fontStyle=FontStyle.Normal;
             t.color=color??ClassicWhite;t.text=value;t.alignment=alignment;
-            t.raycastTarget=false;t.supportRichText=false;t.resizeTextForBestFit=false;
+            t.raycastTarget=false;t.supportRichText=false;t.resizeTextForBestFit=true;t.resizeTextMinSize=Mathf.Min(8,size);t.resizeTextMaxSize=size;
             t.horizontalOverflow=HorizontalWrapMode.Wrap;t.verticalOverflow=VerticalWrapMode.Truncate;
             return t;
         }
@@ -133,14 +133,17 @@ namespace Briar {
         private void Hint(Component item,string caption) {
             var h=item.gameObject.AddComponent<ClassicHint>();h.owner=this;h.caption=caption;
         }
-        internal void ShowClassicHint(Component source,string text) {
+        internal void ShowClassicHint(Component source,string text,bool literal=false,object[] arguments=null) {
             if(!classicTip || Photo) return;
             var rect=source.transform as RectTransform;
             var points=new Vector3[4];rect.GetWorldCorners(points);
             var position=canvas.InverseTransformPoint(points[1]);
-            classicTipText.text=text;
-            float width=Mathf.Clamp(text.Length*6+14,90,280);
+            if(literal)Loc.Literal(classicTipText,text);
+            else if(arguments!=null)Loc.ApplyFormat(classicTipText,text,arguments);
+            else Loc.Apply(classicTipText,text);
+            float width=Mathf.Clamp(classicTipText.text.Length*6+14,90,360);
             classicTip.sizeDelta=new Vector2(width,27);
+            classicTipText.rectTransform.sizeDelta=new Vector2(width-10,27);
             classicTip.anchoredPosition=new Vector2(Mathf.Clamp(position.x+canvas.rect.width*canvas.pivot.x,4,canvas.rect.width-width-4),
                 Mathf.Clamp(position.y-canvas.rect.height*(1-canvas.pivot.y)+32,-canvas.rect.height+32,-4));
             classicTip.gameObject.SetActive(true);classicTip.SetAsLastSibling();
@@ -512,7 +515,7 @@ namespace Briar {
                 if(need==5) {
                     var pony=i==0?Actor:peers.FirstOrDefault();
                     if(pony)Portrait(picture,pony);
-                    needExampleNames[i].text=pony?pony.ponyName:"Conversation";
+                    if(pony)Loc.Literal(needExampleNames[i],pony.ponyName);else Loc.Apply(needExampleNames[i],"Conversation");
                 } else {
                     var item=FurniturePresets.Instance.GetFurniturePreset(CottageKit.Key(examples[need,i]));
                     needExampleNames[i].text=item?.name??"";
@@ -539,9 +542,9 @@ namespace Briar {
 
         private void UpdateRelationshipInfo() {
             if(!relationshipSource || !relationshipTarget)return;
-            relationshipDetails.text=relationshipTarget.ponyName+"\nFrom "+relationshipSource.ponyName+"'s point of view:\n"+
-                relationshipSource.friends.Status(relationshipTarget)+"\n"+
-                SignedPoints(relationshipSource.friends.Score(relationshipTarget))+" relationship points";
+            Loc.ApplyFormat(relationshipDetails,"{0}\nFrom {1}'s point of view:\n{2}\n{3} relationship points",
+                relationshipTarget.ponyName,relationshipSource.ponyName,Loc.Term(relationshipSource.friends.Status(relationshipTarget)),
+                SignedPoints(relationshipSource.friends.Score(relationshipTarget)));
         }
 
         private void CloseClassicInfo() {
@@ -714,7 +717,7 @@ namespace Briar {
             HudPanel[] modeValues={HudPanel.Live,HudPanel.Buy,HudPanel.Build,HudPanel.Camera,HudPanel.Options};
             for(int i=0;i<5;i++)SelectClassicArt(classicModeIcons[i],mode==modeValues[i],mode==modeValues[i]?ClassicAqua:ClassicWhite);
             classicModes[0].interactable=Actor && !ModeController.Instance.liveModeButton.Locked;
-            cash.text=MoneyController.Instance.UseFunds?"§"+MoneyController.Instance.Funds.ToString("N0",System.Globalization.CultureInfo.InvariantCulture):"";
+            cash.text=MoneyController.Instance.UseFunds?"§"+MoneyController.Instance.Funds.ToString("N0",Loc.Culture):"";
             if(!Actor) {clock.text="";return;}
             for(int i=0;i<5;i++)SelectClassicArt(classicTabIcons[i],i==classicPage,i==classicPage?ClassicAqua:ClassicWhite);
             var a=Actor;var others=PropertyController.Property.ponies.Values.Where(p=>p&&p!=a).ToArray();
@@ -723,13 +726,19 @@ namespace Briar {
             int positive=Mathf.RoundToInt(Mathf.Max(0,scores[0]-.5f)*10),negative=Mathf.RoundToInt(Mathf.Max(0,.5f-scores[0])*10);
             for(int i=0;i<10;i++)classicSummary[0,i].color=i<5?(i>=5-positive?ClassicGreen:new Color32(37,37,101,255)):(i-5<negative?ClassicRed:new Color32(37,37,101,255));
             for(int r=1;r<4;r++)for(int i=0;i<10;i++)classicSummary[r,i].color=i<Mathf.RoundToInt(scores[r]*10)?ClassicAqua:new Color32(37,37,101,255);
-            personalityText.text=HomeLife.Names[(int)a.life.Nature]+"\n"+HomeLife.Descriptions[(int)a.life.Nature];
+            var personality=a.life.Personality;
+            if(personality!=null)Loc.ApplyFormat(personalityText,"{0}: {1}\n{2}: {3}\n{4}: {5}\n{6}: {7}\n{8}: {9}",
+                Loc.Term(SimsPersonality.Names[0]),personality[0],Loc.Term(SimsPersonality.Names[1]),personality[1],
+                Loc.Term(SimsPersonality.Names[2]),personality[2],Loc.Term(SimsPersonality.Names[3]),personality[3],
+                Loc.Term(SimsPersonality.Names[4]),personality[4]);
+            else personalityText.text=HomeLife.Names[(int)a.life.Nature]+"\n"+HomeLife.Descriptions[(int)a.life.Nature];
             for(int i=0;i<4;i++) {
                 bool exists=i<others.Length;relationshipHeads[i].transform.parent.gameObject.SetActive(exists);relationshipNames[i].gameObject.SetActive(exists);
                 if(!exists)continue;var p=others[i];Portrait(relationshipHeads[i],p);
                 int bond=a.friends.Score(p);
                 relationshipNames[i].text=SignedPoints(bond);relationshipNames[i].color=bond<0?ClassicRed:ClassicGreen;
-                relationshipHints[i].caption=p.ponyName+" - "+a.friends.Status(p);
+                relationshipHints[i].caption="{0} - {1}";
+                relationshipHints[i].arguments=new object[]{p.ponyName,Loc.Term(a.friends.Status(p))};
                 relationshipBars[i].color=bond<0?ClassicRed:ClassicGreen;
                 relationshipBars[i].rectTransform.sizeDelta=new Vector2(37*Mathf.Abs(bond)/100f,4);
             }
@@ -741,7 +750,7 @@ namespace Briar {
             }
             UpdateNeedTrends(a,paused);
             for(int i=0;i<6;i++)for(int k=0;k<10;k++)classicSkills[i,k].color=k<a.skills.Level((Skill)i)?ClassicAqua:new Color32(37,37,101,255);
-            houseText.text=PropertyController.Property.propertyName+"\n"+sky.Forecast;
+            Loc.ApplyFormat(houseText,"{0}\n{1}",PropertyController.Property.propertyName,Loc.Term(sky.Forecast));
             for(int i=0;i<faces.Length;i++)if(members[i])SelectClassicArt(faces[i].image,members[i]==a,members[i]==a?ClassicAqua:Color.white);
             int speed=time.GetCurrentSpeed().GetIndex();
             bool blink=(Mathf.FloorToInt(Time.unscaledTime*2f)&1)==0;
@@ -796,13 +805,14 @@ namespace Briar {
     }
     internal sealed class ClassicHint : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler {
         internal HearthHud owner;internal string caption;
-        public void OnPointerEnter(PointerEventData e) {if(owner)owner.ShowClassicHint(this,caption);}
+        internal object[] arguments;
+        public void OnPointerEnter(PointerEventData e) {if(owner)owner.ShowClassicHint(this,caption,false,arguments);}
         public void OnPointerExit(PointerEventData e) {if(owner)owner.HideClassicHint();}
     }
     internal sealed class ClassicPortraitAction : MonoBehaviour,IPointerClickHandler,IPointerEnterHandler,IPointerExitHandler {
         internal HearthHud owner;internal int index;
         public void OnPointerClick(PointerEventData e) {if(e.button==PointerEventData.InputButton.Right)owner.ClassicPortraitRight(index);}
-        public void OnPointerEnter(PointerEventData e) {owner.ShowClassicHint(this,owner.ClassicPortraitName(index));}
+        public void OnPointerEnter(PointerEventData e) {owner.ShowClassicHint(this,owner.ClassicPortraitName(index),true);}
         public void OnPointerExit(PointerEventData e) {owner.HideClassicHint();}
     }
 }

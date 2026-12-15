@@ -13,6 +13,7 @@ namespace Briar {
         private const int Limit=8;
         private static readonly System.Guid Moon=CottageKit.Key(Item.NightLight);
         private static readonly System.Guid Tall=CottageKit.Key(Item.Lamp);
+        private static readonly System.Guid ClassicTall=CottageKit.Key(Item.ClassicLamp), Bottle=CottageKit.Key(Item.BottleLamp);
         private static readonly System.Guid Lantern=CottageKit.Key(Item.Lantern);
         private static readonly System.Guid Hearth=CottageKit.Key(Item.Hearth);
         private readonly Light[] bulbs=new Light[Limit];
@@ -57,7 +58,7 @@ namespace Briar {
                 foreach(var obj in lot.propertyObjects.Values) {
                     if(!obj || !obj.preset.BuiltIn) continue;
                     var id=obj.preset.guid;
-                    if(id==Tall || id==Moon || id==Lantern || id==Hearth) emitters.Add(obj);
+                    if(id==Tall || id==ClassicTall || id==Bottle || id==Moon || id==Lantern || id==Hearth) emitters.Add(obj);
                 }
                 emitters.Sort((a,b)=>(a.transform.position-center).sqrMagnitude.CompareTo(
                     (b.transform.position-center).sqrMagnitude));
@@ -69,8 +70,8 @@ namespace Briar {
                 var prop=i<emitters.Count ? emitters[i] : null;
                 if(!prop || !prop.Model.gameObject.activeInHierarchy) { light.enabled=false; continue; }
                 bool fire=prop.preset.guid==Hearth;
-                bool tall=prop.preset.guid==Tall;
-                var origin=prop.Model.TransformPoint(fire ? V(0,.61f,.54f) : V(0,tall?1.43f:.97f,0));
+                bool tall=prop.preset.guid==Tall || prop.preset.guid==ClassicTall;
+                var origin=prop.Model.TransformPoint(fire ? V(0,.61f,.54f) : V(0,prop.preset.guid==ClassicTall?1.85f:prop.preset.guid==Bottle?.51f:tall?1.43f:.97f,0));
                 float intensity=fire ? .82f+dark*.78f+.08f*Mathf.Sin(10.3f*clock)+.09f*Mathf.Sin(17*clock) :
                     Mathf.SmoothStep(0,1.47f,dark*1.5f);
                 light.enabled=intensity>.025f;

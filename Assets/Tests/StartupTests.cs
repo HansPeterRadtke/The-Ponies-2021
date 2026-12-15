@@ -173,7 +173,7 @@ namespace ThePonies.Tests {
             var furniture = Enumerable.Range(1, 13)
                 .SelectMany(c => FurniturePresets.Instance.GetFurniturePresets((ObjectCategory)c))
                 .Where(p => p.BuiltIn).ToArray();
-            Assert.AreEqual(41, furniture.Select(p => p.guid).Distinct().Count());
+            Assert.AreEqual(78, furniture.Select(p => p.guid).Distinct().Count());
             Assert.GreaterOrEqual(CatalogItemProvider.GetCatalogItems(ObjectCategory.Floors).Count, 6);
             Assert.GreaterOrEqual(CatalogItemProvider.GetCatalogItems(ObjectCategory.WallCover).Count, 6);
             // Full walls show the complete opening; low walls retain the lower frame.
@@ -185,7 +185,7 @@ namespace ThePonies.Tests {
                 Assert.IsNotNull(obj.Model.GetComponentInChildren<Collider>());
             }
 
-            var chair = furniture.Single(p => p.Type == "chair");
+            var chair = furniture.Single(p => p.guid == new System.Guid("ac5f7c09-d2c3-4013-b7ba-000000000001"));
             var placed = lot.PlacePropertyObject(lot.GetTerrainTile(18, 18), ObjectRotation.NorthWest, chair);
             placed.Rotation = placed.Rotation.RotateCounterClockwise();
             Assert.AreEqual(ObjectRotation.SouthWest, placed.Rotation);
@@ -246,6 +246,7 @@ namespace ThePonies.Tests {
             Assert.IsTrue(chair.users.Contains(pony));
 
             var fridge = lot.propertyObjects.Values.First(o => o.Type == "fridge");
+            int cookingBefore=pony.skills[Skill.Cooking].xp;
             pony.QueueActionFirst(fridge.GetActions(pony, false).Single(a => a.identifier == "fridgePrepare"));
             deadline = Time.realtimeSinceStartup + 30;
             long minute = -1;
@@ -260,7 +261,7 @@ namespace ThePonies.Tests {
             }
             Assert.IsFalse(chair.users.Contains(pony));
             Assert.AreEqual("food", pony.HoofSlot.SlotObject?.Type, trace.ToString());
-            Assert.GreaterOrEqual(pony.skills[Skill.Cooking].xp, 16);
+            Assert.AreEqual(cookingBefore,pony.skills[Skill.Cooking].xp,"Preparing food does not train Cooking.");
             Assert.GreaterOrEqual(pony.HoofSlot.SlotObject.data.GetFloat("nutrition", 0), .60f);
         }
 
@@ -472,6 +473,7 @@ namespace ThePonies.Tests {
             Assert.AreEqual(start, wallet.Funds);
             Assert.IsTrue(Briar.OrchardWork.Ripe(tree));
             Assert.IsEmpty(tree.users);
+            int mechanicalBefore=pony.skills[Skill.Mechanical].xp;
             var first = Sale();
             var second = Sale();
             pony.QueueActionFirst(first);
@@ -481,7 +483,7 @@ namespace ThePonies.Tests {
             pony.OnTick();
             Assert.AreEqual(start + price, wallet.Funds);
             Assert.AreEqual(1, pony.GetGamePonyData().basketsSold);
-            Assert.AreEqual(12, pony.skills[Skill.Mechanical].xp);
+            Assert.AreEqual(mechanicalBefore,pony.skills[Skill.Mechanical].xp,"Harvesting does not train Mechanical.");
             Assert.IsFalse(Briar.OrchardWork.Ripe(tree));
             var saved = JsonUtility.FromJson<PropertyData>(JsonUtility.ToJson(lot.GetPropertyData()));
             Assert.IsTrue(saved.propertyObjectDatas.Single(o => o.id == tree.id).data.Any(d => d.key == "briar.lastHarvest"));
@@ -855,25 +857,29 @@ namespace ThePonies.Tests {
         [UnityTest]
         public IEnumerator EveryCourseHasAReachableStationAndDeskControls() {
             yield return OpenFreshCottage();
-            var actor = HouseholdController.Instance.selectedPony;
-            Button Find(string name) => HUDController.Instance.GetComponentsInChildren<Button>().Single(b => b.name == name);
-            PropertyController.Property.GetComponent<HearthHud>().OpenClassicTab(3);
-            PropertyController.Property.GetComponent<HearthHud>().OpenClassicTab(3);
+            var lot=PropertyController.Property;
+            var actor=HouseholdController.Instance.selectedPony;
+            PropertyObject Place(int id,int x,int y,ObjectRotation rotation=ObjectRotation.NorthWest) =>
+                lot.PlacePropertyObject(lot.GetTerrainTile(x,y),rotation,FurniturePresets.Instance.GetFurniturePreset(
+                    new System.Guid("ac5f7c09-d2c3-4013-b7ba-"+id.ToString("D12"))));
+            Place(52,18,22);Place(43,21,22);Place(31,24,22);Place(1,24,21);Place(1,24,23,ObjectRotation.SouthEast);Place(32,27,22);
+            Button Find(string name) => HUDController.Instance.GetComponentsInChildren<Button>().Single(b=>b.name==name);
+            lot.GetComponent<HearthHud>().OpenClassicTab(3);
             Find("Study book").onClick.Invoke();
-            for (int i = 0; i < Academy.Count; i++) {
-                var subject = (Skill)i;
-                Find("Course " + subject).onClick.Invoke();
-                Assert.AreEqual(subject, actor.skills.Focus);
-                var study = Lessons.Find(actor, subject, Session.Study);
-                Assert.NotNull(study, subject.ToString());
-                Assert.AreEqual("Library ladder", study.target.preset.name);
-                Assert.NotNull(Lessons.Find(actor, subject, Session.Practice), subject.ToString());
-                Assert.IsNull(Lessons.Find(actor, subject, Session.Job));
+            for(int i=0;i<Academy.Count;i++) {
+                var subject=(Skill)i;
+                Find("Course "+subject).onClick.Invoke();
+                Assert.AreEqual(subject,actor.skills.Focus);
+                var action=Lessons.FindSkill(actor,subject);
+                Assert.NotNull(action,subject.ToString());
+                Assert.IsTrue(Lessons.Supports(action.target,subject));
+                Assert.IsTrue(subject==Skill.Logic?action is ChessBoard.Play:action is Lessons.Training);
             }
-            Find("Auto study").onClick.Invoke();
-            Assert.IsTrue(actor.skills.AutoStudy);
+            Assert.AreEqual(60,HUDController.Instance.GetComponentsInChildren<Image>().Count(i=>i.name.StartsWith("Skill point ")));
+            Assert.IsFalse(HUDController.Instance.GetComponentsInChildren<Button>().Any(b=>b.name=="Auto study" || b.name=="Tab School" || b.name=="Tab Work"));
+            Find("Study").onClick.Invoke();
+            Assert.IsInstanceOf<Lessons.Training>(actor.queuedActions.Single());
             Find("Close journal").onClick.Invoke();
-            Assert.IsFalse(HUDController.Instance.GetComponentsInChildren<Button>().Any(b => b.name == "Tab School"));
         }
 
         [UnityTest]
@@ -981,10 +987,11 @@ namespace ThePonies.Tests {
             actor.skills.Learn(Skill.Logic, 95);
             Assert.IsNull(Offer());
             actor.skills.Learn(Skill.Logic, 1);
+            int charismaBefore=actor.skills[Skill.Charisma].xp;
             actor.QueueActionFirst(Offer());
             for (int i = 0; i < 7; i++) actor.OnTick();
             Assert.AreEqual(30, peer.skills[Skill.Logic].xp);
-            Assert.Greater(actor.skills[Skill.Charisma].xp, 0);
+            Assert.AreEqual(charismaBefore,actor.skills[Skill.Charisma].xp,"Talking does not train Charisma.");
             Assert.Greater(peer.friends.Score(actor), 0);
             peer.skills.Learn(Skill.Logic, 10);
             Assert.IsNull(Offer());
@@ -1037,24 +1044,23 @@ namespace ThePonies.Tests {
         [UnityTest]
         public IEnumerator StudioToolsGiveFasterPracticeAndLowNeedsStopIt() {
             yield return OpenFreshCottage();
-            var lot = PropertyController.Property;
-            var actor = HouseholdController.Instance.selectedPony;
-            var presets = FurniturePresets.Instance.GetFurniturePresets(ObjectCategory.Misc);
-            for (int i = 0; i < Academy.Count; i++) {
-                var station = presets.Single(p => p.name == Academy.Stations[i]);
-                lot.PlacePropertyObject(lot.GetTerrainTile(18 + i * 2, 18), ObjectRotation.SouthWest, station);
-                actor.TilePosition = new Vector2Int(18 + i * 2, 17);
+            var lot=PropertyController.Property;
+            var actor=HouseholdController.Instance.selectedPony;
+            // Bookcase, mirror, exercise machine and easel train their documented skill.
+            int[] ids={51,51,52,43,32};
+            Skill[] subjects={Skill.Cooking,Skill.Mechanical,Skill.Charisma,Skill.Body,Skill.Creativity};
+            for(int i=0;i<subjects.Length;i++) {
+                var station=FurniturePresets.Instance.GetFurniturePreset(new System.Guid("ac5f7c09-d2c3-4013-b7ba-"+ids[i].ToString("D12")));
+                var item=lot.PlacePropertyObject(lot.GetTerrainTile(18+i*2,22),ObjectRotation.NorthWest,station);
+                actor.TilePosition=new Vector2Int(18+i*2,ids[i]==43?24:23);
                 actor.needs.SetAll(.82f);
-                var lesson = Lessons.Find(actor, (Skill)i, Session.Practice);
-                Assert.IsTrue(Lessons.Specialist(lesson.target, (Skill)i));
-                actor.QueueActionFirst(lesson);
-                actor.OnTick();
-                Assert.AreEqual(6, lesson.Gained);
-                actor.needs.Energy = .03f;
-                actor.OnTick();
-                Assert.IsTrue(lesson.finished);
-                Assert.IsEmpty(lesson.target.users);
-                Assert.AreEqual(0, actor.skills[(Skill)i].practice);
+                var practice=item.GetActions(actor,false).OfType<Lessons.Training>().Single(a=>a.Subject==subjects[i]);
+                actor.QueueActionFirst(practice);actor.OnTick();
+                Assert.IsTrue(practice.Started,subjects[i].ToString());Assert.Greater(practice.Gained,0);
+                int earned=actor.skills[subjects[i]].xp;
+                actor.needs.Energy=.03f;actor.OnTick();
+                Assert.IsTrue(practice.finished);Assert.IsEmpty(item.users);
+                Assert.AreEqual(earned,actor.skills[subjects[i]].xp);Assert.AreEqual(0,actor.skills.Credits);
             }
         }
 
@@ -1662,28 +1668,27 @@ namespace ThePonies.Tests {
             Assert.IsTrue(TownHomes.ValidNames("Rose", "Ada"));
             Button Find(string id) => GameObject.Find(id).GetComponent<Button>();
             Find("Address 101").onClick.Invoke();
+            Find("Choose resident 1").onClick.Invoke();Find("Edit Selected Pony").onClick.Invoke();
             var nameBox=GameObject.Find("Pony name").GetComponent<InputField>();
-            Find("Choose resident 1").onClick.Invoke();
-            string secondName=nameBox.text;
-            Find("Choose resident 0").onClick.Invoke();
+            string secondName=nameBox.text;Find("Finish pony").onClick.Invoke();
+            Find("Choose resident 0").onClick.Invoke();Find("Edit Selected Pony").onClick.Invoke();
+            nameBox=GameObject.Find("Pony name").GetComponent<InputField>();
             nameBox.text=secondName;
-            Assert.IsFalse(Find("Move in").IsInteractable());
-            nameBox.text="Bluebell";
-            Find("Next Kind").onClick.Invoke();
-            Find("Next Accessory").onClick.Invoke();
-            Find("Choose resident 1").onClick.Invoke();
-            Assert.AreEqual(secondName,nameBox.text);
-            Find("Choose resident 0").onClick.Invoke();
-            Assert.AreEqual("Bluebell",nameBox.text);
-            Assert.IsTrue(Find("Move in").IsInteractable());
-            Find("Back to homes").onClick.Invoke();
+            Assert.IsFalse(Find("Finish pony").IsInteractable());
+            nameBox.text="Bluebell";Find("Next Kind").onClick.Invoke();Find("Next Accessory").onClick.Invoke();
+            Find("Finish pony").onClick.Invoke();
+            Find("Choose resident 1").onClick.Invoke();Find("Edit Selected Pony").onClick.Invoke();
+            Assert.AreEqual(secondName,GameObject.Find("Pony name").GetComponent<InputField>().text);
+            Find("Finish pony").onClick.Invoke();
+            Find("Choose resident 0").onClick.Invoke();Find("Edit Selected Pony").onClick.Invoke();
+            Assert.AreEqual("Bluebell",GameObject.Find("Pony name").GetComponent<InputField>().text);
+            Find("Finish pony").onClick.Invoke();Assert.IsTrue(Find("Save family").IsInteractable());
+            Find("Cancel family").onClick.Invoke();
             Assert.IsFalse(loader.PropertyExists(TownHomes.Willow));
             var design=loader.LoadOrCreateProperty(TownHomes.Maple);
-            Assert.AreEqual("Maple Lodge",design.name);
-            Assert.AreEqual(2,design.householdData.ponies.Length);
+            Assert.AreEqual("Maple Lodge",design.name);Assert.AreEqual(2,design.householdData.ponies.Length);
             Assert.IsFalse(loader.PropertyExists(TownHomes.Maple));
-            var empty=loader.LoadOrCreateProperty(1);
-            Assert.IsNull(empty.householdData);
+            var empty=loader.LoadOrCreateProperty(1);Assert.IsNull(empty.householdData);
             Assert.Throws<System.ArgumentException>(()=>loader.StartHousehold(empty));
         }
 

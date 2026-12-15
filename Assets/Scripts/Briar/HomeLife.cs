@@ -10,9 +10,15 @@ namespace Briar {
     public enum Temperament { Easygoing, Gardener, Scholar, Outgoing, Creative }
 
     [Serializable]
-    public sealed class LifeRecord {
+    public sealed class LifeRecord : ISerializationCallbackReceiver {
         public int nature, palette, accessory, day, wishes, stars, lastClaim, streak, harvests;
         public int appearance;
+        public SimsPersonality personality;
+        [SerializeField] private bool hasPersonality;
+        // Missing inline classes may be constructed with their field initializers by
+        // JsonUtility. Store presence on the owner so legacy saves remain opted out.
+        public void OnBeforeSerialize() {hasPersonality=personality!=null && personality.Version==1;}
+        public void OnAfterDeserialize() {if(!hasPersonality)personality=null;}
         public string biography="";
         public CoatPaint paint;
         public bool tend, routine, feedFish;
@@ -21,6 +27,7 @@ namespace Briar {
         public LifeRecord Snapshot() {
             var copy=(LifeRecord)MemberwiseClone();
             copy.market=market?.Copy()??new MarketRecord();
+            copy.personality=personality!=null && personality.Version==1?personality.Copy():null;
             return copy;
         }
     }
@@ -43,6 +50,7 @@ namespace Briar {
         public HomeLife(Pony pony) { owner=pony; }
         public void Load(LifeRecord previous) {
             record=previous?.Snapshot()??new LifeRecord();
+            record.personality=record.personality?.Sanitized();
             record.biography=NormalizeBiography(record.biography);
             record.paint.Validate();
             record.nature=Mathf.Clamp(record.nature,0,Names.Length-1);
@@ -55,6 +63,12 @@ namespace Briar {
             record.streak=Mathf.Max(0,record.streak);
         }
         public LifeRecord Save() => record.Snapshot();
+        public SimsPersonality Personality=>record.personality?.Copy();
+        public bool UsesLegacyTemperament=>record.personality==null;
+        public bool SetPersonality(SimsPersonality value) {
+            if(value!=null && !value.IsValid)return false;
+            record.personality=value?.Copy();return true;
+        }
         public Temperament Nature {
             get => (Temperament)record.nature;
             set => record.nature=Mathf.Clamp((int)value,0,Names.Length-1);
@@ -232,7 +246,7 @@ namespace Briar {
         }
         public static bool Wish(Pony actor,int index) {
             if(index==0) return Help(actor,5);
-            if(index==1) return Lessons.Queue(actor,actor.skills.Focus,Session.Study);
+            if(index==1) return Lessons.QueueSkill(actor,actor.skills.Focus);
             return Request(actor,new[]{"briar.garden.water","briar.garden.sell","briar.harvest","briar.garden.berry"},
                 "Plant a kitchen box in Buy > Garden or wait for ripe apples.");
         }

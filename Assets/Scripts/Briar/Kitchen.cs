@@ -94,7 +94,7 @@ namespace Briar {
                 if(Minutes<Duration) return false;
                 basket.ingredients--;
                 basket.portions+=2;
-                pony.skills.Learn(Skill.Cooking,24);
+
                 pony.needs.Fun+=.07f;
                 pony.friends.Say("Two servings of "+Dishes[Recipe]+" in your basket");
                 return true;

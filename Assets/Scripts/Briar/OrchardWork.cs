@@ -15,7 +15,7 @@ namespace Briar {
         private static int Day => (int)((PropertyController.Property.GameTime+1080)/1440);
         public static bool Ripe(PropertyObject tree) => tree.data.GetInt(Picked,-1)<Day;
         public static int Level(Pony pony) => Mathf.Clamp(1+pony.basketsSold/3,1,5);
-        public static int Price(Pony pony) => 22+8*Level(pony)+(pony.life.Nature==Temperament.Gardener?12:0);
+        public static int Price(Pony pony) => 22+8*Level(pony)+(pony.life.UsesLegacyTemperament && pony.life.Nature==Temperament.Gardener?12:0);
 
         public IEnumerable<ObjectAction> GetActions(Pony pony,PropertyObject target) {
             if(!target.preset.BuiltIn) yield break;
@@ -25,7 +25,7 @@ namespace Briar {
                     yield return new Work(Eat,pony,target);
                 } else yield return new Work(Check,pony,target);
             }
-            if(target.preset.guid==Library) yield return new Work(Book,pony,target);
+            if(target.Type=="bookcase" || target.preset.guid==Library) yield return new Work(Book,pony,target);
         }
 
         public ObjectAction LoadAction(string id,Pony pony,PropertyObject target) {
@@ -35,7 +35,7 @@ namespace Briar {
 
         private sealed class Work : ObjectAction {
             internal Work(string id,Pony actor,PropertyObject obj) : base(id,actor,obj,
-                id==Harvest?"Sell crop  $"+Price(actor):id==Book?"Read a book":id==Eat?"Eat an apple":"Check tree") {}
+                id==Harvest?"Sell crop  $"+Price(actor):id==Book?"Read":id==Eat?"Eat an apple":"Check tree") {}
 
             public override int AutonomyScore {
                 get {
@@ -66,9 +66,8 @@ namespace Briar {
                 int progress=data.GetInt("minutes",0)+1;
                 data.Put("minutes",progress);
                 if(identifier==Book) {
-                    pony.skills.Learn(Skill.Logic,1);
-                    if(pony.life.Nature==Temperament.Easygoing) pony.needs.Comfort+=.009f;
-                    pony.needs.Fun+=.015f;
+                    if(pony.life.UsesLegacyTemperament && pony.life.Nature==Temperament.Easygoing) pony.needs.Comfort+=.009f;
+                    pony.needs.Fun+=target.preset.needStats.fun>0 ? ClassicActivities.FunPerMinute(target) : .015f;
                     return progress>=26 || pony.needs.Fun>=.99f;
                 }
                 if(progress<(identifier==Eat?4:12-pony.skills.Level(Skill.Mechanical)/2)) return false;
@@ -82,7 +81,6 @@ namespace Briar {
                     int pay=Price(pony);
                     MoneyController.Instance.ChangeFunds(pay);
                     pony.basketsSold++;
-                    pony.skills.Learn(Skill.Mechanical,12);
                     pony.needs.Energy-=.025f;
                     pony.needs.Fun+=.073f;
                     pony.friends.Say("Sold a basket for $"+pay+"     /     Grower level "+Level(pony));

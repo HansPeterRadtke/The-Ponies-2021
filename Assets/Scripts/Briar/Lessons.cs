@@ -18,11 +18,14 @@ namespace Briar {
         private static readonly System.Guid[] Tools=Enumerable.Range(0,Academy.Count)
             .Select(i=>CottageKit.Key((Item)((int)Item.Cart+i))).ToArray();
         private const string Prefix="briar.learn.";
+        private const string TrainingPrefix="briar.skill.";
 
         internal static SkillStats Stats(Item item) {
             var stats=new SkillStats();
             var id=CottageKit.Key(item);
-            int Rate(int n) => Tools[n]==id ? 2 : Everyday[n]==id ? 1 : 0;
+            int Rate(int n) => n<2 && (id==Shelf || item==Item.PineBookcase || item==Item.LibraryLectern) ? 2 :
+                n==2 && (item==Item.Mirror || item==Item.ClassicMirror) || n==3 && (item==Item.Barre || item==Item.Exercise) ||
+                n==4 && item==Item.Chess || n==5 && (item==Item.Easel || item==Item.Piano) ? 2 : 0;
             stats.cooking=Rate(0); stats.mechanical=Rate(1); stats.charisma=Rate(2);
             stats.body=Rate(3); stats.logic=Rate(4); stats.creativity=Rate(5);
             return stats;
@@ -39,23 +42,118 @@ namespace Briar {
         }
         public IEnumerable<ObjectAction> GetActions(Pony pony,PropertyObject target) {
             if(!target || !target.preset.BuiltIn || target.IsChild) yield break;
-            if(target.preset.guid==Shelf)
-                yield return new Lesson(pony,target,pony.skills.Focus,Session.Study);
+            if(ChessBoard.IsChess(target)) {
+                yield return new ChessBoard.Play(pony,target);
+                yield break;
+            }
             for(int i=0;i<Academy.Count;i++) {
                 var subject=(Skill)i;
-                if(!Fits(target,subject,Session.Practice)) continue;
-                yield return new Lesson(pony,target,subject,Session.Practice);
-                if(Specialist(target,subject) && pony.skills[subject].Passed && !pony.skills.Worked)
-                    yield return new Lesson(pony,target,subject,Session.Job);
+                if(Supports(target,subject))yield return new Training(pony,target,subject);
             }
         }
 
         public ObjectAction LoadAction(string id,Pony pony,PropertyObject target) {
+            if(id==ChessBoard.ActionId)return ChessBoard.IsChess(target)?new ChessBoard.Play(pony,target):null;
+            if(id!=null && id.StartsWith(TrainingPrefix,System.StringComparison.Ordinal) &&
+                int.TryParse(id.Substring(TrainingPrefix.Length),out int saved) && saved>=0 && saved<Academy.Count &&
+                Supports(target,(Skill)saved))return new Training(pony,target,(Skill)saved);
             if(id==null || !id.StartsWith(Prefix,System.StringComparison.Ordinal) ||
                 !int.TryParse(id.Substring(Prefix.Length),out int value) || value<0 || value>=3*Academy.Count) return null;
             var skill=(Skill)(value%Academy.Count);
             var mode=(Session)(value/Academy.Count);
+            if(skill==Skill.Logic && mode==Session.Practice && ChessBoard.IsChess(target))return new ChessBoard.Play(pony,target,id);
             return Fits(target,skill,mode) ? new Lesson(pony,target,skill,mode) : null;
+        }
+
+        // The six object sources listed in the original 2000 PC manual, Skills table.
+        // Old lesson IDs and transcripts remain loadable below, but no longer define default skill training.
+        public static bool Supports(PropertyObject item,Skill subject) {
+            if(!item || item.IsChild)return false;
+            string type=item.Type;var id=item.preset.guid;
+            switch(subject) {
+                case Skill.Cooking: case Skill.Mechanical:return type=="bookcase" || id==Shelf;
+                case Skill.Charisma:return type=="mirror" || id==CottageKit.Key(Item.Mirror);
+                case Skill.Body:return type=="exercise" || id==CottageKit.Key(Item.Barre);
+                case Skill.Logic:return ChessBoard.IsChess(item);
+                case Skill.Creativity:return type=="piano" || type=="easel" || id==CottageKit.Key(Item.Easel);
+                default:return false;
+            }
+        }
+        public static string ActionName(Skill skill,PropertyObject target=null) {
+            switch(skill) {
+                case Skill.Cooking:return "Study Cooking";
+                case Skill.Mechanical:return "Study Mechanical";
+                case Skill.Charisma:return "Practice Speech";
+                case Skill.Body:return "Work Out";
+                case Skill.Logic:return "Play";
+                default:return target && target.Type=="piano"?"Play":"Paint";
+            }
+        }
+        public static ObjectAction FindSkill(Pony actor,Skill subject) {
+            var site=actor.GetClosestObjectWhere(item=>Supports(item,subject) &&
+                (subject==Skill.Logic?item.users.Count<2:item.users.Count==0 || item.users.Contains(actor)),
+                item=>subject==Skill.Logic?ChessBoard.Chairs(item,actor).SelectMany(ChessBoard.Approach).ToArray():TrainingPlaces(item).ToArray());
+            if(!site)return null;
+            return subject==Skill.Logic?(ObjectAction)new ChessBoard.Play(actor,site):new Training(actor,site,subject);
+        }
+        public static bool QueueSkill(Pony actor,Skill skill) {
+            if(actor.queuedActions.Any(a=>!a.canceled && (a is Training t && t.Subject==skill || skill==Skill.Logic && a is ChessBoard.Play))) {
+                actor.skills.Report("Already in the queue.");return false;
+            }
+            var action=FindSkill(actor,skill);
+            if(action==null) {
+                actor.skills.Report(skill==Skill.Logic?"Place a reachable chair facing the chess table.":"Need a free path to "+Academy.Equipment[(int)skill]+".");
+                return false;
+            }
+            actor.QueueAction(action,PonyActionTrigger.Player);return true;
+        }
+
+        public sealed class Training : ObjectAction {
+            public Skill Subject { get; }
+            public bool Reading => Subject==Skill.Cooking || Subject==Skill.Mechanical;
+            public bool Started => target && target.users.Contains(pony);
+            public int Minutes => data.GetInt("minutes",0);
+            public int Gained => data.GetInt("earned",0);
+            public Training(Pony actor,PropertyObject item,Skill subject)
+                :base(TrainingPrefix+(int)subject,actor,item,ActionName(subject,item)){Subject=subject;}
+            public override bool Tick() {
+                var needs=pony.needs;
+                if(canceled || pony.GetActionAfter(this)!=null || needs.Hunger<.095f || needs.Energy<.085f || needs.Bladder<.07f)return true;
+                if(!Supports(target,Subject))return true;
+                if(!Started) {
+                    if(target.users.Count>0)return true;
+                    var places=TrainingPlaces(target).ToList();
+                    if(places.Count==0 || tickCount>120)return true;
+                    if(!pony.WalkToClosest(places))return pony.WalkingFailed;
+                    target.users.Add(pony);pony.Rotation=Face(target,pony.TilePosition);
+                }
+                int before=pony.skills[Subject].xp;
+                // Preserve the saved XP scale, while restricting gains to the original object sources.
+                // Exact retail elapsed-time tuning is not documented in the manual.
+                if(needs.GetMood()>=.25f) {
+                    int units=data.GetInt("skillFraction",0)+Mathf.RoundToInt(200*(pony.life.Personality?.SkillMultiplier(Subject)??1f));
+                    pony.skills.Learn(Subject,units/100);
+                    data.Put("skillFraction",units%100);
+                }
+                data.Put("earned",Gained+pony.skills[Subject].xp-before);
+                data.Put("minutes",Minutes+1);
+                needs.Energy-=Subject==Skill.Body?.0054f:.0011f;
+                if(Subject==Skill.Body)needs.Hygiene-=.003f;
+                if(Subject==Skill.Creativity)needs.Fun+=.006f;
+                return false;
+            }
+            protected override void OnFinish() {
+                if(target)target.users.Remove(pony);
+                if(Minutes>0)pony.life.Finish(HomeLife.Learn);
+            }
+        }
+
+        internal static IEnumerable<Vector2Int> TrainingPlaces(PropertyObject item) {
+            var places=Places(item).Distinct();
+            if(item.Type!="piano" && item.Type!="exercise")return places;
+            // Both the upright piano bench and the exercise bench open toward model-local +Z.
+            // Route to that clear front edge, never through the piano or the weight stack.
+            return places.Where(tile=>item.Model.InverseTransformPoint(tile.ToWorldPosition()+new Vector3(.5f,0,.5f)).z>.7f);
         }
 
         // Each side of a multi-tile station can have a different wall or obstacle.
@@ -193,7 +291,7 @@ namespace Briar {
                 int minutes=Minutes+1;
                 data.Put("worked",minutes);
                 int rate=book.Rate(study,Specialist(target,Subject));
-                if(!study && Subject==Skill.Creativity && pony.life.Nature==Temperament.Creative) rate++;
+                if(!study && Subject==Skill.Creativity && pony.life.UsesLegacyTemperament && pony.life.Nature==Temperament.Creative) rate++;
                 var entry=book[Subject];
                 int before=entry.xp;
                 book.Learn(Subject,Mode==Session.Job?2:rate);

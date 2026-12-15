@@ -16,6 +16,7 @@ namespace Briar {
         private readonly List<Vector2> uv=new List<Vector2>();
         private readonly List<int> indices=new List<int>();
         private static readonly System.Guid Tall=CottageKit.Key(Item.Lamp);
+        private static readonly System.Guid ClassicTall=CottageKit.Key(Item.ClassicLamp), Bottle=CottageKit.Key(Item.BottleLamp);
         private static readonly System.Guid Lantern=CottageKit.Key(Item.Lantern);
         private static readonly System.Guid Hearth=CottageKit.Key(Item.Hearth);
         private float clock;
@@ -67,17 +68,17 @@ namespace Briar {
             float dark=1-DayCycleController.Instance.Daylight;
             pos.Clear(); colors.Clear(); uv.Clear(); indices.Clear();
             foreach(var o in lot.propertyObjects.Values) {
-                if(!o || !o.preset.BuiltIn || o.IsChild || o.Type=="door" || o.Type=="window" ||
+                if(!o || !o.preset.BuiltIn || (o.IsChild && o.Type!="lamp") || o.Type=="door" || o.Type=="window" ||
                     o.Type=="puddle") continue;
                 var m=o.Model;
                 if(!m.gameObject.activeInHierarchy) continue;
                 var at=m.position;
                 var span=o.preset.GetTileSize();
                 float size=o.preset.category==ObjectCategory.Gardening?.92f:.72f;
-                Shade(at,m.right*(size*span.x),m.forward*(size*span.y),.4f);
+                if(!o.IsChild)Shade(at,m.right*(size*span.x),m.forward*(size*span.y),.4f);
                 var id=o.preset.guid;
-                if(id==Tall || id==Lantern) {
-                    var p=at+Vector3.up*(id==Tall?1.57f:.95f);
+                if(id==Tall || id==ClassicTall || id==Bottle || id==Lantern) {
+                    var p=m.TransformPoint(V(0,id==ClassicTall?1.87f:id==Bottle?.51f:id==Tall?1.57f:.95f,0));
                     Glow(p,1.28f,.05f+dark*.23f);
                     Glow(p-lens.forward*.22f,.52f,.044f+dark*.165f);
                 } else if(id==Hearth) {

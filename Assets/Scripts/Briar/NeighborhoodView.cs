@@ -42,19 +42,31 @@ namespace Briar {
         private readonly List<Home> homes=new List<Home>();
         private readonly string previewId=Guid.NewGuid().ToString("N");
         private readonly List<string> ownedMeshes=new List<string>();
-        private RectTransform root,tip,families,creator,dialog;
+        private RectTransform root,tip,families,creator,dialog,decision,moveBanner;
         private Camera view,preview;
-        private RenderTexture previewTexture,mapTexture;
+        private RenderTexture previewTexture,familyTexture,mapTexture;
         private Transform previewStage;
         private Material meadow,riverWater,riverRock;
         private readonly List<Renderer> previewRenderers=new List<Renderer>();
         private TownHomes householdEditor;
         private MeadowPony previewModel;
+        private bool groupMode;
+        private int previewCount;
         private Text tipText;
         private RawImage[] tipFaces;
-        private readonly Dictionary<int,RawImage[]> familyFaces=new Dictionary<int,RawImage[]>();
-        private Button createFamily,enterFamily;
-        private Home selected,hovered;
+        private HouseholdLibrary library;
+        private readonly Button[] familyRows=new Button[6];
+        private readonly Text[] familyNames=new Text[6],familyAssets=new Text[6],familyFriends=new Text[6];
+        private readonly RawImage[][] familyFaces=new RawImage[6][];
+        private readonly List<MeadowPony> familyModels=new List<MeadowPony>();
+        private Transform familyStage;
+        private Button createFamily,enterFamily,deleteFamily,previousPage,nextPage,decisionYes;
+        private Text familyNotice,pageLabel,decisionTitle,decisionText,moveNotice;
+        private FamilyRecord[] availableFamilies=Array.Empty<FamilyRecord>();
+        private FamilyRecord selectedFamily,movingFamily;
+        private int familyPage,lastWindowFrame=-1;
+        private Action decisionAction;
+        private Home hovered;
         private Vector2 lastScreen;
         private bool closing;
         public bool FamilySelectionOpen => families && families.gameObject.activeSelf;
@@ -68,7 +80,7 @@ namespace Briar {
         }
         private static Image Fill(RectTransform r,Color color) {var i=r.gameObject.AddComponent<Image>();i.color=color;return i;}
         private static Text Label(Transform p,string name,string text,float x,float y,float w,float h,int size=14) {
-            var t=Rect(p,name,x,y,w,h).gameObject.AddComponent<Text>();
+            var t=Rect(p,name,x,y,w,h).gameObject.AddComponent<LocalizedText>();
             t.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");t.fontSize=size;
             t.fontStyle=FontStyle.Normal;t.color=White;t.text=text;t.supportRichText=false;
             t.alignment=TextAnchor.MiddleLeft;t.raycastTarget=false;
@@ -96,6 +108,7 @@ namespace Briar {
         }
 
         internal void Install(Button[] oldButtons) {
+            library=new HouseholdLibrary();
             var canvas=oldButtons[0].GetComponentInParent<Canvas>().rootCanvas;
             var scaler=canvas.GetComponent<CanvasScaler>();
             if(scaler)scaler.uiScaleMode=CanvasScaler.ScaleMode.ConstantPixelSize;
@@ -127,8 +140,10 @@ namespace Briar {
                 var button=i<oldButtons.Length?oldButtons[i]:Button(root,"Address "+home.id,"",0,0,104,86,()=>Choose(home));
                 if(i<oldButtons.Length) {
                     button.transform.SetParent(root,false);
-                    // Keep the serialized entry points for the five original lots.
                     foreach(var text in button.GetComponentsInChildren<Text>())text.gameObject.SetActive(false);
+                    // Every address uses the same occupied/vacant and move-in checks.
+                    button.onClick=new Button.ButtonClickedEvent();
+                    button.onClick.AddListener(()=>Choose(home));
                 }
                 home.button=button;
                 var rect=(RectTransform)button.transform;rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(.5f,.5f);
@@ -141,7 +156,8 @@ namespace Briar {
                 BuildPortraits(home,landscape);
             }
             if(oldPanel)oldPanel.gameObject.SetActive(false);
-            MakeTopControls();MakeTooltip();MakeFamilyWindow();MakeCreator();MakeQuitDialog();
+            MakeTopControls();MakeTooltip();MakeFamilyWindow();MakeCreator();MakeQuitDialog();MakeDecisionDialog();
+            Loc.Changed+=LanguageChanged;
             Resize();
         }
 
@@ -152,6 +168,8 @@ namespace Briar {
             RoundControl("Exit to desktop",2,446,3,()=>dialog.gameObject.SetActive(true));
             var web=RoundControl("View Web Pages",3,745,3,null);
             web.interactable=false;web.image.color=Color.gray; // No neighborhood album/web export is available.
+            Button(root,"Language English","English",8,8,72,26,()=>Loc.SetLanguage("en"));
+            Button(root,"Language German","Deutsch",84,8,72,26,()=>Loc.SetLanguage("de"));
         }
         private Button RoundControl(string name,int icon,float x,float y,Action action) {
             var b=Button(root,name,"",x,y,50,50,action);
@@ -220,19 +238,19 @@ namespace Briar {
                 if(hovered!=home)return;
                 if(home.roofs)home.roofs.gameObject.SetActive(true);hovered=null;tip.gameObject.SetActive(false);return;
             }
-            if(FamilySelectionOpen||HouseholdEditorOpen||dialog.gameObject.activeSelf)return;
+            if(FamilySelectionOpen||HouseholdEditorOpen||dialog.gameObject.activeSelf||decision&&decision.gameObject.activeSelf)return;
             if(hovered?.roofs)hovered.roofs.gameObject.SetActive(true);
             hovered=home;if(home.roofs)home.roofs.gameObject.SetActive(false);
-            tipText.text=Description(home);ShowFaces(tipFaces,home);tip.gameObject.SetActive(true);
+            Loc.Literal(tipText,Description(home));ShowFaces(tipFaces,home);tip.gameObject.SetActive(true);
             PositionTooltip();tip.SetAsLastSibling();
         }
         private static string Description(Home h) {
-            string address=string.IsNullOrWhiteSpace(h.data.streetName)?"Empty lot "+h.id:h.data.streetName;
-            if(h.data.name=="untitled")address="Empty lot "+h.id;
-            bool occupied=h.data.householdData!=null && (h.id==0||h.saved);
-            long objects=h.data.propertyObjectDatas?.Sum(o=>(long)Mathf.Max(0,o.value))??0;
-            if(!occupied)return address+"\n"+(h.data.name=="untitled"?"Vacant land":"Unoccupied house")+"\nFurnishings: §"+objects.ToString("N0",System.Globalization.CultureInfo.InvariantCulture);
-            return address+"\n"+h.data.householdData.householdName+"\n§"+((long)h.data.householdData.money+objects).ToString("N0",System.Globalization.CultureInfo.InvariantCulture)+"   "+HouseholdFriends(h)+" friends";
+            string address=string.IsNullOrWhiteSpace(h.data.streetName)||h.data.name=="untitled"?Loc.Format("Empty lot {0}",h.id):h.data.streetName;
+            bool occupied=h.data.householdData!=null&&(h.id==0||h.saved);
+            if(!occupied)return address+"\n"+Loc.Text(h.data.name=="untitled"?"Vacant land":"Unoccupied house")+
+                "\n"+Loc.Format("Price: §{0:N0}",HouseholdLibrary.AskingPrice(h.data));
+            long assets=(long)h.data.householdData.money+HouseholdLibrary.AskingPrice(h.data);
+            return address+"\n"+h.data.householdData.householdName+"\n"+Loc.Format("§{0:N0}   {1} friends",assets,HouseholdFriends(h));
         }
         private static int HouseholdFriends(Home h) {
             if(h.data.householdData?.ponies==null)return 0;
@@ -268,54 +286,137 @@ namespace Briar {
             Label(families,"Family title","SELECT A FAMILY",50,18,700,34,21).alignment=TextAnchor.MiddleCenter;
             var frame=Rect(families,"Family list frame",40,66,720,432).gameObject.AddComponent<RawImage>();
             frame.texture=Resources.Load<Texture2D>("NeighborhoodClassic/Box_Households");frame.raycastTarget=false;
-            var available=homes.Where(h=>h.data.householdData!=null).ToArray();
+            familyStage=new GameObject("Family bin portrait stage").transform;familyStage.position=V(1500,0,0);
             for(int row=0;row<6;row++) {
-                var home=row<available.Length?available[row]:null;
-                var b=Button(families,home==null?"Empty family slot "+row:"Family "+home.id,"",47,74+row*69,706,65,
-                    home==null?(Action)null:()=>SelectFamily(home));
-                Skin(b,"btn_fam");b.interactable=home!=null;
-                if(home==null)b.image.color=new Color(.55f,.55f,.55f);
-                if(home==null)continue;
-                string name=home.saved||home.id==0?home.data.householdData.householdName:TownHomes.Address(home.id);
-                Label(b.transform,"Family surname",name,12,4,162,56,16);
-                var faces=Enumerable.Range(0,8).Select(i=>Face(b.transform,"Family member "+i,178+i*46,10,44)).ToArray();
-                familyFaces.Add(home.id,faces);
-                bool placed=home.saved||home.id==0;
-                long funds=home.data.householdData.money+(home.data.propertyObjectDatas?.Sum(o=>(long)Mathf.Max(0,o.value))??0);
-                Label(b.transform,"Family assets",placed?"§"+funds.ToString("N0",System.Globalization.CultureInfo.InvariantCulture):"New household",560,4,134,25,14).alignment=TextAnchor.MiddleRight;
-                Label(b.transform,"Family friends",placed?HouseholdFriends(home)+" friends":"",560,31,134,25,14).alignment=TextAnchor.MiddleRight;
+                int index=row;
+                var button=Button(families,"Family slot "+row,"",47,74+row*69,706,65,()=>ChooseFamilyRow(index));
+                Skin(button,"btn_fam");familyRows[row]=button;
+                familyNames[row]=Label(button.transform,"Family surname","",12,4,162,56,16);
+                familyFaces[row]=Enumerable.Range(0,8).Select(i=>Face(button.transform,"Family member "+i,178+i*43,11,42)).ToArray();
+                familyAssets[row]=Label(button.transform,"Family assets","",528,4,166,25,14);
+                familyAssets[row].alignment=TextAnchor.MiddleRight;
+                familyFriends[row]=Label(button.transform,"Family friends","",528,31,166,25,14);
+                familyFriends[row].alignment=TextAnchor.MiddleRight;
             }
-            Button(families,"Close family selection","Cancel",108,527,130,38,CloseWindows);
-            createFamily=Button(families,"Create Family","",350,516,87,60,()=>{
-                var empty=homes.FirstOrDefault(h=>TownHomes.IsNewAddress(h.id)&&!h.saved);
-                if(empty!=null)OpenCreator(empty);
-            });
+            previousPage=Button(families,"Previous families","<",42,503,32,28,()=>ChangeFamilyPage(-1));
+            nextPage=Button(families,"Next families",">",726,503,32,28,()=>ChangeFamilyPage(1));
+            pageLabel=Label(families,"Family page","",646,503,78,28,12);pageLabel.alignment=TextAnchor.MiddleRight;
+            familyNotice=Label(families,"Family selection feedback","",77,498,560,26,12);
+            Button(families,"Close family selection","Cancel",108,537,130,38,CloseWindows);
+            createFamily=Button(families,"Create Family","",350,516,87,60,()=>OpenCreator(null));
             Skin(createFamily,"btn_newfam");FamilyHint(createFamily,"Create a new family");
-            var remove=Button(families,"Delete Family","",437,516,82,60,null);
-            Skin(remove,"btn_delfam");remove.interactable=false;remove.image.color=Color.gray;
-            FamilyHint(remove,"Delete family — unavailable");
-            enterFamily=Button(families,"Enter selected family","",519,516,92,60,()=>{if(selected!=null)Choose(selected);});
-            Skin(enterFamily,"btn_impfam");FamilyHint(enterFamily,"Enter the selected home, or create its household");
+            deleteFamily=Button(families,"Delete Family","",437,516,82,60,AskDeleteFamily);
+            Skin(deleteFamily,"btn_delfam");FamilyHint(deleteFamily,"Delete the selected family");
+            enterFamily=Button(families,"Enter selected family","",519,516,92,60,BeginMove);
+            Skin(enterFamily,"btn_impfam");FamilyHint(enterFamily,"Move the selected family into a home");
             families.gameObject.SetActive(false);
         }
-        public void OpenFamilies() {
-            CloseWindows();families.gameObject.SetActive(true);families.SetAsLastSibling();
-            createFamily.interactable=homes.Any(h=>TownHomes.IsNewAddress(h.id)&&!h.saved);
-            createFamily.image.color=createFamily.interactable?Color.white:Color.gray;
-            foreach(var home in homes)if(familyFaces.TryGetValue(home.id,out var faces))ShowFaces(faces,home);
-            SelectFamily(homes.FirstOrDefault(h=>h.data.householdData!=null));
+        public void OpenFamilies() => OpenFamilies(null);
+        private void OpenFamilies(string selectId) {
+            CloseWindows();
+            lastWindowFrame=Time.frameCount;
+            availableFamilies=library.ListAvailable(homes.Select(h=>h.data));
+            if(selectId==null)selectId=selectedFamily?.id;
+            selectedFamily=availableFamilies.FirstOrDefault(f=>f.id==selectId)??availableFamilies.FirstOrDefault();
+            int selectedIndex=Array.IndexOf(availableFamilies,selectedFamily);
+            familyPage=Mathf.Max(0,selectedIndex/6);
+            families.gameObject.SetActive(true);families.SetAsLastSibling();
+            // Family creation belongs to the bin and does not depend on vacant lots.
+            createFamily.interactable=true;createFamily.image.color=Color.white;
+            RenderFamilyPage();
         }
-        private void SelectFamily(Home home) {
-            selected=home;
-            enterFamily.interactable=home!=null;
-            enterFamily.image.color=home!=null?Color.white:Color.gray;
-            foreach(var b in families.GetComponentsInChildren<Button>())
-                if(b.name.StartsWith("Family "))b.image.sprite=Art(home!=null&&b.name=="Family "+home.id?"btn_fam_press":"btn_fam_norm");
+        private void ChangeFamilyPage(int change) {
+            int pages=Mathf.Max(1,(availableFamilies.Length+5)/6);
+            familyPage=Mathf.Clamp(familyPage+change,0,pages-1);RenderFamilyPage();
+        }
+        private void RenderFamilyPage() {
+            foreach(var model in familyModels)if(model){model.gameObject.SetActive(false);Destroy(model.gameObject);}
+            familyModels.Clear();
+            for(int row=0;row<familyRows.Length;row++) {
+                int index=familyPage*6+row;
+                var family=index<availableFamilies.Length?availableFamilies[index]:null;
+                familyRows[row].name=family==null?"Empty family slot "+row:"Family "+family.id;
+                familyRows[row].image.sprite=Art(family!=null&&family.id==selectedFamily?.id?"btn_fam_press":"btn_fam_norm");
+                if(family==null)familyNames[row].text="Create New Family";
+                else Loc.Literal(familyNames[row],family.household.householdName);
+                Loc.ApplyFormat(familyAssets[row],family==null?"":"§{0:N0}",family?.household.money??0);
+                Loc.ApplyFormat(familyFriends[row],family==null?"":"{0} friends",family==null?0:FamilyFriends(family));
+                for(int member=0;member<8;member++) {
+                    var face=familyFaces[row][member];face.gameObject.SetActive(family!=null&&member<family.ponies.Length);
+                    if(!face.gameObject.activeSelf)continue;
+                    var info=family.household.ponies[member];
+                    var look=family.ponies.First(p=>p.uuid==info.uuid).homeLife;
+                    var rig=MeadowPony.Display(familyStage,(PonyRace)info.race,V(member*2,0,row*2),0);
+                    rig.Apply(Mathf.Clamp(look?.palette??0,0,5),Mathf.Clamp(look?.accessory??0,0,5),look?.paint??default,look?.appearance??0);
+                    rig.enabled=false;familyModels.Add(rig);face.texture=rig.Portrait();rig.gameObject.SetActive(false);
+                }
+            }
+            int pages=Mathf.Max(1,(availableFamilies.Length+5)/6);
+            previousPage.interactable=familyPage>0;nextPage.interactable=familyPage+1<pages;
+            Loc.ApplyFormat(pageLabel,"{0} / {1}",familyPage+1,pages);
+            familyNotice.text=library.ReadErrors>0?"Some saved families could not be read. Their files were kept.":"";
+            RefreshFamilySelection();
+        }
+        private static int FamilyFriends(FamilyRecord family) {
+            var own=new HashSet<string>(family.household.ponies.Select(p=>p.uuid));
+            return family.ponies.SelectMany(p=>p.relationships??Array.Empty<Bond>())
+                .Where(b=>b!=null&&b.affinity>=20&&!own.Contains(b.other)).Select(b=>b.other).Distinct().Count();
+        }
+        private void ChooseFamilyRow(int row) {
+            int index=familyPage*6+row;
+            if(index>=availableFamilies.Length){OpenCreator(null);return;}
+            selectedFamily=availableFamilies[index];RefreshFamilySelection();
+        }
+        private void RefreshFamilySelection() {
+            enterFamily.interactable=deleteFamily.interactable=selectedFamily!=null;
+            enterFamily.image.color=deleteFamily.image.color=selectedFamily!=null?Color.white:Color.gray;
+            foreach(var row in familyRows)row.image.sprite=Art(selectedFamily!=null&&row.name=="Family "+selectedFamily.id?"btn_fam_press":"btn_fam_norm");
+        }
+        private void AskDeleteFamily() {
+            if(selectedFamily==null)return;
+            var family=selectedFamily;
+            ShowDecision("Delete Family","Delete the {0} family?",family.household.householdName,()=>{
+                try {library.Delete(family);decision.gameObject.SetActive(false);OpenFamilies();}
+                catch(Exception e) {Debug.LogWarning(e.Message);decisionText.text="Could not delete this family. Its save was kept.";}
+            });
+        }
+        private void BeginMove() {
+            if(selectedFamily==null)return;
+            movingFamily=selectedFamily;
+            families.gameObject.SetActive(false);moveBanner.gameObject.SetActive(true);moveBanner.SetAsLastSibling();
+            Loc.ApplyFormat(moveNotice,"Select a home for the {0} family.",movingFamily.household.householdName);
+        }
+        private void CancelMove() {
+            string id=movingFamily?.id;movingFamily=null;moveBanner.gameObject.SetActive(false);OpenFamilies(id);
         }
         private void Choose(Home home) {
             if(closing)return;
+            if(movingFamily!=null){AskMove(home);return;}
             if(TownHomes.IsNewAddress(home.id)&&!home.saved)OpenCreator(home);
             else {closing=true;GameController.Instance.EnterLot(home.id);}
+        }
+        private void AskMove(Home home) {
+            var loader=new PropertyLoader();
+            try {
+                bool saved=loader.PropertyExists(home.id);var current=loader.LoadOrCreateProperty(home.id);
+                if(!HouseholdLibrary.CanMoveInto(current,saved)){moveNotice.text="This home already has a family.";return;}
+                int price=HouseholdLibrary.AskingPrice(current);
+                if(movingFamily.household.money<price){moveNotice.text="This family cannot afford this home.";return;}
+                var family=movingFamily;
+                decisionTitle.text="Move In";
+                Loc.ApplyFormat(decisionText,"Move the {0} family here?\nPrice: §{1:N0}\nFunds remaining: §{2:N0}",family.household.householdName,price,family.household.money-price);
+                decisionAction=()=>{
+                    try {
+                        library.MoveIn(family,home.id,loader,price);
+                        decision.gameObject.SetActive(false);closing=true;GameController.Instance.EnterLot(home.id);
+                    } catch(Exception e) {
+                        Debug.LogWarning(e.Message);
+                        decisionText.text=e is InvalidOperationException?e.Message:"Could not move this family. Its save was kept.";
+                        decisionYes.interactable=false;
+                    }
+                };
+                decisionYes.interactable=true;decision.gameObject.SetActive(true);decision.SetAsLastSibling();
+            } catch(Exception e) {Debug.LogWarning(e.Message);moveNotice.text="Could not read this home. Its save was kept.";}
         }
         private void MakeCreator() {
             creator=Rect(root,"Create A Family",0,0,800,600);
@@ -323,20 +424,40 @@ namespace Briar {
             var stage=new GameObject("Household preview stage").transform;stage.position=V(1000,0,0);previewStage=stage;
             preview=new GameObject("Household preview camera").AddComponent<Camera>();preview.enabled=false;
             preview.orthographic=true;preview.orthographicSize=1.05f;preview.clearFlags=CameraClearFlags.SolidColor;
-            preview.backgroundColor=new Color32(101,94,175,255);preview.farClipPlane=12;
+            preview.backgroundColor=new Color32(101,94,175,255);preview.farClipPlane=20;
             preview.transform.rotation=Quaternion.Euler(8,0,0);
-            preview.transform.position=stage.position+V(0,.95f,0)-preview.transform.forward*6;
-            previewTexture=new RenderTexture(376,546,24){name="Create a family preview",antiAliasing=2,filterMode=FilterMode.Bilinear};
-            preview.targetTexture=previewTexture;preview.aspect=376f/546f;
+            preview.transform.position=stage.position+V(0,.95f,0)-preview.transform.forward*10;
+            previewTexture=new RenderTexture(376,546,24){name="Create a pony preview",antiAliasing=2,filterMode=FilterMode.Bilinear};
+            familyTexture=new RenderTexture(988,424,24){name="Create a family preview",antiAliasing=2,filterMode=FilterMode.Bilinear};
             householdEditor=gameObject.AddComponent<TownHomes>();householdEditor.Install(controls,stage,false);
-            var image=Rect(creator,"Household preview",570,111,188,273).gameObject.AddComponent<RawImage>();
-            image.texture=previewTexture;image.raycastTarget=false;
-            householdEditor.Closed=()=>creator.gameObject.SetActive(false);
+            householdEditor.AttachTextures(previewTexture,familyTexture);
+            householdEditor.Closed=()=>{creator.gameObject.SetActive(false);OpenFamilies();};
+            householdEditor.Saved=family=>{creator.gameObject.SetActive(false);OpenFamilies(family.id);};
             creator.gameObject.SetActive(false);
         }
         private void OpenCreator(Home home) {
-            CloseWindows();preview.orthographicSize=1.05f;previewModel=null;
-            creator.gameObject.SetActive(true);creator.SetAsLastSibling();householdEditor.Begin(home.id);
+            CloseWindows();preview.orthographicSize=1.05f;previewModel=null;previewCount=-1;
+            creator.gameObject.SetActive(true);creator.SetAsLastSibling();
+            if(home==null)householdEditor.BeginNew();else householdEditor.Begin(home.id);
+        }
+        private void MakeDecisionDialog() {
+            moveBanner=Rect(root,"Move family to a home",70,534,660,54);Fill(moveBanner,Navy);
+            moveNotice=Label(moveBanner,"Move family instructions","",12,5,518,44,16);
+            Button(moveBanner,"Cancel move in","Cancel",540,12,108,30,CancelMove);moveBanner.gameObject.SetActive(false);
+            decision=Window(root,"Family confirmation","",195,199,410,202);
+            decisionTitle=decision.Find("Title").GetComponent<Text>();
+            decisionText=Label(decision,"Question","",22,47,366,99,16);
+            decisionYes=Button(decision,"Confirm family action","Yes",105,157,85,30,()=>decisionAction?.Invoke());
+            Button(decision,"Cancel family action","No",220,157,85,30,()=>decision.gameObject.SetActive(false));
+            decision.gameObject.SetActive(false);
+        }
+        private void ShowDecision(string heading,string question,object value,Action action) {
+            decisionTitle.text=heading;Loc.ApplyFormat(decisionText,question,value);decisionAction=action;
+            decisionYes.interactable=true;decision.gameObject.SetActive(true);decision.SetAsLastSibling();
+        }
+        private void LanguageChanged() {
+            if(hovered!=null)Loc.Literal(tipText,Description(hovered));
+            if(FamilySelectionOpen)RenderFamilyPage();
         }
         private void MakeQuitDialog() {
             dialog=Window(root,"Quit neighborhood","Quit",230,220,340,150);
@@ -348,30 +469,40 @@ namespace Briar {
         private void CloseWindows() {
             if(hovered!=null)HoverLot(hovered.id,false);
             if(families)families.gameObject.SetActive(false);
+            if(householdEditor)householdEditor.Hide();
             if(creator)creator.gameObject.SetActive(false);
             if(dialog)dialog.gameObject.SetActive(false);
+            if(decision)decision.gameObject.SetActive(false);
+            if(moveBanner)moveBanner.gameObject.SetActive(false);
+            movingFamily=null;
         }
         private void Update() {
             if(lastScreen.x!=Screen.width||lastScreen.y!=Screen.height)Resize();
-            if(Input.GetKeyDown(KeyCode.Escape)&&!HouseholdEditorOpen)CloseWindows();
+            if(Input.GetKeyDown(KeyCode.Escape)&&!HouseholdEditorOpen&&lastWindowFrame!=Time.frameCount) {
+                if(decision&&decision.gameObject.activeSelf)decision.gameObject.SetActive(false);
+                else if(movingFamily!=null)CancelMove();else CloseWindows();
+            }
         }
         private void LateUpdate() {
             if(!creator||!creator.gameObject.activeSelf||!preview)return;
-            var focused=householdEditor.SelectedPreview;
-            if(!focused)return;
-            // Execute after the pony pose update. Only the chosen resident is
-            // active; fit its real body, mane, hat and moving tail together.
-            previewRenderers.Clear();focused.GetComponentsInChildren(false,previewRenderers);
-            if(previewModel!=focused) {
+            bool group=!householdEditor.PonyEditorOpen;
+            preview.targetTexture=group?familyTexture:previewTexture;
+            preview.aspect=group?988f/424f:376f/546f;
+            var models=householdEditor.ActivePreviews;
+            previewRenderers.Clear();
+            foreach(var model in models)previewRenderers.AddRange(model.GetComponentsInChildren<Renderer>(false));
+            bool changed=group!=groupMode||models.Length!=previewCount||previewModel!=householdEditor.SelectedPreview;
+            if(changed) {
                 bool found=false;var combined=new Bounds();
                 foreach(var renderer in previewRenderers) {
                     if(!renderer.enabled)continue;
                     if(!found){combined=renderer.bounds;found=true;}else combined.Encapsulate(renderer.bounds);
                 }
-                if(found)preview.transform.position=combined.center-preview.transform.forward*6;
-                preview.orthographicSize=1.05f;previewModel=focused;
+                preview.transform.position=(found?combined.center:previewStage.position+V(0,.95f,0))-preview.transform.forward*10;
+                preview.orthographicSize=group?1.1f:1.05f;
+                previewModel=householdEditor.SelectedPreview;previewCount=models.Length;groupMode=group;
             }
-            float extent=1.05f;
+            float extent=group?1.1f:1.05f;
             var matrix=preview.worldToCameraMatrix;
             foreach(var renderer in previewRenderers) {
                 if(!renderer.enabled)continue;
@@ -381,7 +512,6 @@ namespace Briar {
                     extent=Mathf.Max(extent,Mathf.Max(Mathf.Abs(point.y)+.07f,(Mathf.Abs(point.x)+.07f)/preview.aspect));
                 }
             }
-            // Grow within a selection instead of zooming in and out with idle poses.
             preview.orthographicSize=Mathf.Max(preview.orthographicSize,extent*1.03f);
             preview.Render();
         }
@@ -404,12 +534,16 @@ namespace Briar {
             PositionTooltip();
         }
         private void OnDestroy() {
+            Loc.Changed-=LanguageChanged;
             hovered=null;
+            if(familyStage)Destroy(familyStage.gameObject);
+            if(previewStage)Destroy(previewStage.gameObject);
             foreach(var key in ownedMeshes)Carve.ReleaseOwned(key);
             if(view)view.targetTexture=null;
             if(mapTexture){mapTexture.Release();Destroy(mapTexture);}
             if(preview)Destroy(preview.gameObject);
             if(previewTexture){previewTexture.Release();Destroy(previewTexture);}
+            if(familyTexture){familyTexture.Release();Destroy(familyTexture);}
             if(meadow)Destroy(meadow);
             if(riverWater)Destroy(riverWater);
             if(riverRock)Destroy(riverRock);

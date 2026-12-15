@@ -53,10 +53,10 @@ namespace Briar {
         public const int Count=6;
         public static readonly string[] Titles = { "Cooking","Mechanical","Charisma","Body","Logic","Creativity" };
         public static readonly string[] Activities = {
-            "Mix batter","Tune gears","Rehearse a speech","Train footwork","Solve puzzles","Sketch a landscape"
+            "Study Cooking","Study Mechanical","Practice Speech","Work Out","Play Chess","Paint"
         };
         public static readonly string[] Equipment = {
-            "a range","a radio","a bookcase","a radio","a table","a table"
+            "a bookcase","a bookcase","a mirror","an exercise machine","a chess table and chair","an easel or piano"
         };
         public static readonly string[] Stations = {
             "Baker's cart","Clock bench","Rehearsal mirror","Balance barre","Chess table","Painter's easel"
@@ -73,12 +73,12 @@ namespace Briar {
             "Mix yellow with blue for green. White lightens a colour."
         };
         public static readonly string[] Benefits = {
-            "More filling pancakes. Cooking breakfast earns XP.",
-            "Faster picking in the orchard. Harvests earn XP.",
-            "More friendship from kind words. Talking earns XP.",
-            "Less fatigue during training. Dancing earns XP.",
-            "Faster learning in every course. Reading earns XP.",
-            "Higher commission pay. Dancing earns XP."
+            "Study a cookbook to improve Cooking.",
+            "Study a mechanical book to improve Mechanical.",
+            "Practise speeches in front of a mirror.",
+            "Work out on an exercise machine.",
+            "Play chess to improve Logic.",
+            "Paint or play the piano to improve Creativity."
         };
         private Transcript record;
         private readonly Pony owner;
@@ -135,7 +135,7 @@ namespace Briar {
 
         public int Rate(bool study,bool specialist) {
             int speed=(study?3:4)+(specialist?1:0);
-            if(study && owner.life.Nature==Temperament.Scholar) speed++;
+            if(study && owner.life.UsesLegacyTemperament && owner.life.Nature==Temperament.Scholar) speed++;
             float mood=owner.needs.GetMood();
             if(mood>=.68f) speed++;
             if(mood<.3f) speed--;

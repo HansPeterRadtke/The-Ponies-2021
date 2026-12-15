@@ -59,11 +59,11 @@ internal static class PlaceholderHud {
     internal static void Label(Component control, string value) {
         var existing = control.transform.Find(Caption);
         if (existing != null) {
-            existing.GetComponent<Text>().text = value;
+            Briar.Loc.Apply(existing.GetComponent<Text>(), value);
             return;
         }
         if (string.IsNullOrEmpty(value)) return;
-        var label = new GameObject(Caption, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+        var label = new GameObject(Caption, typeof(RectTransform), typeof(Briar.LocalizedText)).GetComponent<Text>();
         label.transform.SetParent(control.transform, false);
         label.raycastTarget = false;
         label.supportRichText = false;

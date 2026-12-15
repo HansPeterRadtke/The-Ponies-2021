@@ -155,7 +155,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
     }
 
     public void OnTick() {
-        needs.ApplyDecay();
+        needs.ApplyDecay(life?.Personality);
         needs.Room = Mathf.MoveTowards(needs.Room, Briar.RoomComfort.At(this), .018f);
         if (currentAction == null && queuedActions.Count > 0) {
             currentAction = queuedActions[0];
@@ -215,6 +215,7 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
         Briar.Market.Consider(this, actions);
         // Create a list of all actions with the highest autonomy score.
         int maxScore = 0;
+        var personality=life?.Personality;
         List<PonyAction> bestActions = new List<PonyAction>();
         foreach (PonyAction action in actions) {
             if (action is ObjectAction use) {
@@ -230,6 +231,8 @@ public class Pony : MonoBehaviour, ITimeTickListener, IActionTarget {
             // Break critical ties before rolling among equally attractive choices.
             // Eligibility and the user's free-will threshold have already been checked.
             score += Briar.Care.Priority(this, action.identifier);
+            // Preferences never turn a forbidden or below-threshold action into an autonomous order.
+            score += personality?.AutonomyModifier(action.identifier)??0;
             if(action is ObjectAction chosen && action.identifier=="singleBedSleep" && life.Bed==chosen.target.id) score+=7;
             if (score > maxScore) {
                 maxScore = score;

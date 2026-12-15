@@ -145,7 +145,7 @@ public class PrepareFoodActionProvider : IObjectActionProvider {
             FurniturePreset pancakePreset = FurniturePresets.Instance.GetFurniturePreset(new Guid(PancakesUuid));
             PropertyObject pancakes = PropertyController.Property.PlacePropertyObject(pony.HoofSlot, target.Rotation, pancakePreset);
             pancakes.data.Put("nutrition",.60f + .035f * pony.skills.Level(Briar.Skill.Cooking));
-            pony.skills.Learn(Briar.Skill.Cooking, 16);
+
             PropertyController.Property.RemovePropertyObject(target);
             pony.QueueActionFirst(new FoodActionProvider.EatAction(pony, pancakes));
         }

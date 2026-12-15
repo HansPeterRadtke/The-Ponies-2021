@@ -149,7 +149,7 @@ namespace Briar {
                         pony.friends.Say("Fish fed for today");
                         break;
                     case Watch:
-                        pony.needs.Fun+=fed?.019f:.012f;
+                        pony.needs.Fun+=target.preset.guid==CottageKit.Key(CottageKit.Item.ClassicAquarium) ? ClassicActivities.FunPerMinute(target)*(fed?1f:.65f) : fed?.019f:.012f;
                         pony.needs.Comfort+=.009f;
                         return t>=16;
                     case Dress:

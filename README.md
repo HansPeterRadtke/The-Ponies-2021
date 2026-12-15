@@ -15,7 +15,7 @@ The upstream project describes the following omissions from the public release.
 # Building
 Use **Unity 6.7 LTS (6000.7.0f1)** with Windows x86-64 build support. Keep the built-in render pipeline and the project's existing input settings.
 
-Open `Assets/_Scenes/LoadScreen.unity` and press Play. The game opens directly to the **Neighborhood**. Point at a house to see its address, saved household, portraits and funds, and to reveal its interior. Click Briar Cottage to enter lot zero with Sorrel and Clover. The **Select or Create Family** control at the top opens the six-row family list. Willow House and Maple Lodge keep their existing household creator when those addresses have no save. The four empty building plots remain directly accessible on the map.
+Open `Assets/_Scenes/LoadScreen.unity` and press Play. The game opens directly to the **Neighborhood**. Point at a house to see its address, saved household, portraits and funds, and to reveal its interior. Click Briar Cottage to enter lot zero with Sorrel and Clover. The **Select or Create Family** control opens the family bin. **Create Family** remains available even when every address is occupied. Families are created independently of lots; select a saved family, choose **Move In**, then choose an available address. The four empty building plots remain directly accessible on the map.
 
 For a Windows development build, choose **Build > Build Windows64**. For a standalone release build, run this from the project root in PowerShell with the editor closed.
 
@@ -30,7 +30,13 @@ The player creates its content, mods and save directories on first launch. Disco
 
 A new Briar Cottage opens in Live mode with a kitchen, dining table, sitting area, garden, two beds and a separate bathroom. A saved property keeps its own layout. You can buy the new furnishings for an existing household.
 
-**Willow House** has an easel and mirror beside a courtyard fountain. **Maple Lodge** has chess and a workbench. Both gardens come with three kitchen boxes. Choose an original character or a custom pony, then set the name, kind, colours, accessory and temperament. New Willow previews start with Twilight Sparkle and Applejack; new Maple previews start with Rainbow Dash and Fluttershy. The character arrows also offer Rarity and Pinkie Pie. Changing a custom coat or an incompatible kind returns that preview to Custom. Existing saved households keep their own residents. The creator uses the original full-screen blue arrangement, with one focused resident preview and a separate optional biography for each resident. **Done** creates a separate property for that pair. **Cancel** discards the drafts and leaves the address unused. Lot zero, the four building plots and the two new addresses (101 and 102) use separate saves. Press **Ctrl+S** to save later changes.
+**Create Family** opens a family overview followed by a focused resident editor. A family may contain one to eight ponies. Choose Twilight Sparkle, Applejack, Rainbow Dash, Rarity, Fluttershy or Pinkie Pie individually, or choose **Use Mane Six** for a fresh editable six-member family. The six appearances have their own manes, tails, eyes, marks and species; custom residents retain the palette, species and accessory controls. Set names and biographies separately. **Done** saves the family to the bin; it does not immediately buy a house. **Cancel** discards unfinished drafts.
+
+The ready-made **Mane Six** family is also available directly in the bin. It is hidden after its stable resident identities are placed. A newly created family has its own identities. Select a bin family, click **Move In**, choose a vacant property and confirm the displayed price. The price is deducted exactly once. Existing vacant buildings retain their geometry, furnishings and metadata. Move-in rechecks occupancy and price, preserves the latest vacant property, and rejects a conflicting change during the save. Insufficient funds are refused. Saved families live in `SaveData/Families`; moving retains a recoverable family record while resident identities prevent duplicate placement.
+
+**Willow House** retains its easel, mirror and courtyard fountain. **Maple Lodge** has chess with two opposite chairs. Existing saved houses keep their layouts and residents. Lot zero, four building plots and addresses 101 and 102 remain separate saves. Press **Ctrl+S** to save later in-lot changes.
+
+Select **English** or **Deutsch** in the neighborhood or under **Options > Play**. The language changes immediately and persists between launches. The creator, catalog, needs, menus, queues and notices use the same setting. Original German catalog names are used where the original entry was verified; new pony-specific text is translated separately. Custom family names, pony names and biographies remain exactly as entered. See [localization](Docs/LOCALIZATION.md).
 
 - Select a pony's portrait. Click the ground, an object or another pony to see your choices. Click the active pony's portrait in the centre of the menu to dismiss it without giving an order. Right-click and Esc also dismiss the menu. Try preparing pancakes at the icebox, sitting at the table, or turning on the radio and dancing. Click the action at the top to cancel it.
 - In **Buy**, pick a category and a thumbnail. Rotate the held object with **<** or **>** (the comma and period keys). Hold left Shift to place more than one. Select an existing item to move it or use Delete to sell it. Beds are under Seating. Baths and toilets are under Plumbing.
@@ -45,7 +51,7 @@ A new Briar Cottage opens in Live mode with a kitchen, dining table, sitting are
 - Save with **Ctrl+S** or the **Save** button. On subsequent saves the previous version is kept as a sibling file with a `.bak` suffix. The Windows player stores homes under `SaveData/Property` beside the executable.
 - Press M to toggle sound. The game synthesizes music for Buy, Build and the radio when those music collections are empty.
 
-The 41 catalog objects, six floor finishes and ten wall finishes are defined under `Assets/Scripts/Briar`. Additional cooking and spill models use the IDs expected by the existing behavior scripts. The built-in shader is `Assets/Resources/BriarTint.shader`. Keep the preset IDs stable for save compatibility. Furniture and music loaded from external content retain priority.
+The 78 visible catalog objects, six floor finishes and ten wall finishes are defined under `Assets/Scripts/Briar`. Additional cooking and spill models use the IDs expected by the existing behavior scripts. The built-in shader is `Assets/Resources/BriarTint.shader`. Keep the preset IDs stable for save compatibility. Furniture and music loaded from external content retain priority.
 
 The wall base uses the built-in Unity cube from revision `756bee5` with separate material slots for each side and the edges. The terrain fallback supplies grass when the assigned material has no texture. To use custom control art, turn off **Label Placeholder Controls** on the GameCanvas HUD Controller. The game supports one floor. Stairs and elevation changes are still unavailable.
 
@@ -79,7 +85,7 @@ Doors remain visible at full height when the surrounding walls are lowered or cu
 
 The circular family/bulldoze/exit controls, create/delete/move-in icon group and rounded family rows use the original project PNGs from commit `9cf29af631861edb2105079762225702c4139440`, under `Assets/Graphics/UI_Old/Neighborhood`. The text-free inset frame comes from `ec84a73b9d0cd6c6db49ec88f6f568adc5e1b7d4`, `Assets/Graphics/UI_New/CAP/Select_Household/Box_Households.png`. Their PNG bytes and import settings are restored in `Assets/Resources/NeighborhoodClassic`. These are original Pony adaptations of the retail controls. The screen arrangement follows the original Sims manual's neighborhood and family-selection pages; the scene uses this project's current houses and residents.
 
-The opening screen follows the retail neighborhood arrangement: one fixed isometric map, the road loop, circular controls along the top and a six-row family selection screen. All seven existing property IDs and saves remain in place. The map now uses the base screenshot's isometric elevation, the river course through both road bridges, a divided entrance avenue, denser mixed woodland and natural grass for undeveloped land. Neighborhood grass and river rendering are isolated in `BriarNeighborhood.shader`. The original game has ten fixed lots; this project still has its seven actual addresses, so the complete neighborhood is not a byte-identical reproduction. The miniature houses use their saved floor, wall, roof and furnishing geometry; hovering removes the preview roof without changing the property. Preview geometry is centered within its address and its click target follows its projected bounds, including houses built far across a lot. Private preview meshes are released when leaving the neighborhood, and large floor plans use wide mesh indices. Browsing, selecting and canceling household creation do not write a save. Eviction/deletion and web export remain disabled because this fork has no implementation for them.
+The opening screen follows the retail neighborhood arrangement: one fixed isometric map, the road loop, circular controls along the top and a six-row family selection screen. All seven existing property IDs and saves remain in place. The map now uses the base screenshot's isometric elevation, the river course through both road bridges, a divided entrance avenue, denser mixed woodland and natural grass for undeveloped land. Neighborhood grass and river rendering are isolated in `BriarNeighborhood.shader`. The original game has ten fixed lots; this project still has its seven actual addresses, so the complete neighborhood is not a byte-identical reproduction. The miniature houses use their saved floor, wall, roof and furnishing geometry; hovering removes the preview roof without changing the property. Preview geometry is centered within its address and its click target follows its projected bounds, including houses built far across a lot. Private preview meshes are released when leaving the neighborhood, and large floor plans use wide mesh indices. Browsing, selecting and canceling household creation do not write a save. Unplaced custom families can be deleted with a recovery backup. Evicting placed households, bulldozing occupied properties and web export remain unavailable.
 
 The queued actions use compact square target pictures at the top left. The active action has a yellow outline, hovering reveals its description, and clicking still cancels that specific order. Furniture interactions use the actual catalog preview; social interactions use the other resident's portrait. Existing longer saved queues remain visible on additional rows.
 
@@ -95,26 +101,28 @@ Original-character appearance IDs one through six select separate private German
 
 The meadow and stream shader uses world positions to carry grass variations and ripples across tile boundaries. Butterflies follow placed flower borders during the day. The trees, leaves, manes, tails and new interior details use shared meshes and keep existing furniture and save identifiers.
 
-### Briar Academy
+### Original skills and everyday objects
 
-Select a pony in Live mode and press **K**. Choose a subject and queue **Study** (14 game minutes) and **Practice** (16 minutes). Resume time if paused. The school tab shows the remaining requirements for each subject. Study uses a reachable bookcase or a dining table. Each dedicated station under **Buy > Misc** gives an extra point of practice XP per minute. All six subjects are available in the starter cottage without purchases.
+Press **K**, or open learning from the Job panel, to see the six original skills with ten points each. Training now uses the original object sources:
 
-| Subject | Practice at home | Optional station | Benefit |
-| --- | --- | --- | --- |
-| Cooking | Range | Baker's cart | More filling pancakes |
-| Mechanical | Radio | Clock bench | Faster orchard harvests |
-| Charisma | Bookcase | Rehearsal mirror | Larger friendship gains |
-| Body | Radio | Balance barre | Less training fatigue |
-| Logic | Dining table | Chess table | Faster learning |
-| Creativity | Dining table | Painter's easel | Higher project pay |
+| Skill | Activity and object |
+| --- | --- |
+| Cooking | Study Cooking at a bookcase |
+| Mechanical | Study Mechanical at a bookcase |
+| Charisma | Practice Speech at a mirror |
+| Body | Work Out on an exercise machine |
+| Logic | Play or Join at the chess set |
+| Creativity | Paint at an easel or Play the piano |
 
-Cooking breakfast, harvesting fruit, talking, dancing and reading also build skills. Levels run from 0 to 10. Cumulative XP for level n is n times (32 + 8n). Mood changes learning speed. Canceling keeps earned XP but gives no completion credit. When one pony is at least two levels ahead, select that subject and click the other pony to offer a lesson. A completed exchange gives the student 30 XP.
+Recreational reading, dancing, conversations, gardening, shopping and ordinary cooking no longer award unrelated skill points. Bookcase prices do not change their learning rate. Continuous training yields to a queued order or critical needs. Existing earned XP and legacy records remain intact. The skill names and source mapping follow the original PC manual and Prima guide. Existing XP curves and animation timings are project tuning; they are not asserted to be extracted EA constants.
 
-**School** offers a question after one completed study session, one practice session and level 2. A correct answer earns a credit. The first attempt earns an A, the second a B, and later attempts a C. Six credits award the household $300 once per graduate. **Auto study** is optional for each pony. With full free will, an idle pony may finish up to two sessions on weekdays from 8 am to 3 pm. Urgent needs come first. Tests and paid work stay under player control.
+Chess is an actual persistent thirty-two-piece game. Place two reachable chairs on opposite sides and choose **Play** or **Join**. The board performs legal moves, captures, castling, en passant and promotion, and recognizes checkmate, stalemate and draws. Logic and Fun improve; a second player also supplies Social. The position, side to move and repetition history survive saves. Cancelling leaves the board in place and releases the chair.
 
-**Work** unlocks a 30-minute commission in each passed subject. A pony can finish one paid project per day. Specialist rank requires two projects in that subject, level 4 and a mutual friendship of 20. Master rank requires five projects, level 7, mutual friendship of 55 and graduation. Foals start in a school club with a smaller allowance. A commission keeps the agreed price even if the worker levels up while doing it.
+Thirty original catalog objects have been added, including the piano, exercise bench, two televisions, computer, coffee and espresso machines, basketball hoop, pinball, bookcase, mirror, seating, kitchen appliances, bathroom fixtures, bed, lighting, plants, pictures, dresser, aquarium and trash can. Original names, prices, displayed ratings, placement and visual forms were compared with the PC guide and original sprite previews. They are source-created models. The sink fits a counter, the computer fits a table, and television and computer activities use nearby free chairs. Coffee affects Energy and Bladder. Basketball provides Fun without Body XP. TVs support joining, channels and turning off. Dirty dishes can be washed in a free sink, with reservation and cancellation checks.
 
-The academy uses the six fields in the public 2021 `SkillStats` class. Coursework, tests, rewards and promotion criteria are original to this fork. Lessons take place on the household lot. The save records each pony's progress, grades, preferences, work history and queued sessions. Older saves start with an empty transcript.
+Seven optional *Friendship Is Magic* objects add Pinkie Pie's party cannon, Rarity's sewing machine, Twilight's library lectern, a Carousel Boutique dress form, a Sweet Apple Acres apple barrel, the first Daring Do book and Fluttershy's bird choir. Their forms and episode associations are documented in [reference and fidelity notes](Docs/JUNIPER_FIDELITY.md). These are pony adaptations, not original Sims catalog entries. Cannon confetti, sewing, reading, wardrobe use, finite apple portions and refills, and bird care have functional actions.
+
+The former school, exams, graduation and commission controls are removed from the default skills panel. Their serialized records and legacy action IDs remain readable for compatibility. Older optional schedules and existing saves are not silently erased.
 
 ### Living at Orchard Lane
 
@@ -122,7 +130,7 @@ In Live mode, click one of the eight needs to read its information. To queue car
 
 **J** opens My day. Each pony earns one star per daily wish for a friendly conversation, a completed study or practice session, and tending a crop or harvesting fruit. Click an unfinished wish to queue an activity. Collect the reward before midnight. The first day pays $70 and consecutive days add $5 up to $90. Friday and weekend play use the same rules.
 
-**Style** changes coat and mane colours, accessories and temperament. Easygoing ponies get extra comfort while reading or resting. Gardeners earn more for produce, scholars learn faster from books, outgoing ponies make friends faster and creative ponies gain more from creative practice. Appearance, preferences, harvests and progress are saved separately for each pony with **Ctrl+S**. Existing households keep their preset number and use its new colours.
+**Style** changes coat and mane colours and accessories. Older saves retain their optional temperament and its existing behavior. New family creation uses the original Neat, Outgoing, Active, Playful and Nice allocation: zero to ten points each and at most twenty-five in total. Unspent points are allowed. Personality affects relevant needs, activity preferences, social responses and skill learning; the direction follows the original guide while numerical rates remain documented project tuning. Profiles are copied per resident and saved independently. Existing households keep their preset, UUID and earned progress.
 
 In Briar Cottage, the Natural preset pairs a honey coat with a straw mane for Sorrel and a pearl coat with an iris mane for Clover. The palette uses video samples from the German version of *Friendship Is Magic*, season one, episode one. These are measurements from decoded frames, so they may differ from studio paint values. Accent colours and hairstyles are specific to these residents. The ponies use flat fills in clear daylight, with coloured outlines and a darker band under each form. The house, trees and furniture keep their own lighting.
 
@@ -130,7 +138,7 @@ The **Character** row in Style offers Custom and the two original characters com
 
 `LifeRecord.biography` is optional free text with a 1,024-character limit; older records without it load as empty. The creator keeps each draft separate and cancellation writes no save.
 
-`LifeRecord.appearance` is optional: zero is the unchanged custom/legacy identity; one through six are the original characters in the order above. Selecting an appearance never rewrites an existing name, UUID, race, actions or relationships. A new household preset chooses the matching race explicitly. Custom paint stays independent, and returning to Custom preserves the visible colors.
+`LifeRecord.appearance` is optional: zero is the unchanged custom/legacy identity; one through six are the original characters in the order above. In an existing household’s Style panel, selecting an appearance preserves the existing name, UUID, race, actions and relationships. In the new-family editor, an original-character preset initializes that character’s name and matching species; those names can then be edited. A new household preset chooses the matching race explicitly. Custom paint stays independent, and returning to Custom preserves the visible colors.
 
 **Style > Mix colors** opens the palette. Choose an enabled colour channel, then select one of 21 measured colours. Original characters expose only the channels present on their actual model; custom residents retain Coat, Mane, Stripe and Scarf. The preview shows its sRGB hex value. The room lights and time of day affect the shade you see on the pony. **Reset color** restores the selected part. **Reset all colors** restores the whole preset. Choosing any preset also clears custom colours, while changing accessories keeps them. Click **Done** to return to Style and press **Ctrl+S** to save.
 
@@ -170,6 +178,8 @@ Briar Cottage builds on the public 2021 code. The team described the [later rewr
 
 ## Play Mode tests
 
+The Juniper regression groups include `FamilyCreationTests`, `OriginalChessTests`, `OriginalSkillGameplayTests`, `ClassicActivitiesTests`, `LocalizationTests` and the countertop-cleanup/personality fixtures. They exercise independent one/eight-member family persistence, the Mane Six template, full-map creation, cancelled and raced purchases, legal chess reference positions, restored board state, occupied chairs, original skill mapping, coffee/recreation effects, live EN/DE switching, literal custom text and settings restoration. Private screenshot harnesses and machine-specific recordings remain outside the repository.
+
 In a clean checkout, open **Window > General > Test Runner** and run the `ThePonies.Tests` assembly in Play Mode with graphics enabled. `WallOpeningTests` renders the actual low opening geometry, so do not pass `-nographics` for that fixture. The tests skip if lot zero already has a save.
 
 - `LoadFirstLotAndWalk` loads the startup scene, clicks the first lot, checks the household, queues a move and verifies that the clock and character advance.
@@ -195,8 +205,8 @@ In a clean checkout, open **Window > General > Test Runner** and run the `ThePon
 - `OriginalSoundSlidersKeepFillAndHandleWithinTheirTracks` checks the real slider geometry at minimum, midpoint and maximum without saving preferences.
 - `ClassicClockTracksTheActualTwelveHourOption` exercises the real Options checkbox and visible clock at afternoon, midnight and noon, then restores the original setting, preference and household time.
 - `GardenAndSoundRespondToNight` checks ground and water materials, butterfly activity, crickets and fireplace levels.
-- `EveryCourseHasAReachableStationAndDeskControls` opens the journal and checks all six subjects in a fresh cottage.
-- `StudyAndPracticeSurviveQueueSaveAndCancellation` checks saved XP, queued progress, cancellation, legacy defaults, practice and a retake.
+- `EveryCourseHasAReachableStationAndDeskControls` checks the six original skill sources and sixty visible skill pips without exposing legacy school/work controls.
+- `StudyAndPracticeSurviveQueueSaveAndCancellation` checks original continuous training, saved queue progress, cancellation and legacy record loading.
 - `WeekdayLessonsRespectNeedsPlayerOrdersAndDailyLimit` checks the schedule and free-will limits.
 - `CoachingRequiresAnExperiencedTeacherAndImprovesTheStudent` checks the level gap and both ponies' gains.
 - `GraduationAndPromotionsRequireRealCreditsAndMutualFriends` checks grades, the level cap, payments, daily limits and rank requirements.

@@ -1,4 +1,4 @@
-﻿using Controllers.Playmode;
+using Controllers.Playmode;
 using Model.CatalogItems;
 using UI;
 using UnityEngine;
@@ -23,13 +23,13 @@ public class ObjectInfoPanel : MonoBehaviour {
     /// <param name="catalogItem">The FurniturePreset to display.</param>
     public void DisplayItem (CatalogItem catalogItem) {
         this.catalogItem = catalogItem;
-        titleText.text = catalogItem.name;
-        descriptionText.text = catalogItem.description;
+        Briar.Loc.Apply(titleText, catalogItem.name);
+        Briar.Loc.Apply(descriptionText, catalogItem.description);
         if (HUDController.Instance.labelPlaceholderControls) {
             // The public wall thumbnail is a solid square. Use its space for the tool controls.
             bool wall = catalogItem is WallPreset;
             PlaceholderHud.Label(previewImage, wall ? "Drag\nBuild wall\n\nShift + drag\nBuild room\n\nCtrl + drag\nRemove" : "");
-            if (wall) descriptionText.text = "Drag across the ground to place walls. The price is per section.";
+            if (wall) Briar.Loc.Apply(descriptionText, "Drag across the ground to place walls. The price is per section.");
         }
         priceText.text = "§" + catalogItem.price;
         UpdateNotes();
@@ -39,7 +39,7 @@ public class ObjectInfoPanel : MonoBehaviour {
 
     private void UpdateNotes () {
         Text notesText = notesPanel.GetComponentInChildren<Text>();
-        notesText.text = GetNotesText();
+        Briar.Loc.Apply(notesText, GetNotesText());
         int notesHeight = 0;
         foreach (char c in notesText.text) {
             if (c == '\n') {

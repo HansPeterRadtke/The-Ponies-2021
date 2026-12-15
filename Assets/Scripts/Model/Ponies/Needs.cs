@@ -79,17 +79,16 @@ public class Needs {
         return total / 8f;
     }
 
-    public void ApplyDecay() {
-        // WIP minimalistic decay.
-        // Every bar drains from 1 to 0 in 24 hours.
-        // Comfort and bladder drain in 12 hours.
-        // Environment is special.
+    public void ApplyDecay(Briar.SimsPersonality personality=null) {
+        // Keep legacy and balanced-profile rates unchanged. The documented trait effects
+        // alter demand for company, entertainment and rest; exact retail constants are not known.
+        // Environment is evaluated from the room instead of decaying here.
         Hunger -= 1f / TicksPerDay;
         Energy -= 1f / TicksPerDay;
-        Comfort -= 2f / TicksPerDay;
-        Fun -= 1f / TicksPerDay;
+        Comfort -= 2f / TicksPerDay * (personality?.ComfortDecay??1f);
+        Fun -= 1f / TicksPerDay * (personality?.FunDecay??1f);
         Hygiene -= 1f / TicksPerDay;
-        Social -= 1f / TicksPerDay;
+        Social -= 1f / TicksPerDay * (personality?.SocialDecay??1f);
         Bladder -= 2f / TicksPerDay;
     }
 

@@ -33,7 +33,7 @@ public class SaveWindowController : MonoBehaviour {
         OrchardUI.Frame(surface);
         surface.color=OrchardUI.Slate;
         Text Heading(string key,int font,int y) {
-            var label=SkillsDesk.Box(panel,key,18,y,600,46).gameObject.AddComponent<Text>();
+            var label=SkillsDesk.Box(panel,key,18,y,600,46).gameObject.AddComponent<LocalizedText>();
             label.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             label.fontSize=font;
             label.fontStyle=font>24?FontStyle.Bold:FontStyle.Normal;
@@ -54,6 +54,8 @@ public class SaveWindowController : MonoBehaviour {
             label.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         Field(saveNameField,112,46);
         Field(saveDescriptionField,173,128);
+        if(saveNameField.placeholder is Text namePlaceholder)Loc.Apply(namePlaceholder,"Property name");
+        if(saveDescriptionField.placeholder is Text descriptionPlaceholder)Loc.Apply(descriptionPlaceholder,"Description");
     }
 
     private void Offer(Button b,string label,int x,bool primary) {
@@ -77,7 +79,7 @@ public class SaveWindowController : MonoBehaviour {
         text.resizeTextForBestFit=true;
         text.resizeTextMinSize=12;
         text.resizeTextMaxSize=19;
-        text.text=label;
+        Loc.Apply(text,label);
     }
 
     public void OpenNormalSaveDialog() => Open(false,false);

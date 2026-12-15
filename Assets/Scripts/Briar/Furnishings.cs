@@ -48,6 +48,8 @@ namespace Briar {
         }
 
         internal static void Draw(Carve b,Item item) {
+            if(ClassicObjects.Contains(item)){ClassicObjects.Draw(b,item);return;}
+            if(PonyObjects.Contains(item)){PonyObjects.Draw(b,item);return;}
             switch(item) {
                 case Item.CanopyBed: case Item.Shower: case Item.Wardrobe:
                 case Item.Basin: case Item.NightLight: case Item.Aquarium:

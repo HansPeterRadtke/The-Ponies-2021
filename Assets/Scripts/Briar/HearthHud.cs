@@ -25,6 +25,7 @@ namespace Briar {
         private CanvasGroup screen,legacyMenu,legacyPanels;
         private Text clock,cash,caption,advice,summary,progress;
         private Text personality,bonus,friendship,targets,closetTitle,styleName;
+        private GameObject[] legacyPersonalityControls;
         private Button walls,tend,prize;
         private RawImage portrait;
         private readonly Image[] bars=new Image[8];
@@ -208,17 +209,20 @@ namespace Briar {
                 outfits[i]=B(style,"Wear "+i," ",x,204+y,173,36,()=>Actor.life.Dress(Actor.life.Palette,k));
             }
             T(style,"Accessories",21,169,532,30,23,Gold);
-            T(style,"Temperament",21,291,532,33,23,Gold);
-            B(style,"Previous trait","<",20,331,60,47,()=>Trait(-1));
-            B(style,"Next trait",">",491,331,60,47,()=>Trait(1));
+            var traitHeading=T(style,"Temperament",21,291,532,33,23,Gold);
+            var previousTrait=B(style,"Previous trait","<",20,331,60,47,()=>Trait(-1));
+            var nextTrait=B(style,"Next trait",">",491,331,60,47,()=>Trait(1));
             personality=T(style,"",86,331,400,47,24,Mint,true,Mid);
             bonus=T(style,"",23,387,527,51,19,Cream,false);
+            legacyPersonalityControls=new[]{traitHeading.gameObject,previousTrait.gameObject,
+                nextTrait.gameObject,personality.gameObject,bonus.gameObject};
             T(style,"Changes apply now. Press Ctrl+S to save your household.",22,441,529,27,17,Dim);
             MakeRoutine();
             journal.gameObject.SetActive(false);
         }
 
         private void Trait(int amount) {
+            if(!Actor || !Actor.life.UsesLegacyTemperament)return;
             int n=HomeLife.Names.Length;
             Actor.life.Nature=(Temperament)(((int)Actor.life.Nature+n+amount)%n);
         }
@@ -263,7 +267,7 @@ namespace Briar {
 
         private void OnGUI() {
             if(!Photo || capturing || Time.unscaledTime>=hideNote) return;
-            GUI.Box(new Rect(Screen.width*.5f-222,20,444,28),photoNote);
+            GUI.Box(new Rect(Screen.width*.5f-222,20,444,28),Loc.Text(photoNote));
         }
 
         // Capture just the rendered scene, including the current weather and camera framing.
@@ -337,9 +341,10 @@ namespace Briar {
             RefreshMarket();
             if(!Open) return;
             Portrait(portrait,a);
-            closetTitle.text=a.ponyName;
+            Loc.Literal(closetTitle,a.ponyName);
             summary.text=life.Stars+" stars     /     "+life.Harvests+" harvests     /     "+life.Streak+" day streak";
-            friendship.text=peer?peer.ponyName+"     "+a.friends.Status(peer)+"     Yours "+a.friends.Score(peer)+"    Theirs "+peer.friends.Score(a):"";
+            if(peer)Loc.ApplyFormat(friendship,"{0}     {1}     Yours {2}    Theirs {3}",peer.ponyName,Loc.Term(a.friends.Status(peer)),a.friends.Score(peer),peer.friends.Score(a));
+            else Loc.Literal(friendship,"");
             Set(tabs[0],"My day",page==0?Gold:Tile,page==0?Deep:Cream);
             Set(tabs[3],"Care",page==4?Gold:Tile,page==4?Deep:Cream);
             Set(tabs[1],"Style",page==1||page==3?Gold:Tile,page==1||page==3?Deep:Cream);
@@ -356,6 +361,7 @@ namespace Briar {
                 Set(prize,life.Claimed?"Collected today":"Collect   $"+life.Reward,Gold,Deep,life.Done==7 && !life.Claimed);
                 Set(tend,life.AutoTend?"Auto tend on":"Auto tend off",life.AutoTend?Mint:Tile,life.AutoTend?Deep:Cream);
             } else {
+                foreach(var control in legacyPersonalityControls)control.SetActive(life.UsesLegacyTemperament);
                 personality.text=HomeLife.Names[(int)life.Nature];
                 bonus.text=HomeLife.Descriptions[(int)life.Nature];
                 styleName.text=(life.Appearance>0?OriginalPonies.Names[life.Appearance]:

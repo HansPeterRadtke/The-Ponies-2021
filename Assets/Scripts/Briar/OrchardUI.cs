@@ -82,6 +82,7 @@ namespace Briar {
                 face.raycastTarget=false;
             } else {
                 UI.PlaceholderHud.Label(image,actor.ponyName);
+                Loc.Literal(image.GetComponentInChildren<Text>(),actor.ponyName);
             }
             if(other) {
                 var pad=new GameObject("Conversation card",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
@@ -92,6 +93,7 @@ namespace Briar {
                 Frame(pad);
                 UI.PlaceholderHud.Label(pad,other.ponyName+"   "+actor.friends.Status(other)+"   "+actor.friends.Score(other));
                 var text=pad.GetComponentInChildren<Text>();
+                Loc.ApplyFormat(text,"{0}   {1}   {2}",other.ponyName,Loc.Term(actor.friends.Status(other)),actor.friends.Score(other));
                 text.color=White;
                 text.raycastTarget=false;
             }

@@ -207,7 +207,7 @@ namespace Briar {
             var file=p.life.Market;
             var s=file[n];
             bool food=Cooking;
-            marketTitle.text=(food?"Kitchen":"Lantern Market")+"   /   "+p.ponyName;
+            Loc.ApplyFormat(marketTitle,"{0}   /   {1}",Loc.Term(food?"Kitchen":"Lantern Market"),p.ponyName);
             for(int i=0;i<3;i++)
                 Set(stalls[i],food?Kitchen.Foods[i]+"   "+file[i].ingredients:Market.Shops[i],i==n?Gold:Tile,i==n?Deep:Cream);
             Set(destination,food?"Visit "+Market.Shops[n]+"   /   N":"Open kitchen   /   U",Mint,Deep);

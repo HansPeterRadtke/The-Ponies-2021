@@ -24,6 +24,7 @@ public sealed class ClassicCatalogView : MonoBehaviour, IPointerEnterHandler, IP
     private readonly Button[] buyButtons = new Button[8];
     private readonly Button[] buildButtons = new Button[12];
     private readonly Button[] settingsButtons = new Button[3];
+    private readonly Button[] languageButtons = new Button[2];
     private Text tooltip;
     private RectTransform tooltipBox;
     private Toggle antiAlias, shadows;
@@ -179,6 +180,18 @@ public sealed class ClassicCatalogView : MonoBehaviour, IPointerEnterHandler, IP
             LayoutToggle(gameplay.Find("DiscordIntegrationToggle"), 4, 41, 153, "Discord activity");
             LayoutFreeWill(gameplay.Find("FreeWillSelectedPony"), 160, 51, "Selected pony free will");
             LayoutFreeWill(gameplay.Find("FreeWillHousehold"), 160, 6, "Household free will");
+            TextAt(gameplay, "Language", 4, 20, 153, 19, 11, TextAnchor.MiddleLeft);
+            string[] codes = { "en", "de" };
+            string[] languages = { "English", "Deutsch" };
+            for (int i = 0; i < codes.Length; i++) {
+                string code = codes[i];
+                var button = NewButton(gameplay, "Language " + code);
+                Place(button.GetComponent<RectTransform>(), 4 + i * 78, 0, 75, 20);
+                CatalogButton(button, Briar.Loc.Language == code);
+                TextAt(button.transform, languages[i], 2, 0, 71, 20, 11, TextAnchor.MiddleCenter);
+                button.onClick.AddListener(() => Briar.Loc.SetLanguage(code));
+                languageButtons[i] = button;
+            }
         }
         audio = Box(options, "Optns_Audio", 220, 0, 355, 98);
         string[] channels = { "F/X", "Music", "Vox" };
@@ -222,7 +235,7 @@ public sealed class ClassicCatalogView : MonoBehaviour, IPointerEnterHandler, IP
         if (!root) return;
         Place((RectTransform)root, x, y, 191, 39);
         var label = root.Find("Label");
-        if (label) { Place((RectTransform)label, 0, 20, 191, 19); label.GetComponent<Text>().text = caption; }
+        if (label) { Place((RectTransform)label, 0, 20, 191, 19); Briar.Loc.Apply(label.GetComponent<Text>(), caption); }
         var row = root.Find("FreeWillOptions");
         if (!row) return;
         Place((RectTransform)row, 0, 0, 191, 19);
@@ -253,7 +266,7 @@ public sealed class ClassicCatalogView : MonoBehaviour, IPointerEnterHandler, IP
             Place(label, 17, 0, width - 18, 18);
             var text = label.GetComponent<Text>();
             FormatText(text, 11);
-            text.text = caption;
+            Briar.Loc.Apply(text, caption);
         }
         var toggle = root.GetComponent<Toggle>();
         if (toggle) toggle.navigation = new Navigation { mode = Navigation.Mode.None };
@@ -300,12 +313,16 @@ public sealed class ClassicCatalogView : MonoBehaviour, IPointerEnterHandler, IP
             if (!b) continue;
             var icon = b.transform.Find("Classic glyph").GetComponent<Image>();
             icon.sprite = Glyph(catalog.SortBuyByRoom ? RoomIcons[i] : BuyNames[i]);
-            b.GetComponent<ClassicCatalogTip>().Caption = catalog.SortBuyByRoom ? RoomTitles[i] : BuyTitles[i];
+            var hint = b.GetComponent<ClassicCatalogTip>();
+            hint.Caption = catalog.SortBuyByRoom ? RoomTitles[i] : BuyTitles[i];
+            hint.Context = catalog.SortBuyByRoom ? "room" : null;
             TintIcon(b, mode == HudPanel.Buy && catalog.catalogBar.gameObject.activeSelf &&
                 (catalog.SortBuyByRoom ? catalog.BuyRoomIndex == i : catalog.CurrentCategory == (ObjectCategory)(i + 1)));
         }
         for (int i = 0; i < buildButtons.Length; i++)
             TintIcon(buildButtons[i], mode == HudPanel.Build && catalog.CurrentCategory == BuildCategories[i]);
+        for (int i = 0; i < languageButtons.Length; i++)
+            if (languageButtons[i]) CatalogButton(languageButtons[i], Briar.Loc.Language == (i == 0 ? "en" : "de"));
         if (antiAlias) antiAlias.SetIsOnWithoutNotify(AntiAliasingEnabled);
         if (shadows) shadows.SetIsOnWithoutNotify(ShadowsEnabled);
         for (int i = 0; i < volumes.Length; i++)
@@ -330,17 +347,20 @@ public sealed class ClassicCatalogView : MonoBehaviour, IPointerEnterHandler, IP
         r.localScale = Vector3.one;
     }
     private static Text TextAt(Transform parent, string caption, float x, float y, float width, float height, int size, TextAnchor alignment) {
-        var text = Box(parent, "Label", x, y, width, height).gameObject.AddComponent<Text>();
+        var text = Box(parent, "Label", x, y, width, height).gameObject.AddComponent<Briar.LocalizedText>();
         FormatText(text, size);
         text.alignment = alignment;
-        text.text = caption;
+        Briar.Loc.Apply(text, caption);
         return text;
     }
     internal static void FormatText(Text text, int size) {
         text.font = Face;
         text.fontStyle = FontStyle.Normal;
         text.fontSize = size;
-        text.resizeTextForBestFit = false;
+        text.resizeTextForBestFit = true;
+        text.resizeTextMinSize = Math.Min(8, size);
+        text.resizeTextMaxSize = size;
+        Briar.Loc.Watch(text);
         text.color = Ivory;
         text.raycastTarget = false;
         text.supportRichText = false;
@@ -410,14 +430,15 @@ public sealed class ClassicCatalogView : MonoBehaviour, IPointerEnterHandler, IP
         if (!tip) tip = control.gameObject.AddComponent<ClassicCatalogTip>();
         tip.Caption = caption;
     }
-    internal static void ShowTip(string caption, Vector2 screen) {
+    internal static void ShowTip(string caption, Vector2 screen, string context = null) {
         if (!current || !current.tooltipBox || string.IsNullOrEmpty(caption)) return;
         var box = current.tooltipBox;
-        float width = Mathf.Clamp(caption.Length * 6.4f + 12, 75, 355);
+        Briar.Loc.ApplyFormat(current.tooltip, "{0}", Briar.Loc.Term(caption, context));
+        float width = Mathf.Clamp(current.tooltip.text.Length * 6.4f + 12, 75, 355);
         RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)current.transform, screen, null, out var point);
         Place(box, Mathf.Clamp(point.x + 7, 0, 580 - width), Mathf.Max(102, point.y + 20), width, 23);
         Place(current.tooltip.rectTransform, 5, 1, width - 10, 21);
-        current.tooltip.text = caption;
+
         box.SetAsLastSibling();
         box.gameObject.SetActive(true);
     }
@@ -528,8 +549,8 @@ public sealed class ClassicCatalogView : MonoBehaviour, IPointerEnterHandler, IP
 }
 
 internal sealed class ClassicCatalogTip : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler {
-    internal string Caption;
-    public void OnPointerEnter(PointerEventData data) { ClassicCatalogView.ShowTip(Caption, data.position); }
+    internal string Caption, Context;
+    public void OnPointerEnter(PointerEventData data) { ClassicCatalogView.ShowTip(Caption, data.position, Context); }
     public void OnPointerExit(PointerEventData data) { ClassicCatalogView.HideTip(); }
     private void OnDisable() { ClassicCatalogView.HideTip(); }
 }
