@@ -1663,13 +1663,16 @@ namespace ThePonies.Tests {
             Button Find(string id) => GameObject.Find(id).GetComponent<Button>();
             Find("Address 101").onClick.Invoke();
             var nameBox=GameObject.Find("Pony name").GetComponent<InputField>();
-            nameBox.text="Flint";
+            Find("Choose resident 1").onClick.Invoke();
+            string secondName=nameBox.text;
+            Find("Choose resident 0").onClick.Invoke();
+            nameBox.text=secondName;
             Assert.IsFalse(Find("Move in").IsInteractable());
             nameBox.text="Bluebell";
             Find("Next Kind").onClick.Invoke();
             Find("Next Accessory").onClick.Invoke();
             Find("Choose resident 1").onClick.Invoke();
-            Assert.AreEqual("Flint",nameBox.text);
+            Assert.AreEqual(secondName,nameBox.text);
             Find("Choose resident 0").onClick.Invoke();
             Assert.AreEqual("Bluebell",nameBox.text);
             Assert.IsTrue(Find("Move in").IsInteractable());

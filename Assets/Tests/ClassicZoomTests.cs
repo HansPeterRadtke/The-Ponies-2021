@@ -28,6 +28,11 @@ namespace ThePonies.Tests {
             var buttons=HUDController.Instance.GetComponentsInChildren<Button>();
             var closer=buttons.Single(b=>b.name=="Zoom in");
             var farther=buttons.Single(b=>b.name=="Zoom out");
+            var closerIdle=closer.image.sprite;
+            var fartherIdle=farther.image.sprite;
+            Assert.IsNotNull(closerIdle);Assert.IsNotNull(fartherIdle);
+            Assert.IsTrue(closer.image.enabled && closer.image.gameObject.activeInHierarchy);
+            Assert.IsTrue(farther.image.enabled && farther.image.gameObject.activeInHierarchy);
             try {
                 Assert.IsTrue(closer.IsInteractable());
                 Assert.IsTrue(farther.IsInteractable());
@@ -38,9 +43,9 @@ namespace ThePonies.Tests {
                 Assert.IsFalse(rig.CanZoomIn);
                 Assert.IsFalse(closer.IsInteractable());
                 Assert.IsTrue(farther.IsInteractable());
-                Color dim=closer.transform.Find("Symbol").GetComponent<Image>().color;
-                Assert.AreEqual(dim.r,dim.g,.001f);
-                Assert.AreEqual(dim.g,dim.b,.001f);
+                Assert.AreNotSame(closerIdle,closer.image.sprite,"The zoom endpoint must change the visible state sprite.");
+                Assert.AreSame(Resources.Load<Sprite>("ClassicHud/button_zoomin_disabled"),closer.image.sprite);
+                Assert.AreSame(fartherIdle,farther.image.sprite);
                 rig.Zoom(1);
                 Assert.AreEqual(near,view.orthographicSize);
 
@@ -53,6 +58,9 @@ namespace ThePonies.Tests {
                 Assert.IsFalse(rig.CanZoomOut);
                 Assert.IsFalse(farther.IsInteractable());
                 Assert.IsTrue(closer.IsInteractable());
+                Assert.AreNotSame(fartherIdle,farther.image.sprite);
+                Assert.AreSame(Resources.Load<Sprite>("ClassicHud/button_zoomout_disabled"),farther.image.sprite);
+                Assert.AreSame(closerIdle,closer.image.sprite,"Leaving an endpoint must restore its available bitmap.");
                 rig.Zoom(-1);
                 Assert.AreEqual(far,view.orthographicSize);
 
@@ -62,6 +70,8 @@ namespace ThePonies.Tests {
                 yield return null;
                 Assert.IsTrue(closer.IsInteractable());
                 Assert.IsTrue(farther.IsInteractable());
+                Assert.AreSame(closerIdle,closer.image.sprite);
+                Assert.AreSame(fartherIdle,farther.image.sprite);
                 closer.onClick.Invoke();
                 Assert.AreEqual(near,view.orthographicSize,.0001f);
 

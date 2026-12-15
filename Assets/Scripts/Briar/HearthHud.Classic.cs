@@ -14,15 +14,18 @@ namespace Briar {
     public sealed partial class HearthHud {
         // Retail The Sims (2000): 800 logical pixels of controls, with extra
         // desktop width continuing the rail instead of stretching its controls.
-        private static readonly Color32 ClassicNavy=new Color32(0,0,80,255),
-            ClassicMetal=new Color32(101,105,154,255), ClassicEdge=new Color32(180,198,231,255),
+        private static readonly Color32 ClassicNavy=new Color32(0,0,128,255),
+            ClassicMetal=new Color32(110,104,166,255), ClassicEdge=new Color32(180,198,231,255),
             ClassicAqua=new Color32(0,235,239,255), ClassicGreen=new Color32(0,205,55,255),
             ClassicWhite=new Color32(230,235,252,255), ClassicRed=new Color32(225,25,32,255);
         private static readonly Dictionary<int,Sprite> classicGlyphs=new Dictionary<int,Sprite>();
+        private static readonly Dictionary<string,Sprite> classicArtwork=new Dictionary<string,Sprite>();
         private static Sprite classicDisc,classicWing,classicSelector,classicInset;
         private static Font classicFont;
         private RectTransform classicLive,classicTip,needInfo,careBook,classicCamera,classicCaptureFrame;
         private Text cameraDimensions;
+        private readonly RawImage[] needExamples=new RawImage[2];
+        private readonly Text[] needExampleNames=new Text[2];
         private readonly Button[] cameraSizes=new Button[3],cameraQualities=new Button[3];
         private readonly Image[] classicSpeedIcons=new Image[4];
         private readonly List<RaycastResult> cameraHits=new List<RaycastResult>();
@@ -229,16 +232,60 @@ namespace Briar {
             cached=Sprite.Create(texture,new Rect(0,0,w,h),new Vector2(.5f,.5f),100);
             classicGlyphs[key]=cached;return cached;
         }
+        private static Sprite ClassicArt(string name) {
+            if(classicArtwork.TryGetValue(name,out var sprite))return sprite;
+            sprite=Resources.Load<Sprite>("ClassicHud/"+name);classicArtwork[name]=sprite;return sprite;
+        }
+        private static Sprite ClassicSurface(string name,int width,int height,Func<int,int,Color> paint) {
+            if(classicArtwork.TryGetValue(name,out var cached))return cached;
+            var pixels=new Color32[width*height];
+            for(int y=0;y<height;y++)for(int x=0;x<width;x++)pixels[(height-1-y)*width+x]=paint(x,y);
+            var texture=new Texture2D(width,height,TextureFormat.RGBA32,false) {
+                name=name,filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp
+            };
+            texture.SetPixels32(pixels);texture.Apply(false,true);
+            var sprite=Sprite.Create(texture,new Rect(0,0,width,height),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect);
+            sprite.name=name;classicArtwork[name]=sprite;return sprite;
+        }
+        private void ClassicShellInset(string name,float x,float y,float width,float height,Sprite sprite) {
+            var inset=Box(strip,name,x,y,width,height).gameObject.AddComponent<Image>();
+            inset.sprite=sprite;inset.raycastTarget=false;
+        }
+        private static bool InClassicSelector(float x,float y) {
+            float vertical=(y-49)/47f;
+            bool left=x<=44 && Mathf.Pow((x-32)/32f,2)+vertical*vertical<=1;
+            bool bridge=x>=32 && x<=74 && y>=33 && y<=65;
+            bool right=x>=67 && ((x<=126 && y>=2 && y<=96) ||
+                Mathf.Pow((x-126)/47f,2)+vertical*vertical<=1);
+            return left || bridge || right;
+        }
+        private static bool ApplyClassicArt(Button button,string key) {
+            var normal=ClassicArt(key+"_norm")??ClassicArt(key);
+            if(!normal)return false;
+            var art=button.gameObject.AddComponent<ClassicArtButton>();
+            art.Initialize(button,normal,ClassicArt(key+"_hover"),ClassicArt(key+"_press")??ClassicArt(key+"_pressed"),ClassicArt(key+"_disabled"));
+            return true;
+        }
+        private static void SelectClassicArt(Image icon,bool selected,Color plain) {
+            var art=icon.GetComponentInParent<ClassicArtButton>();
+            if(art)art.Select(selected);
+            else icon.color=plain;
+        }
+
         private Button Round(Transform parent,string id,int glyph,float x,float y,float size,Action action,string hint,out Image icon) {
             var b=CB(parent,id,null,x,y,size,size,action,hint);b.image.sprite=ClassicDisc;b.image.type=Image.Type.Simple;
             icon=Box(b.transform,"Symbol",size*.20f,size*.18f,size*.60f,size*.60f).gameObject.AddComponent<Image>();
             icon.sprite=ClassicGlyph(glyph);icon.color=ClassicWhite;icon.raycastTarget=false;
+            string[] art={"mode_live","mode_buy","mode_build","mode_camera","mode_options","button_zoomin","button_zoomout","rot_cc","rot_c"};
+            if(glyph>=0 && glyph<art.Length && ApplyClassicArt(b,art[glyph])) {icon.gameObject.SetActive(false);icon=b.image;}
             return b;
         }
         private Button TinyIcon(string id,int glyph,float x,float y,float w,float h,Action action,string hint) {
             var b=CB(strip,id,null,x,y,w,h,action,hint);b.image.sprite=null;b.image.color=Color.clear;
             var im=Box(b.transform,"Symbol",0,0,w,h).gameObject.AddComponent<Image>();
             im.sprite=ClassicGlyph(glyph);im.color=ClassicEdge;im.raycastTarget=false;
+            string[] art={"floorup","floordwn","view_roof","view_wallup","view_cutaway","view_down"};
+            if(glyph>=9 && glyph<=14 && ApplyClassicArt(b,art[glyph-9]))im.gameObject.SetActive(false);
             return b;
         }
 
@@ -263,6 +310,25 @@ namespace Briar {
                 t.Apply(false,true);classicWing=Sprite.Create(t,new Rect(0,0,w,h),new Vector2(.5f,.5f),100);
             }
             var wing=Box(strip,"Original control arc",0,-80,220,178).gameObject.AddComponent<Image>();wing.sprite=classicWing;wing.raycastTarget=false;
+            // Original retail chrome has shaded inset wells. The older Pony bitmap
+            // preserves their arrangement but replaces that material with flat teal.
+            var diamond=ClassicSurface("Retail zoom well",77,78,(x,y)=>{
+                float d=Mathf.Abs((x-38)/38f)+Mathf.Abs((y-38.5f)/38.5f);
+                if(d>1)return Color.clear;
+                if(d>.91f)return new Color32(8,29,81,255);
+                if(d>.86f)return Color.Lerp(new Color32(132,183,216,255),new Color32(17,48,100,255),y/77f);
+                return Color.Lerp(new Color32(30,99,157,255),new Color32(14,48,112,255),y/77f);
+            });
+            ClassicShellInset("Zoom diamond",0,20,77,78,diamond);
+            var well=ClassicSurface("Retail clock and funds well",128,24,(x,y)=>{
+                float cx=Mathf.Clamp(x,11.5f,115.5f),cy=11.5f;
+                float distance=Mathf.Sqrt((x-cx)*(x-cx)+(y-cy)*(y-cy));
+                if(distance>11.5f)return Color.clear;
+                if(distance>10.2f)return y<12?new Color32(88,97,159,255):new Color32(10,25,76,255);
+                return new Color32(0,0,49,255);
+            });
+            ClassicShellInset("Clock well",80,30,108,20,well);
+            ClassicShellInset("Funds well",59,74,134,24,well);
             string[] names={"Go live","Go buy","Go build","Photo mode","Go options"};
             string[] hints={"Live Mode - F1","Buy Mode - F2","Build Mode - F3","Camera Mode - F4","Options Mode - F5"};
             float[] mx={5,66,116,176,191},my={-80,-63,-41,8,38},ms={57,50,43,30,25};
@@ -280,7 +346,7 @@ namespace Briar {
             walls=TinyIcon("Cutaway",13,77,9,22,18,()=>SetClassicWalls(WallVisibility.Partially),"Walls cutaway");
             var down=TinyIcon("Walls down",14,102,17,22,17,()=>SetClassicWalls(WallVisibility.Low),"Walls down - End");
             Button[] views={upper,lower,roof,full,walls,down};
-            for(int i=0;i<views.Length;i++)classicViewIcons[i]=views[i].transform.Find("Symbol").GetComponent<Image>();
+            for(int i=0;i<views.Length;i++)classicViewIcons[i]=views[i].GetComponent<ClassicArtButton>()?views[i].image:views[i].transform.Find("Symbol").GetComponent<Image>();
             classicZoom[0]=Round(strip,"Zoom in",5,25,24,27,()=>hud.Zoom(1),"Zoom in - +",out classicZoomIcons[0]);
             classicZoom[1]=Round(strip,"Zoom out",6,25,70,27,()=>hud.Zoom(-1),"Zoom out - -",out classicZoomIcons[1]);
             Round(strip,"Rotate left",7,2,47,27,()=>hud.Rotate(false),"Rotate left - ,",out _);
@@ -300,7 +366,15 @@ namespace Briar {
             cash=CT(money.transform,"",0,0,83,22,12,ClassicGreen,TextAnchor.MiddleRight);
             ClassicModeContent=Box(strip,"Mode content",220,0,580,98);
             classicLive=Box(strip,"Character subpanels",220,0,580,98);
-            var gallery=Box(classicLive,"Family gallery",0,0,194,98).gameObject.AddComponent<Image>();gallery.sprite=ClassicFrame;gallery.type=Image.Type.Sliced;gallery.raycastTarget=false;
+            var gallery=Box(classicLive,"Family gallery",0,0,232,98).gameObject.AddComponent<Image>();
+            gallery.sprite=ClassicSurface("Retail family plate",232,98,(x,y)=>{
+                float curve=200+32*(1-Mathf.Sqrt(Mathf.Clamp01(1-Mathf.Pow((y-49)/49f,2))));
+                if(x>curve || (x<7 && (y<7 || y>90) && Mathf.Pow(x-7,2)+Mathf.Pow(y<7?y-7:y-90,2)>49))return Color.clear;
+                var c=Color.Lerp(new Color32(142,134,176,255),new Color32(45,38,120,255),x/200f);
+                if(x==0)c=Color.Lerp(c,ClassicEdge,.3f);
+                return c;
+            });
+            gallery.type=Image.Type.Simple;gallery.raycastTarget=false;
             for(int i=0;i<faces.Length;i++) {
                 int n=i;float x=6+46*(i%4),y=4+46*(i/4);
                 faces[i]=CB(classicLive,"Resident "+i,null,x,y,44,43,()=>{
@@ -308,6 +382,7 @@ namespace Briar {
                     if(Input.GetKey(KeyCode.LeftControl)||Input.GetKey(KeyCode.RightControl))Show(0);
                     else if(members[n]==Actor)Center();else HouseholdController.Instance.SetSelectedPony(members[n]);
                 });
+                ApplyClassicArt(faces[i],"ponyselect");
                 heads[i]=Picture(faces[i].transform,3,1,38);
                 var pointer=faces[i].gameObject.AddComponent<ClassicPortraitAction>();pointer.owner=this;pointer.index=i;
             }
@@ -331,24 +406,22 @@ namespace Briar {
 
         private void CreateClassicTabs() {
             var cluster=Box(classicLive,"Character information selectors",200,0,174,98).gameObject.AddComponent<Image>();
-            if(!classicSelector) {
-                const int texWidth=174,texHeight=98;var tex=new Texture2D(texWidth,texHeight,TextureFormat.RGBA32,false);
-                for(int py=0;py<texHeight;py++)for(int px=0;px<texWidth;px++) {
-                    float left=19*(1-Mathf.Sqrt(Mathf.Clamp01(1-Mathf.Pow((py-48.5f)/49,2))));
-                    float right=126+48*Mathf.Sqrt(Mathf.Clamp01(1-Mathf.Pow((py-48.5f)/49,2)));
-                    float edge=Mathf.Min(px-left,right-px);
-                    Color c=edge<2?ClassicEdge:edge<5?ClassicMetal:ClassicNavy;c.a=Mathf.Clamp01(edge);tex.SetPixel(px,py,c);
-                }
-                tex.Apply(false,true);classicSelector=Sprite.Create(tex,new Rect(0,0,texWidth,texHeight),new Vector2(.5f,.5f),100);
-            }
+            if(!classicSelector)classicSelector=ClassicSurface("Retail information selector",174,98,(x,y)=>{
+                if(!InClassicSelector(x,y))return Color.clear;
+                if(!InClassicSelector(x-1,y) || !InClassicSelector(x,y-1))return new Color32(174,167,213,255);
+                if(!InClassicSelector(x+1,y) || !InClassicSelector(x,y+1))return new Color32(48,42,108,255);
+                return Color.Lerp(new Color32(126,120,181,255),new Color32(80,73,137,255),.25f*x/173+.75f*y/97);
+            });
             cluster.sprite=classicSelector;cluster.raycastTarget=false;
             string[] captions={"Mood","Personality","Relationships","Job","House"};
             float[] x={203,236,266,266,266},y={30,34,3,35,67},w={30,27,29,29,29},h={42,30,29,29,29};
             int[] glyph={16,17,19,20,21};
+            string[] artwork={"btn_needs","btn_info","btn_rel","btn_job","btn_lot"};
             for(int i=0;i<5;i++) {
                 int n=i;classicTabs[i]=CB(classicLive,"Character "+captions[i],null,x[i],y[i],w[i],h[i],()=>OpenClassicTab(n),captions[i]);
                 classicTabIcons[i]=Box(classicTabs[i].transform,"Symbol",3,2,w[i]-6,h[i]-4).gameObject.AddComponent<Image>();
                 classicTabIcons[i].sprite=ClassicGlyph(glyph[i]);classicTabIcons[i].raycastTarget=false;
+                if(ApplyClassicArt(classicTabs[i],artwork[i])) {classicTabIcons[i].gameObject.SetActive(false);classicTabIcons[i]=classicTabs[i].image;}
                 classicPages[i]=Box(classicLive,captions[i]+" panel",380,0,198,98);
                 classicPages[i].gameObject.SetActive(i==0);
             }
@@ -407,15 +480,48 @@ namespace Briar {
             relationshipInfo.gameObject.SetActive(true);relationshipInfo.SetAsLastSibling();
         }
         private void CreateClassicNeedInfo() {
-            needInfo=Box(canvas,"Need information",0,0,300,184);needInfo.anchorMin=needInfo.anchorMax=needInfo.pivot=new Vector2(.5f,.5f);
+            // The retail need help is a wide illustrated panel directly above the
+            // control rail. Its examples explain a need without queueing an order.
+            needInfo=Box(strip,"Need information",220,-130,580,128);
             var paper=needInfo.gameObject.AddComponent<Image>();paper.sprite=ClassicFrame;paper.type=Image.Type.Sliced;paper.raycastTarget=true;
-            needTitle=CT(needInfo,"",15,9,270,27,18);
-            needText=CT(needInfo,"",16,42,268,98,13);
-            CB(needInfo,"Close need information","OK",112,148,76,25,()=>needInfo.gameObject.SetActive(false));
+            needInfo.gameObject.AddComponent<ClassicHudPointer>();
+            needTitle=CT(needInfo,"",122,8,326,25,18);
+            needText=CT(needInfo,"",122,37,326,80,12);
+            for(int i=0;i<needExamples.Length;i++) {
+                int x=i==0?8:464;
+                needExamples[i]=Picture(needInfo,x+7,8,92);
+                needExamples[i].name="Need example "+i;
+                needExampleNames[i]=CT(needInfo,"",x,101,108,19,10,null,TextAnchor.MiddleCenter);
+            }
+            CB(needInfo,"Close need information","X",553,3,23,22,()=>needInfo.gameObject.SetActive(false),"Close need information");
             needInfo.gameObject.SetActive(false);
         }
         private void ShowNeedInfo(int need) {
-            CloseClassicInfo();needTitle.text=Care.Names[need];needText.text=NeedAdvice[need];needInfo.gameObject.SetActive(true);needInfo.SetAsLastSibling();
+            CloseClassicInfo();CloseBook();CloseMarket(true);desk.Close();
+            needTitle.text=Care.Names[need];needText.text=NeedAdvice[need];
+            CottageKit.Item[,] examples={
+                {CottageKit.Item.Fridge,CottageKit.Item.Range},{CottageKit.Item.Bed,CottageKit.Item.CanopyBed},
+                {CottageKit.Item.Chair,CottageKit.Item.Loveseat},{CottageKit.Item.Books,CottageKit.Item.Stereo},
+                {CottageKit.Item.Bath,CottageKit.Item.Shower},{CottageKit.Item.Chair,CottageKit.Item.Loveseat},
+                {CottageKit.Item.Toilet,CottageKit.Item.Toilet},{CottageKit.Item.Pot,CottageKit.Item.Lamp}
+            };
+            bool preview=SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null && GameObject.FindGameObjectWithTag("PreviewGenerator");
+            var peers=need==5?PropertyController.Property.ponies.Values.Where(p=>p && p!=Actor).Take(1).ToArray():null;
+            for(int i=0;i<needExamples.Length;i++) {
+                var picture=needExamples[i];picture.texture=null;
+                if(need==5) {
+                    var pony=i==0?Actor:peers.FirstOrDefault();
+                    if(pony)Portrait(picture,pony);
+                    needExampleNames[i].text=pony?pony.ponyName:"Conversation";
+                } else {
+                    var item=FurniturePresets.Instance.GetFurniturePreset(CottageKit.Key(examples[need,i]));
+                    needExampleNames[i].text=item?.name??"";
+                    if(preview && item!=null)picture.texture=item.GetPreviewTextures()?.FirstOrDefault();
+                }
+                picture.enabled=picture.texture;
+                if(need==6 && i==1) {picture.enabled=false;needExampleNames[i].text="";}
+            }
+            needInfo.gameObject.SetActive(true);needInfo.SetAsLastSibling();
         }
 
         private static string SignedPoints(int score) => score.ToString("+0;-0;0",System.Globalization.CultureInfo.InvariantCulture);
@@ -598,20 +704,19 @@ namespace Briar {
             var wallMode=WallVisibilityController.Instance.wallVisibility;
             var camera=CameraController.Instance;
             classicZoom[0].interactable=camera.CanZoomIn;classicZoom[1].interactable=camera.CanZoomOut;
-            for(int i=0;i<2;i++)classicZoomIcons[i].color=classicZoom[i].interactable?ClassicWhite:new Color32(90,90,90,255);
-            classicViewIcons[0].color=new Color32(90,90,90,255);
-            classicViewIcons[1].color=ClassicAqua;
-            classicViewIcons[2].color=roofs?ClassicAqua:ClassicEdge;
-            classicViewIcons[3].color=!roofs && wallMode==WallVisibility.Full?ClassicAqua:ClassicEdge;
-            classicViewIcons[4].color=!roofs && wallMode==WallVisibility.Partially?ClassicAqua:ClassicEdge;
-            classicViewIcons[5].color=!roofs && wallMode==WallVisibility.Low?ClassicAqua:ClassicEdge;
-            pausedLabel.gameObject.SetActive(mode==HudPanel.Live && Actor && paused && !Photo);
+            for(int i=0;i<2;i++)SelectClassicArt(classicZoomIcons[i],false,classicZoom[i].interactable?ClassicWhite:new Color32(90,90,90,255));
+            SelectClassicArt(classicViewIcons[0],false,new Color32(90,90,90,255));
+            SelectClassicArt(classicViewIcons[1],true,ClassicAqua);
+            bool[] selectedView={roofs,!roofs && wallMode==WallVisibility.Full,!roofs && wallMode==WallVisibility.Partially,!roofs && wallMode==WallVisibility.Low};
+            for(int i=0;i<selectedView.Length;i++)SelectClassicArt(classicViewIcons[i+2],selectedView[i],selectedView[i]?ClassicAqua:ClassicEdge);
+            pausedLabel.gameObject.SetActive(Actor && !Photo && (mode==HudPanel.Live && paused ||
+                mode==HudPanel.Options && time.GetCurrentSpeed().GetIndex()==0));
             HudPanel[] modeValues={HudPanel.Live,HudPanel.Buy,HudPanel.Build,HudPanel.Camera,HudPanel.Options};
-            for(int i=0;i<5;i++)classicModeIcons[i].color=mode==modeValues[i]?ClassicAqua:ClassicWhite;
+            for(int i=0;i<5;i++)SelectClassicArt(classicModeIcons[i],mode==modeValues[i],mode==modeValues[i]?ClassicAqua:ClassicWhite);
             classicModes[0].interactable=Actor && !ModeController.Instance.liveModeButton.Locked;
             cash.text=MoneyController.Instance.UseFunds?"§"+MoneyController.Instance.Funds.ToString("N0",System.Globalization.CultureInfo.InvariantCulture):"";
             if(!Actor) {clock.text="";return;}
-            for(int i=0;i<5;i++)classicTabIcons[i].color=i==classicPage?ClassicAqua:ClassicWhite;
+            for(int i=0;i<5;i++)SelectClassicArt(classicTabIcons[i],i==classicPage,i==classicPage?ClassicAqua:ClassicWhite);
             var a=Actor;var others=PropertyController.Property.ponies.Values.Where(p=>p&&p!=a).ToArray();
             int friends=others.Count(p=>a.friends.Score(p)>=20);familyFriends.text=friends.ToString();
             float[] scores={(float)a.needs.GetMood(),others.Length==0?0:(float)others.Average(p=>Mathf.Max(0,a.friends.Score(p)))/100f,a.skills.Total/60f,a.needs.Room};
@@ -637,7 +742,7 @@ namespace Briar {
             UpdateNeedTrends(a,paused);
             for(int i=0;i<6;i++)for(int k=0;k<10;k++)classicSkills[i,k].color=k<a.skills.Level((Skill)i)?ClassicAqua:new Color32(37,37,101,255);
             houseText.text=PropertyController.Property.propertyName+"\n"+sky.Forecast;
-            for(int i=0;i<faces.Length;i++)if(members[i])faces[i].image.color=members[i]==a?ClassicAqua:Color.white;
+            for(int i=0;i<faces.Length;i++)if(members[i])SelectClassicArt(faces[i].image,members[i]==a,members[i]==a?ClassicAqua:Color.white);
             int speed=time.GetCurrentSpeed().GetIndex();
             bool blink=(Mathf.FloorToInt(Time.unscaledTime*2f)&1)==0;
             for(int i=0;i<speeds.Length;i++)classicSpeedIcons[i].color=i==speed?(i==0?(blink?ClassicRed:ClassicEdge):ClassicGreen):ClassicEdge;
@@ -652,7 +757,6 @@ namespace Briar {
             var border=basePanel.Find("Top rim") as RectTransform;if(border)border.sizeDelta=new Vector2(canvas.rect.width,ClassicScale);
             classicLive.gameObject.SetActive(ClassicLiveVisible);
             journal.localScale=Vector3.one*Mathf.Clamp((canvas.rect.height-97-basePanel.sizeDelta.y)/675,.48f,1);
-            if(needInfo)needInfo.localScale=Vector3.one*Mathf.Max(.8f,ClassicScale);
             if(relationshipInfo)relationshipInfo.localScale=Vector3.one*Mathf.Max(.8f,ClassicScale);
             if(pausedLabel) {
                 pausedLabel.rectTransform.localScale=Vector3.one*ClassicScale;
@@ -660,6 +764,30 @@ namespace Briar {
             }
             RefreshClassic();
         }
+    }
+
+    internal sealed class ClassicArtButton : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IPointerDownHandler,IPointerUpHandler {
+        private Button button;
+        private Sprite normal,hover,pressed,disabled;
+        private bool selected,inside,down;
+        internal void Initialize(Button target,Sprite idle,Sprite over,Sprite active,Sprite unavailable) {
+            button=target;normal=idle;hover=over;pressed=active;disabled=unavailable;
+            button.transition=Selectable.Transition.None;button.image.type=Image.Type.Simple;
+            Refresh();
+        }
+        internal void Select(bool active) {selected=active;Refresh();}
+        private void Refresh() {
+            if(!button)return;
+            bool enabled=button.IsInteractable();
+            button.image.sprite=!enabled?(disabled?disabled:normal):(down||selected)?(pressed?pressed:normal):inside&&hover?hover:normal;
+            button.image.color=enabled||disabled?Color.white:new Color(.4f,.4f,.55f);
+        }
+        private void LateUpdate() {Refresh();}
+        private void OnDisable() {inside=down=false;}
+        public void OnPointerEnter(PointerEventData e) {inside=true;Refresh();}
+        public void OnPointerExit(PointerEventData e) {inside=down=false;Refresh();}
+        public void OnPointerDown(PointerEventData e) {if(e.button==PointerEventData.InputButton.Left)down=true;Refresh();}
+        public void OnPointerUp(PointerEventData e) {down=false;Refresh();}
     }
 
     internal sealed class ClassicHudPointer : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler {

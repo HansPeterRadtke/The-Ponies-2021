@@ -7,6 +7,8 @@ namespace Briar {
     // All four feet use distance travelled, so walking remains synchronized at every game speed.
     public sealed class MeadowPony : MonoBehaviour {
         private Pony pony;
+        private PonyRace rigRace;
+        private int appearance;
         private Transform root, body, head, tail, eyes, blink, words;
         private readonly Transform[] ears = new Transform[2], hooves = new Transform[4];
         private float sleep, soak, chat, expression;
@@ -80,12 +82,14 @@ namespace Briar {
             return V((.36f+lift)*Mathf.Sin(angle)*ring,height,(.346f+lift)*Mathf.Cos(angle)*ring);
         }
 
-        private static void DrawEye(Carve b,int side,bool sunny,bool magic) {
+        private static void DrawEye(Carve b,int side,bool sunny,bool magic,int look=0) {
             const int ink=0x1181328;
             const int paper=0x1fffefe;
             int edge=sunny?0x1115d68:magic?0x150296d:0x1284479;
             int mid=sunny?0x11ac7b2:magic?0x1b862ca:0x146a9de;
             int baseTint=sunny?0x18cf0be:magic?0x1f6b6ff:0x19eeafe;
+            var iris=OriginalPonies.Iris(look);
+            if(iris!=null) {edge=iris[0];mid=iris[1];baseTint=iris[2];}
             void Oval(int tint,float x,float y,float w,float h,float lift) {
                 b.Patch(tint,(u,v)=>Cheek(side,x+u*w*side+v*.013f,y+v*h,lift));
             }
@@ -105,10 +109,13 @@ namespace Briar {
             }
         }
 
-        private void Build(Transform model, PonyRace race) {
+        private void Build(Transform model, PonyRace race,int look=0) {
+            rigRace=race;
+            appearance=OriginalPonies.Compatible(look,race)?look:0;
             bool sunny = race == PonyRace.Pegasus;
             string id = sunny ? "Sorrel" : "Dapple";
             if (race == PonyRace.Unicorn) id = "Frost";
+            if(appearance!=0) id+=" "+OriginalPonies.Names[appearance];
             warm=sunny;
             var tags=Outfits.Tags;
             int coat=tags[0],shade=tags[1],hair=tags[2],lockColor=tags[3];
@@ -122,6 +129,7 @@ namespace Briar {
                     new Vector4(.714f,.24f,.253f,.292f),new Vector4(.729f,.39f,.189f,.222f),
                     new Vector4(.773f,.465f,0,0));
                 b.Post(coat,V(0,.691f,.228f),V(0,1.237f,.401f),.227f,.165f,20);
+                if(appearance==0) {
                 b.Oval(hair,V(0,1.01f,.071f),V(.149f,.328f,.143f),26);
                 b.Oval(lockColor,V(.044f,.95f,.054f),V(.135f,.265f,.14f),34);
                 b.Oval(scarf,V(0,.958f,.32f),V(.228f,.063f,.229f),24);
@@ -136,14 +144,16 @@ namespace Briar {
                     }
                 }
                 b.Oval(0xffeda2,V(-.014f,.878f,.589f),V(.019f,.019f,.009f),sides:8);
+                } else OriginalPonies.NeckMane(b,appearance);
                 for (int sign=-1;sign<=1;sign+=2) {
                     if (sunny) {
                         for (int j=0;j<3;j++) {
-                            var axis=V(sign*(.324f+j*.008f),.71f+j*.065f,-.035f-.052f*j);
-                            b.Oval(coat,axis,V(.056f,.062f,.174f+.039f*j),9+j*3,sign*4,0,20);
+                            var axis=V(sign*(.324f+j*.008f),.71f+j*.065f,
+                                appearance==0?-.035f-.052f*j:.13f-.035f*j);
+                            b.Oval(coat,axis,V(.056f,.062f,appearance==0?.174f+.039f*j:.134f+.022f*j),9+j*3,sign*4,0,20);
                         }
                         b.Oval(coat,V(sign*.354f,.786f,.116f),V(.068f,.107f,.14f),12,sign*10,0,18);
-                    } else {
+                    } else if(appearance==0) {
                         // A painted four-leaf sprig curves around the rump.
                         Vector3 Flank(float dy,float dz,float lift) {
                             float y=.762f+dy, z=-.299f+dz;
@@ -163,6 +173,7 @@ namespace Briar {
                         }
                         b.Patch(0x1fbc474,(u,v)=>Flank(u*.023f*sign,v*.023f,.011f),16,2);
                     }
+                    if(appearance!=0) OriginalPonies.Mark(b,appearance,sign);
                 }
             });
             head = Part(body,id+" head",V(0,1.244f,.42f),b => {
@@ -182,8 +193,11 @@ namespace Briar {
                         V(.123f*s,-.209f,.415f),V(.151f*s,-.194f,.393f),V(.168f*s,-.174f,.369f)
                     };
                     for(int j=1;j<curve.Length;j++) b.Post(0x1553048,curve[j-1],curve[j],.0075f,.0075f,8);
-                    b.Oval(hair,V(s*.298f,.113f,-.129f),V(.078f,.192f,.141f),-20,0,-s*9,20);
+                    if(appearance==0) b.Oval(hair,V(s*.298f,.113f,-.129f),V(.078f,.192f,.141f),-20,0,-s*9,20);
+                    if(appearance==OriginalPonies.Applejack)
+                        for(int j=0;j<3;j++) b.Patch(0x1fff7d1,(u,v)=>Cheek(s,.12f+j*.018f+u*.012f*s,-.094f+(j==1?.024f:0)+v*.008f,.009f),14,2);
                 }
+                if(appearance==0) {
                 b.Oval(hair,V(0,.248f,-.077f),V(.338f,.155f,.328f),-7,0,0,24);
                 if(sunny) {
                     b.Sweep(hair,V(.257f,.245f,-.108f),V(.286f,.445f,.184f),V(-.113f,.232f,.421f),
@@ -196,6 +210,7 @@ namespace Briar {
                     b.Sweep(hair,V(-.207f,.259f,.152f),V(-.12f,.384f,.34f),
                         V(.102f,.168f,.351f),V(.141f,.205f,.26f),Vector3.up,.107f,.101f,17);
                 }
+                } else OriginalPonies.HeadMane(b,appearance);
                 if (race==PonyRace.Unicorn) {
                     b.Post(coat,V(0,.239f,.219f),V(0,.563f,.345f),.085f,.024f,16);
                     b.Oval(coat,V(0,.563f,.345f),V(.024f,.024f,.024f));
@@ -207,7 +222,7 @@ namespace Briar {
             });
             head.localScale=V(1.02f,1.02f,1);
             eyes=Part(head,id+" eyes",Vector3.zero,b=>{
-                for(int s=-1;s<=1;s+=2) DrawEye(b,s,sunny,race==PonyRace.Unicorn);
+                for(int s=-1;s<=1;s+=2) DrawEye(b,s,sunny,race==PonyRace.Unicorn,appearance);
             });
             lips=Part(head,id+" speaking",V(0,-.217f,.449f),b=>{
                 b.Oval(0x1482130,Vector3.zero,V(.094f,.052f,.019f),pitch:-21,sides:20);
@@ -238,6 +253,7 @@ namespace Briar {
                 });
             }
             tail = Part(body,id+" tail",V(0,.787f,-.476f),b => {
+                if(appearance!=0) {OriginalPonies.Tail(b,appearance);return;}
                 b.Sweep(hair,V(0,.016f,.105f),V(0,.316f,-.697f),V(.03f,-.73f,-.343f),
                     V(.091f,-.574f,-.785f),Vector3.right,.205f,.193f,21,16);
                 for(int s=-1;s<=1;s+=2) {
@@ -276,12 +292,22 @@ namespace Briar {
         private bool warm;
         private readonly Transform[] hats=new Transform[Outfits.Hats.Length];
         private bool dirtyPortrait;
-        internal void Dress() => Apply(pony.life.Palette,pony.life.Accessory,pony.life.Paint);
-        internal void Apply(int palette,int kind,CoatPaint paint=default) {
+        internal void Dress() => Apply(pony.life.Palette,pony.life.Accessory,pony.life.Paint,pony.life.Appearance);
+        internal void Apply(int palette,int kind,CoatPaint paint=default,int appearance=0) {
+            int next=OriginalPonies.Compatible(appearance,rigRace)?appearance:0;
+            if(this.appearance!=next) {
+                var model=root.parent;
+                root.gameObject.SetActive(false);
+                if(pieces!=null) foreach(var piece in pieces) piece.Release();
+                pieces=null;
+                Destroy(root.gameObject);
+                System.Array.Clear(hats,0,hats.Length);
+                Build(model,rigRace,next);
+            }
             headwear=kind;
             if(pieces==null)
                 pieces=System.Array.ConvertAll(root.GetComponentsInChildren<MeshFilter>(true),p=>new Outfits.DyeMesh(p));
-            var dye=Outfits.Dyes(palette,warm,paint);
+            var dye=Outfits.Dyes(palette,warm,paint,this.appearance);
             foreach(var piece in pieces) piece.Paint(dye);
             for(int i=1;i<hats.Length;i++) {
                 if(i==kind && !hats[i]) hats[i]=Part(head,"Wear "+Outfits.Hats[i],Vector3.zero,b=>Outfits.Draw(b,kind));
@@ -295,14 +321,11 @@ namespace Briar {
             marker.GetComponent<Renderer>().enabled = false;
             if (marker.TryGetComponent<Collider>(out var c)) c.enabled = false;
             marker.transform.localScale = Vector3.one;
-            var flag = Part(marker.transform,"Selection star",Vector3.zero,b => {
-                b.Oval(0x1fff0ac,Vector3.zero,V(.105f,.105f,.08f));
-                for (int j=0;j<5;j++) {
-                    var q = Quaternion.Euler(0,0,j*72);
-                    b.Post(0x1ffbb37,q*V(0,.054f,0),q*V(0,.204f,0),.073f,.009f,6);
-                }
+            var flag = Part(marker.transform,"Selection plumbob",Vector3.zero,b => {
+                b.Post(0x28b92f,Vector3.zero,V(0,.248f,0),.104f,0,4);
+                b.Post(0x169426,Vector3.zero,V(0,-.248f,0),.104f,0,4);
             });
-            flag.rotation = Quaternion.Euler(30,45,0);
+            flag.rotation = Quaternion.Euler(0,45,0);
         }
 
         private void Start() {
@@ -354,12 +377,21 @@ namespace Briar {
             lens.enabled=false;
             lens.cullingMask=1<<layer;
             lens.orthographic=true;
-            bool tall=headwear==2 || headwear==3 || headwear==5;
-            lens.orthographicSize=tall?.633f:.527f;
+            bool tall=headwear==2 || headwear==3 || headwear==5 || appearance==OriginalPonies.Applejack;
+            bool wide=appearance==OriginalPonies.Rarity || appearance==OriginalPonies.Pinkie;
+            lens.orthographicSize=Mathf.Max(tall?.633f:appearance==0?.527f:.57f,wide?.64f:0);
             lens.clearFlags=CameraClearFlags.SolidColor;
             lens.backgroundColor=new Color(0,0,0,0);
             lens.transform.rotation=Quaternion.Euler(8,0,0);
             lens.transform.position=bust.position+Vector3.up*(tall?.149f:.095f)-lens.transform.forward*3;
+            if(appearance==OriginalPonies.Pinkie) {
+                bool found=false;var bounds=new Bounds();
+                foreach(var renderer in bust.GetComponentsInChildren<Renderer>()) {
+                    if(!renderer.enabled) continue;
+                    if(!found) {bounds=renderer.bounds;found=true;} else bounds.Encapsulate(renderer.bounds);
+                }
+                if(found) lens.transform.position+=Vector3.right*(bounds.center.x-bust.position.x);
+            }
             lens.farClipPlane=5;
             lens.targetTexture=portrait;
             // Portrait colours remain legible at night. Only the preview camera uses neutral light.

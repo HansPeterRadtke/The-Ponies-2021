@@ -12,6 +12,7 @@ using static Briar.Carve;
 namespace Briar {
     // The retail neighborhood is a single fixed isometric view. The miniatures below
     // come from the current save data; looking around this screen never saves a lot.
+    [DefaultExecutionOrder(1000)]
     public sealed class NeighborhoodView : MonoBehaviour {
         private sealed class Home {
             internal int id;
@@ -25,6 +26,19 @@ namespace Briar {
         }
         private static readonly Color32 Navy=new Color32(0,0,80,255), Blue=new Color32(38,54,119,255),
             Silver=new Color32(190,198,215,255), Lilac=new Color32(96,96,144,255), White=new Color32(235,240,248,255);
+        private const float MapSize=15.4f,MapElevation=35.26439f;
+        // Screen coordinates are measured against the original base-game map at
+        // 800 by 600. Save IDs remain those of this project.
+        private static readonly Vector2[] MapAddresses={
+            new Vector2(376,454),new Vector2(122,467),new Vector2(532,536),
+            new Vector2(652,94),new Vector2(147,300),new Vector2(329,182),new Vector2(521,362)
+        };
+        private static Vector3 MapGround(Vector2 pixel) {
+            float scale=600/(2*MapSize);
+            float across=(pixel.x-400)/(scale*.70710678f);
+            float along=(300-pixel.y)/(scale*.40824829f);
+            return V((across+along)*.5f,0,(along-across)*.5f);
+        }
         private readonly List<Home> homes=new List<Home>();
         private readonly string previewId=Guid.NewGuid().ToString("N");
         private readonly List<string> ownedMeshes=new List<string>();
@@ -32,9 +46,10 @@ namespace Briar {
         private Camera view,preview;
         private RenderTexture previewTexture,mapTexture;
         private Transform previewStage;
-        private Material meadow;
+        private Material meadow,riverWater,riverRock;
         private readonly List<Renderer> previewRenderers=new List<Renderer>();
         private TownHomes householdEditor;
+        private MeadowPony previewModel;
         private Text tipText;
         private RawImage[] tipFaces;
         private readonly Dictionary<int,RawImage[]> familyFaces=new Dictionary<int,RawImage[]>();
@@ -90,11 +105,11 @@ namespace Briar {
             backdrop.offsetMin=backdrop.offsetMax=Vector2.zero;Fill(backdrop,Navy);
             root=Rect(canvas.transform,"Neighborhood",0,0,800,600);
             root.anchorMin=root.anchorMax=root.pivot=new Vector2(.5f,.5f);root.anchoredPosition=Vector2.zero;
-            view=Camera.main;view.orthographic=true;view.orthographicSize=15.4f;
+            view=Camera.main;view.orthographic=true;view.orthographicSize=MapSize;
             view.clearFlags=CameraClearFlags.SolidColor;view.backgroundColor=new Color32(79,106,49,255);
-            view.transform.rotation=Quaternion.Euler(30,45,0);view.transform.position=-view.transform.forward*85;
+            view.transform.rotation=Quaternion.Euler(MapElevation,45,0);view.transform.position=-view.transform.forward*85;
             view.farClipPlane=180;view.aspect=4f/3f;
-            mapTexture=new RenderTexture(1600,1200,24){name="Neighborhood map",antiAliasing=2};
+            mapTexture=new RenderTexture(800,600,24){name="Neighborhood map",antiAliasing=2,filterMode=FilterMode.Bilinear};
             view.targetTexture=mapTexture;
             var map=Rect(root,"Neighborhood image",0,0,800,600).gameObject.AddComponent<RawImage>();
             map.texture=mapTexture;map.raycastTarget=false;
@@ -102,7 +117,7 @@ namespace Briar {
             var landscape=new GameObject("Neighborhood scenery").transform;
             DrawScenery(landscape);
             // These are the seven existing addresses, in the retail map's road layout.
-            var positions=new[]{V(-9,0,-8),V(-18,0,2),V(-8,0,-20),V(20,0,6),V(-5,0,2),V(4,0,9),V(3,0,-6)};
+            var positions=MapAddresses.Select(MapGround).ToArray();
             var ids=new[]{0,1,2,3,4,TownHomes.Willow,TownHomes.Maple};
             var loader=new PropertyLoader();
             for(int i=0;i<ids.Length;i++) {
@@ -243,7 +258,7 @@ namespace Briar {
             foreach(var info in h.data.householdData.ponies.Take(8)) {
                 var rig=MeadowPony.Display(parent,(PonyRace)Mathf.Clamp(info.race,1,3),V(600+h.id,0,0),0);
                 var look=h.data.ponies?.FirstOrDefault(p=>p.uuid==info.uuid)?.homeLife;
-                rig.Apply(Mathf.Clamp(look?.palette??0,0,5),Mathf.Clamp(look?.accessory??0,0,5),look?.paint??default);
+                rig.Apply(Mathf.Clamp(look?.palette??0,0,5),Mathf.Clamp(look?.accessory??0,0,5),look?.paint??default,look?.appearance??0);
                 rig.enabled=false;h.faces.Add(rig);
             }
         }
@@ -303,23 +318,26 @@ namespace Briar {
             else {closing=true;GameController.Instance.EnterLot(home.id);}
         }
         private void MakeCreator() {
-            creator=Window(root,"Create A Family","Create A Family",30,30,740,540);
-            var controls=Rect(creator,"Household details",10,42,330,480);
+            creator=Rect(root,"Create A Family",0,0,800,600);
+            var controls=Rect(creator,"Household details",0,0,800,600);
             var stage=new GameObject("Household preview stage").transform;stage.position=V(1000,0,0);previewStage=stage;
             preview=new GameObject("Household preview camera").AddComponent<Camera>();preview.enabled=false;
-            preview.orthographic=true;preview.orthographicSize=2.1f;preview.clearFlags=CameraClearFlags.SolidColor;
-            preview.backgroundColor=Blue;preview.farClipPlane=12;
+            preview.orthographic=true;preview.orthographicSize=1.05f;preview.clearFlags=CameraClearFlags.SolidColor;
+            preview.backgroundColor=new Color32(101,94,175,255);preview.farClipPlane=12;
             preview.transform.rotation=Quaternion.Euler(8,0,0);
-            preview.transform.position=stage.position+V(0,.8f,-.5f)-preview.transform.forward*6;
-            previewTexture=new RenderTexture(512,600,24){name="Create a family preview",antiAliasing=2};
-            preview.targetTexture=previewTexture;
-            var image=Rect(creator,"Household preview",350,43,377,480).gameObject.AddComponent<RawImage>();
-            image.texture=previewTexture;image.raycastTarget=false;
+            preview.transform.position=stage.position+V(0,.95f,0)-preview.transform.forward*6;
+            previewTexture=new RenderTexture(376,546,24){name="Create a family preview",antiAliasing=2,filterMode=FilterMode.Bilinear};
+            preview.targetTexture=previewTexture;preview.aspect=376f/546f;
             householdEditor=gameObject.AddComponent<TownHomes>();householdEditor.Install(controls,stage,false);
+            var image=Rect(creator,"Household preview",570,111,188,273).gameObject.AddComponent<RawImage>();
+            image.texture=previewTexture;image.raycastTarget=false;
             householdEditor.Closed=()=>creator.gameObject.SetActive(false);
             creator.gameObject.SetActive(false);
         }
-        private void OpenCreator(Home home) {CloseWindows();preview.orthographicSize=2.1f;creator.gameObject.SetActive(true);creator.SetAsLastSibling();householdEditor.Begin(home.id);}
+        private void OpenCreator(Home home) {
+            CloseWindows();preview.orthographicSize=1.05f;previewModel=null;
+            creator.gameObject.SetActive(true);creator.SetAsLastSibling();householdEditor.Begin(home.id);
+        }
         private void MakeQuitDialog() {
             dialog=Window(root,"Quit neighborhood","Quit",230,220,340,150);
             Label(dialog,"Question","Quit the game?",22,47,296,36,17);
@@ -339,19 +357,31 @@ namespace Briar {
         }
         private void LateUpdate() {
             if(!creator||!creator.gameObject.activeSelf||!preview)return;
-            // Fit after the residents' pose update. Grow only while this editor is
-            // open, so a moving tail cannot clip or make the camera breathe.
-            previewRenderers.Clear();previewStage.GetComponentsInChildren(false,previewRenderers);
-            float extent=2.1f;
+            var focused=householdEditor.SelectedPreview;
+            if(!focused)return;
+            // Execute after the pony pose update. Only the chosen resident is
+            // active; fit its real body, mane, hat and moving tail together.
+            previewRenderers.Clear();focused.GetComponentsInChildren(false,previewRenderers);
+            if(previewModel!=focused) {
+                bool found=false;var combined=new Bounds();
+                foreach(var renderer in previewRenderers) {
+                    if(!renderer.enabled)continue;
+                    if(!found){combined=renderer.bounds;found=true;}else combined.Encapsulate(renderer.bounds);
+                }
+                if(found)preview.transform.position=combined.center-preview.transform.forward*6;
+                preview.orthographicSize=1.05f;previewModel=focused;
+            }
+            float extent=1.05f;
             var matrix=preview.worldToCameraMatrix;
             foreach(var renderer in previewRenderers) {
                 if(!renderer.enabled)continue;
                 var bounds=renderer.bounds;
                 for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2)for(int z=-1;z<=1;z+=2) {
                     var point=matrix.MultiplyPoint3x4(bounds.center+Vector3.Scale(bounds.extents,V(x,y,z)));
-                    extent=Mathf.Max(extent,Mathf.Max(Mathf.Abs(point.y)+.08f,(Mathf.Abs(point.x)+.08f)/preview.aspect));
+                    extent=Mathf.Max(extent,Mathf.Max(Mathf.Abs(point.y)+.07f,(Mathf.Abs(point.x)+.07f)/preview.aspect));
                 }
             }
+            // Grow within a selection instead of zooming in and out with idle poses.
             preview.orthographicSize=Mathf.Max(preview.orthographicSize,extent*1.03f);
             preview.Render();
         }
@@ -381,6 +411,8 @@ namespace Briar {
             if(preview)Destroy(preview.gameObject);
             if(previewTexture){previewTexture.Release();Destroy(previewTexture);}
             if(meadow)Destroy(meadow);
+            if(riverWater)Destroy(riverWater);
+            if(riverRock)Destroy(riverRock);
         }
 
         private void DrawHome(Home home,Transform scenery) {
@@ -426,12 +458,10 @@ namespace Briar {
                 .Where(r=>r.GetComponent<MeshFilter>().sharedMesh.vertexCount>0).ToArray();
             bool developed=rendered.Length>0;
             if(!developed) {
-                Part(contents,"Vacant lot plot "+home.id,Vector3.zero,b=>{
-                    b.Box(0x687d43,V(0,.015f,0),V(4,.03f,3.8f),0);
-                    for(int s=-1;s<=1;s+=2)for(int t=-1;t<=1;t+=2)b.Box(0xc8c9ae,V(s*1.95f,.075f,t*1.85f),V(.10f,.15f,.10f),0);
-                });
-                rendered=contents.GetComponentsInChildren<MeshRenderer>(true)
-                    .Where(r=>r.GetComponent<MeshFilter>().sharedMesh.vertexCount>0).ToArray();
+                // The original neighborhood leaves undeveloped land as grass.
+                // Its invisible hit area still reveals the lot's real tooltip.
+                home.bounds=new Bounds(home.position,V(5.3f,.03f,5.3f));
+                return;
             }
             var bounds=rendered.Length>0?rendered[0].bounds:new Bounds(home.position,Vector3.one);
             foreach(var renderer in rendered.Skip(1))bounds.Encapsulate(renderer.bounds);
@@ -444,9 +474,7 @@ namespace Briar {
         private void DrawScenery(Transform p) {
             var ground=Part(p,"Neighborhood meadow",Vector3.zero,b=>
                 b.Box(0x5f7e3b,V(0,-.07f,0),V(200,.12f,200),0));
-            meadow=new Material(Resources.Load<Shader>("BriarMeadow")) {
-                name="Neighborhood grass",mainTexture=Texture2D.grayTexture
-            };
+            meadow=new Material(Resources.Load<Shader>("BriarNeighborhood")){name="Neighborhood grass"};
             ground.GetComponent<MeshRenderer>().sharedMaterial=meadow;
             var road=new List<Vector3>();
             for(int corner=0;corner<4;corner++)for(int step=0;step<24;step++) {
@@ -454,56 +482,203 @@ namespace Briar {
                 float cx=corner==0||corner==3?11:-11,cz=corner<2?11:-11;
                 road.Add(V(cx+3*Mathf.Cos(a),.035f,cz+3*Mathf.Sin(a)));
             }
+            // The base-game stream crosses the road twice. It descends through
+            // the rocky bank inside the loop, then bends around the lower right.
+            var bends=new[]{new Vector2(394,-45),new Vector2(395,64),new Vector2(394,126),
+                new Vector2(421,183),new Vector2(520,235),new Vector2(612,298),
+                new Vector2(685,337),new Vector2(751,369),new Vector2(827,421),
+                new Vector2(814,485),new Vector2(757,530),new Vector2(741,620)}.Select(MapGround).ToArray();
+            var river=new List<Vector3>();
+            for(int i=0;i<bends.Length-1;i++)for(int j=0;j<8;j++) {
+                float t=j/8f,t2=t*t,t3=t2*t;
+                var a=bends[Mathf.Max(0,i-1)];var b=bends[i];var c=bends[i+1];var d=bends[Mathf.Min(bends.Length-1,i+2)];
+                river.Add(.5f*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3));
+            }
+            river.Add(bends[bends.Length-1]);
+            float DistanceToPath(Vector3 point,List<Vector3> path,bool closed=false) {
+                float nearest=float.MaxValue;
+                int count=closed?path.Count:path.Count-1;
+                for(int i=0;i<count;i++) {
+                    var a=path[i];var d=path[(i+1)%path.Count]-a;
+                    a.y=0;d.y=0;point.y=0;
+                    float t=Mathf.Clamp01(Vector3.Dot(point-a,d)/Mathf.Max(.0001f,d.sqrMagnitude));
+                    nearest=Mathf.Min(nearest,(point-a-t*d).sqrMagnitude);
+                }
+                return Mathf.Sqrt(nearest);
+            }
+            void Strip(Carve b,Vector3 a,Vector3 end,float width,int color,float y) {
+                a.y=end.y=0;
+                var delta=end-a;float angle=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;
+                b.Box(color,(a+end)*.5f+Vector3.up*y,V(width,.025f,delta.magnitude+.06f),0,yaw:angle);
+            }
+            var canyonTrees=new List<Vector4>();
+            var rocks=Part(p,"Neighborhood river banks",Vector3.zero,b=>{
+                // The original canyon is asymmetric: broken high rock on the
+                // back bank, scattered low ledges in front, and open grassy shore.
+                // Each outcrop ends at ground level instead of continuing as a canal.
+                void Outcrop(int side,int first,int length,float height,float width,int seed) {
+                    var random=new System.Random(seed);
+                    var crests=new float[length+1];var widths=new float[length+1];var toes=new float[length+1];
+                    for(int i=0;i<=length;i++) {
+                        crests[i]=height*(.67f+.58f*(float)random.NextDouble());
+                        widths[i]=width*(.75f+.47f*(float)random.NextDouble());
+                        toes[i]=.87f+.43f*(float)random.NextDouble();
+                    }
+                    Vector3 Bank(float u,float v) {
+                        float along=(side>0?1-u:u)*length;
+                        int k=Mathf.Min(length-1,Mathf.FloorToInt(along));float f=along-k;
+                        float t=first+along;
+                        int i=Mathf.Min(river.Count-2,Mathf.FloorToInt(t));float blend=t-i;
+                        var at=Vector3.Lerp(river[i],river[i+1],blend);
+                        var d=(river[Mathf.Min(i+2,river.Count-1)]-river[Mathf.Max(0,i-1)]).normalized;
+                        var normal=V(-d.z,0,d.x);
+                        float toe=Mathf.Lerp(toes[k],toes[k+1],f);
+                        float spread=Mathf.Lerp(widths[k],widths[k+1],f);
+                        float crown=Mathf.Lerp(crests[k],crests[k+1],f);
+                        float edge=Mathf.SmoothStep(0,1,Mathf.Min(u*7,(1-u)*9));
+                        var shoulder=at+normal*(side*(toe+spread*.32f));
+                        float bridge=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.85f,1.75f,DistanceToPath(shoulder,road,true)));
+                        float profile=v<.68f?v/.68f:v<.80f?Mathf.Lerp(1,.88f,(v-.68f)/.12f):.88f*(1-(v-.80f)/.20f);
+                        float outward=v<.68f?.23f*v/.68f:v<.80f?Mathf.Lerp(.23f,.58f,(v-.68f)/.12f):Mathf.Lerp(.58f,1,(v-.80f)/.20f);
+                        at.y=.008f+crown*edge*bridge*profile;
+                        float fracture=.10f*Mathf.Sin(along*4.1f+seed)*Mathf.Sin(v*Mathf.PI);
+                        return at+normal*(side*(toe+spread*outward+fracture));
+                    }
+                    var levels=new[]{0f,.12f,.33f,.50f,.68f,.80f,1f};
+                    var stone=new[]{0x969b93,0x899087,0xa7a69b,0x989487,0xa69b85,0x8b928a};
+                    int faces=length*3;
+                    for(int face=0;face<faces;face++) {
+                        float lo=face/(float)faces,hi=(face+1f)/faces;
+                        int tint=stone[random.Next(stone.Length)];
+                        for(int band=0;band<levels.Length-1;band++) {
+                            float bottom=levels[band],top=levels[band+1];
+                            int color=band==levels.Length-2?0x5c713f:tint;
+                            b.Surface(color,(u,v)=>Bank(Mathf.Lerp(lo,hi,u),Mathf.Lerp(bottom,top,v)),1,1);
+                        }
+                    }
+                    int trees=side>0?length/2+1:2;
+                    for(int j=0;j<trees;j++) {
+                        float u=(j+.45f+.35f*(float)random.NextDouble())/trees;
+                        var at=Bank(u,.73f+.22f*(float)random.NextDouble());
+                        if(DistanceToPath(at,road,true)<1.02f)continue;
+                        canyonTrees.Add(new Vector4(at.x,at.y,at.z,.43f+.47f*(float)random.NextDouble()));
+                    }
+                }
+                Outcrop(1,15,7,1.12f,1.65f,218);
+                Outcrop(1,24,8,1.72f,1.94f,301);
+                Outcrop(1,34,5,2.06f,2.05f,412);
+                Outcrop(1,41,7,1.53f,1.72f,507);
+                Outcrop(1,50,6,1.83f,1.98f,622);
+                Outcrop(-1,19,4,.24f,.73f,731);
+                Outcrop(-1,27,4,.34f,.91f,838);
+                Outcrop(-1,35,5,.55f,1.12f,943);
+                Outcrop(-1,44,4,.38f,.84f,1051);
+                Outcrop(-1,51,5,.62f,1.16f,1159);
+                // Three angular, low islands interrupt the current; they do not
+                // repeat along both banks or continue beyond the rocky canyon.
+                foreach(int i in new[]{27,39,50}) {
+                    var direction=(river[i+1]-river[i]).normalized;
+                    var normal=V(-direction.z,0,direction.x);
+                    var at=river[i]+normal*(i==39?.53f:-.55f);
+                    float radius=i==50?.76f:.48f,height=i==50?.29f:.16f;
+                    b.Surface(0x999d94,(u,v)=>{
+                        float a=u*Mathf.PI*2;
+                        float rough=1+.13f*Mathf.Sin(a*3+i)+.09f*Mathf.Cos(a*5-i);
+                        float top=v<.70f?1-.10f*v:.93f*(1-(v-.70f)/.30f);
+                        return at+V(Mathf.Cos(a)*radius*v*rough,.008f+height*top,Mathf.Sin(a)*radius*.73f*v*rough);
+                    },10,4);
+                }
+            });
+            riverRock=new Material(Resources.Load<Shader>("BriarNeighborhood")){name="Neighborhood canyon rock"};
+            riverRock.SetFloat("_Rock",1);rocks.GetComponent<MeshRenderer>().sharedMaterial=riverRock;
+            Part(p,"Neighborhood canyon pines",Vector3.zero,b=>{
+                for(int i=0;i<canyonTrees.Count;i++) {
+                    var tree=canyonTrees[i];DrawMapTree(b,V(tree.x,tree.y,tree.z),tree.w,false,321+i*7);
+                }
+            });
+            var water=Part(p,"Neighborhood river water",Vector3.zero,b=>{
+                for(int i=0;i<river.Count-1;i++)Strip(b,river[i],river[i+1],2.20f,0x35405d,.023f);
+            });
+            riverWater=new Material(Resources.Load<Shader>("BriarNeighborhood")){name="Neighborhood water"};
+            riverWater.SetFloat("_Water",1);water.GetComponent<MeshRenderer>().sharedMaterial=riverWater;
+            Part(p,"Neighborhood river foam",Vector3.zero,b=>{
+                for(int i=18;i<70;i+=11) {
+                    var a=river[i];var d=(river[i+1]-a).normalized;var n=V(-d.z,0,d.x);
+                    for(int k=-3;k<=3;k++) {
+                        var q=a+n*(k*.22f)+d*(.03f*k*k);
+                        b.Oval(k%2==0?0xbcc5c7:0x899aa7,q+V(0,.045f,0),V(.14f,.018f,.26f),yaw:Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg,sides:8);
+                    }
+                }
+            });
             Part(p,"Neighborhood loop road",Vector3.zero,b=>{
-                void Strip(Vector3 a,Vector3 end,float width,int color,float y) {
-                    Vector3 delta=end-a;float angle=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;
-                    b.Box(color,(a+end)*.5f+Vector3.up*y,V(width,.025f,delta.magnitude+.06f),0,yaw:angle);
-                }
-                for(int i=0;i<road.Count;i++) {
-                    Vector3 a=road[i],end=road[(i+1)%road.Count];
-                    Strip(a,end,1.50f,0xc0bda6,.015f);Strip(a,end,1.20f,0x64666a,.032f);
-                    Strip(a,end,.035f,0xd1bb71,.049f);
-                }
-                var from=V(-14,.04f,-5);var to=V(-100,.04f,-5);
-                Strip(from,to,1.5f,0xc0bda6,.015f);Strip(from,to,1.2f,0x64666a,.032f);Strip(from,to,.035f,0xd1bb71,.049f);
-            });
-            Part(p,"Neighborhood river",Vector3.zero,b=>{
-                for(int i=-24;i<26;i++) {
-                    float x=17+1.6f*Mathf.Sin(i*.13f),next=17+1.6f*Mathf.Sin((i+1)*.13f);
-                    Vector3 a=V(x,.019f,i*1.4f),end=V(next,.019f,(i+1)*1.4f);
-                    b.Box(0x465b6c,(a+end)*.5f,V(2.6f,.027f,1.5f),0);
-                    if(i%2==0)for(int side=-1;side<=1;side+=2)b.Oval(i%3==0?0x9c9e8e:0x7d8477,V(x+side*1.5f,.13f,i*1.4f),V(.55f,.34f,.84f),sides:8);
-                }
-            });
-            bool OnRoad(float x,float z) {
-                var point=new Vector2(x,z);
-                bool Near(Vector2 a,Vector2 end) {
-                    var delta=end-a;
-                    float t=Mathf.Clamp01(Vector2.Dot(point-a,delta)/Mathf.Max(.0001f,delta.sqrMagnitude));
-                    return (point-a-delta*t).sqrMagnitude<1.25f*1.25f;
-                }
-                if(Near(new Vector2(-14,-5),new Vector2(-100,-5)))return true;
                 for(int i=0;i<road.Count;i++) {
                     var a=road[i];var end=road[(i+1)%road.Count];
-                    if(Near(new Vector2(a.x,a.z),new Vector2(end.x,end.z)))return true;
+                    Strip(b,a,end,1.58f,0xb6b8ad,.045f);Strip(b,a,end,1.32f,0x666a6e,.061f);
+                    var delta=(end-a).normalized;var normal=V(-delta.z,0,delta.x);
+                    for(int side=-1;side<=1;side+=2)Strip(b,a+normal*(side*.036f),end+normal*(side*.036f),.018f,0xb4a268,.079f);
+                    if(DistanceToPath((a+end)*.5f,river)<1.9f) {
+                        for(int side=-1;side<=1;side+=2) {
+                            var edge=normal*(side*.78f);
+                            Strip(b,a+edge,end+edge,.07f,0x745a41,.26f);
+                            if(i%2==0)b.Post(0xc0bca5,a+edge,a+edge+Vector3.up*.29f,.055f,.05f,4);
+                        }
+                    }
                 }
-                return false;
-            }
-            var random=new System.Random(2000);
-            for(int group=0;group<4;group++)Part(p,"Neighborhood trees "+group,Vector3.zero,b=>{
-                for(int n=0;n<100;n++) {
-                    float x=(float)random.NextDouble()*48-24,z=(float)random.NextDouble()*48-24;
-                    // Keep the central lawn sparse and the seven address footprints clear.
-                    if(Mathf.Abs(x)<12&&Mathf.Abs(z)<12&&n%4!=0)continue;
-                    if(OnRoad(x,z))continue;
-                    if((x+9)*(x+9)+(z+8)*(z+8)<18||(x-4)*(x-4)+(z-9)*(z-9)<18||(x-3)*(x-3)+(z+6)*(z+6)<18)continue;
-                    if((x+18)*(x+18)+(z-2)*(z-2)<15||(x+8)*(x+8)+(z+20)*(z+20)<15||(x-20)*(x-20)+(z-6)*(z-6)<15||(x+5)*(x+5)+(z-2)*(z-2)<15)continue;
-                    if(Mathf.Abs(x-17-1.6f*Mathf.Sin(z/1.4f*.13f))<1.6f)continue;
-                    float h=.6f+(float)random.NextDouble()*.85f;
-                    b.Post(0x675a3f,V(x,0,z),V(x,h*.75f,z),.055f,.025f,6);
-                    for(int k=0;k<3;k++)b.Post(k==2?0x2a5532:0x29492c,V(x,h*(.2f+k*.2f),z),V(x,h*(.68f+k*.16f),z),h*(.27f-k*.055f),0,7);
+                // The entrance is the original divided avenue, with a planted
+                // median, rather than a second single-width country road.
+                var from=V(-14,0,-5);var to=V(-100,0,-5);
+                Strip(b,from,to,3.1f,0xb6b8ad,.045f);
+                for(int side=-1;side<=1;side+=2) {
+                    var edge=Vector3.forward*(side*.91f);
+                    Strip(b,from+edge,to+edge,1.02f,0x666a6e,.061f);
+                }
+                Strip(b,from+V(-.4f,0,0),to,.48f,0x58763a,.078f);
+            });
+            var positions=MapAddresses.Select(MapGround).ToArray();
+            var rng=new System.Random(2000);
+            for(int group=0;group<6;group++)Part(p,"Neighborhood woodland "+group,Vector3.zero,b=>{
+                for(int n=0;n<360;n++) {
+                    float x=(float)rng.NextDouble()*60-30,z=(float)rng.NextDouble()*60-30;
+                    var at=V(x,0,z);
+                    bool inner=Mathf.Abs(x)<12&&Mathf.Abs(z)<12;
+                    if(inner&&n%8!=0)continue;
+                    if(DistanceToPath(at,road,true)<1.02f || x< -13&&Mathf.Abs(z+5)<1.72f)continue;
+                    if(positions.Any(q=>(q-at).sqrMagnitude<9.5f))continue;
+                    if(DistanceToPath(at,river)<2.30f)continue;
+                    // The upper-left hill is open in the original backdrop.
+                    var viewport=view.WorldToViewportPoint(at);
+                    if(viewport.x>.08f&&viewport.x<.34f&&viewport.y>.65f&&viewport.y<.89f&&n%6!=0)continue;
+                    float h=.45f+(float)rng.NextDouble()*.72f;
+                    if(!inner)h*=1.14f;
+                    bool broadleaf=n%7==0;
+                    DrawMapTree(b,at,h,broadleaf,n);
                 }
             });
+            Part(p,"Neighborhood avenue trees",Vector3.zero,b=>{
+                for(int i=0;i<27;i++)DrawMapTree(b,V(-15.5f-i*.9f,0,-5),.57f,false,i);
+            });
+        }
+        private static void DrawMapTree(Carve b,Vector3 at,float h,bool broadleaf,int seed) {
+            b.Oval(0x304b27,at+V(-.13f,.002f,-.04f),V(h*.31f,.012f,h*.23f),yaw:35,sides:10);
+            b.Post(0x6c5a3f,at,at+Vector3.up*h*.72f,.035f,.017f,6);
+            if(broadleaf) {
+                for(int j=0;j<5;j++) {
+                    float a=(j*137+seed*17)*Mathf.Deg2Rad;
+                    var center=at+V(Mathf.Sin(a)*h*.16f,h*(.58f+.09f*(j%3)),Mathf.Cos(a)*h*.16f);
+                    b.Oval(j%2==0?0x567838:0x678743,center,V(h*.22f,h*.29f,h*.23f),yaw:seed*11,sides:9);
+                }
+            } else {
+                for(int k=0;k<5;k++) {
+                    float level=.19f+k*.14f,radius=h*(.26f-k*.037f);
+                    for(int side=0;side<3;side++) {
+                        float a=(side*120+k*37+seed*13)*Mathf.Deg2Rad;
+                        var offset=V(Mathf.Sin(a)*radius*.19f,0,Mathf.Cos(a)*radius*.19f);
+                        b.Post((k+side+seed)%3==0?0x345c2d:0x284d28,
+                            at+Vector3.up*h*level+offset,at+Vector3.up*h*(level+.33f)+offset*.3f,
+                            radius*(side==0?1:.8f),0,7);
+                    }
+                }
+            }
         }
     }
     internal sealed class NeighborhoodHover : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler {

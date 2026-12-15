@@ -70,7 +70,14 @@ namespace ThePonies.Tests {
                 }
             }
             var name=GameObject.Find("Pony name").GetComponent<InputField>();
-            Assert.AreEqual("Lilac",name.text);name.text="Unsaved preview";
+            Assert.AreEqual("Twilight Sparkle",name.text);
+            Find("Next original character").onClick.Invoke();yield return null;yield return null;
+            Assert.AreEqual("Applejack",name.text);
+            Assert.AreEqual("EarthPony",Object.FindAnyObjectByType<TownHomes>().SelectedPreview.name);
+            Find("Next original character").onClick.Invoke();yield return null;yield return null;
+            Assert.AreEqual("Rainbow Dash",name.text);
+            Assert.AreEqual("Pegasus",Object.FindAnyObjectByType<TownHomes>().SelectedPreview.name);
+            name.text="Unsaved preview";
             Find("Back to homes").onClick.Invoke();yield return null;
             Assert.IsFalse(view.HouseholdEditorOpen);Assert.IsNull(GameObject.Find("Create A Family"));
             Assert.IsFalse(loader.PropertyExists(TownHomes.Willow));Assert.IsFalse(loader.PropertyExists(TownHomes.Maple));

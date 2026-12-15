@@ -133,6 +133,24 @@ namespace Briar {
             }
         }
 
+        // A regular surface grid keeps stripes and broad terrain faces on the
+        // exact same geometry. Winding follows dP/du crossed with dP/dv.
+        internal void Surface(int tint,Func<float,float,Vector3> surface,int columns=16,int rows=8) {
+            columns=Mathf.Max(1,columns);
+            rows=Mathf.Max(1,rows);
+            int first=vertices.Count;
+            var color=new Color32((byte)(tint>>16),(byte)(tint>>8),(byte)tint,
+                tint>0xffffff?(byte)0:(byte)255);
+            for(int y=0;y<=rows;y++) for(int x=0;x<=columns;x++) {
+                vertices.Add(surface(x/(float)columns,y/(float)rows));
+                colors.Add(color);
+                if(x==0 || y==0) continue;
+                int i=first+y*(columns+1)+x,a=i-columns-2,b=i-columns-1,c=i-1;
+                triangles.Add(a);triangles.Add(b);triangles.Add(c);
+                triangles.Add(b);triangles.Add(i);triangles.Add(c);
+            }
+        }
+
         // Elliptical sections from the sole up. Keeping the last ring rounded
         // leaves room for the lower leg to pivot inside the hoof as it walks.
         internal void Upright(int tint,params Vector4[] sections) {

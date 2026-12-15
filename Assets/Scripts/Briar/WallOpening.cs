@@ -48,7 +48,9 @@ namespace Briar {
             if (!span) return;
             // Both representations include the wall edges; the plain wall would fill the doorway.
             span.meshRenderer.enabled = false;
-            SetLowered(span.Lowered);
+            // The first game's doors stay standing when adjacent walls are cut down.
+            // Windows keep their cutaway; the door's real portal and selection bounds stay whole.
+            SetLowered(span.Lowered && owner.preset.category!=ObjectCategory.Doors);
         }
 
         private void SetLowered(bool value, bool force=false) {

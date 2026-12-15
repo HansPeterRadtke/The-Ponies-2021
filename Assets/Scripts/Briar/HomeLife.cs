@@ -12,6 +12,8 @@ namespace Briar {
     [Serializable]
     public sealed class LifeRecord {
         public int nature, palette, accessory, day, wishes, stars, lastClaim, streak, harvests;
+        public int appearance;
+        public string biography="";
         public CoatPaint paint;
         public bool tend, routine, feedFish;
         public int bed, sleep, wake, restedUntil, brushed;
@@ -26,6 +28,7 @@ namespace Briar {
     // One record per resident. Changes of outfit or temperament never reset today's wishes.
     public sealed class HomeLife {
         public const int Kind=1, Learn=2, Grow=4;
+        public const int BiographyLimit=1024;
         public static readonly string[] Names={"Easygoing","Gardener","Scholar","Outgoing","Creative"};
         public static readonly string[] Descriptions={
             "Regains comfort while reading and resting by the fire.",
@@ -40,10 +43,12 @@ namespace Briar {
         public HomeLife(Pony pony) { owner=pony; }
         public void Load(LifeRecord previous) {
             record=previous?.Snapshot()??new LifeRecord();
+            record.biography=NormalizeBiography(record.biography);
             record.paint.Validate();
             record.nature=Mathf.Clamp(record.nature,0,Names.Length-1);
             record.palette=Mathf.Clamp(record.palette,0,Outfits.Colours.Length-1);
             record.accessory=Mathf.Clamp(record.accessory,0,Outfits.Hats.Length-1);
+            if(!OriginalPonies.Compatible(record.appearance,owner.race)) record.appearance=OriginalPonies.Custom;
             record.wishes&=7;
             record.harvests=Mathf.Max(0,record.harvests);
             record.stars=Mathf.Max(0,record.stars);
@@ -55,8 +60,33 @@ namespace Briar {
             set => record.nature=Mathf.Clamp((int)value,0,Names.Length-1);
         }
         public int Palette => record.palette;
+        public int Appearance => record.appearance;
+        public string Biography {
+            get=>record.biography??"";
+            set=>record.biography=NormalizeBiography(value);
+        }
+        public static string NormalizeBiography(string text) {
+            string clean=new string((text??"").Replace("\r\n","\n").Replace('\r','\n')
+                .Where(c=>!char.IsControl(c) || c=='\n' || c=='\t').Take(BiographyLimit).ToArray());
+            if(clean.Length>0 && char.IsHighSurrogate(clean[clean.Length-1])) clean=clean.Substring(0,clean.Length-1);
+            return clean;
+        }
         public CoatPaint Paint => record.paint;
-        public int Colour(int channel) => Outfits.Colour(Palette,owner.race==PonyRace.Pegasus,Paint,channel);
+        public int Colour(int channel) => Outfits.Colour(Palette,owner.race==PonyRace.Pegasus,Paint,channel,Appearance);
+        // Selection is deliberate. Reading an old save never infers an original
+        // identity, changes its species or replaces its custom colours.
+        public bool DressOriginal(int appearance) {
+            if(!OriginalPonies.Compatible(appearance,owner.race)) return false;
+            if(appearance==OriginalPonies.Custom && Appearance!=OriginalPonies.Custom)
+                record.paint=new CoatPaint{coat=Colour(0),mane=Colour(1),stripe=Colour(2),scarf=Colour(3)};
+            record.appearance=appearance;
+            if(appearance!=OriginalPonies.Custom) {
+                record.paint=default;
+                record.accessory=0;
+            }
+            RefreshLook();
+            return true;
+        }
         public void Recolour(int channel,int rgb) {
             if(channel<0 || channel>3 || (rgb!=0 && Outfits.Valid(rgb)==0)) return;
             record.paint.Set(channel,rgb);
@@ -112,7 +142,10 @@ namespace Briar {
             return true;
         }
         public void Dress(int palette,int accessory) {
-            if(palette!=Palette) record.paint=default;
+            if(palette!=Palette) {
+                record.paint=default;
+                record.appearance=OriginalPonies.Custom;
+            }
             record.palette=Mathf.Clamp(palette,0,Outfits.Colours.Length-1);
             record.accessory=Mathf.Clamp(accessory,0,Outfits.Hats.Length-1);
             RefreshLook();

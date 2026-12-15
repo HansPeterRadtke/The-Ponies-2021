@@ -13,7 +13,7 @@ namespace ThePonies.Tests {
         private const int ImageSize = 512;
 
         [UnityTest]
-        public IEnumerator DoorCutawaysKeepVisibleJambsAndAnOpenGapInEveryOrientation() {
+        public IEnumerator DoorsStayFullHeightAndKeepTheirGapInEveryWallModeAndOrientation() {
             yield return OpenFreshCottage();
             var lot = PropertyController.Property;
             var view = WallVisibilityController.Instance;
@@ -28,24 +28,30 @@ namespace ThePonies.Tests {
                     Vector3 fullCenter = collider.center, fullSize = collider.size;
                     var fullMeshes = VisibleMeshes(door.Model);
                     AssertDisplayedHeight(door.Model, 2.5f);
-                    AssertDoorImage(door.Model, wall, false);
+                    AssertDoorImage(door.Model, wall);
                     Assert.IsTrue(Hits(collider, door.Model, 1.25f), "Full doorway selection volume is missing.");
 
-                    view.SetWallVisibility(WallVisibility.Low);
-                    yield return null;
-                    Assert.IsTrue(wall.Lowered);
-                    Assert.IsFalse(wall.meshRenderer.enabled, "A plain wall must not cover the doorway's gap.");
-                    AssertDisplayedHeight(door.Model, .3f);
-                    AssertDoorImage(door.Model, wall, true);
-                    Assert.IsTrue(collider.enabled, "The visible lower doorway must remain selectable.");
-                    Assert.IsTrue(Hits(collider, door.Model, .15f), "Cannot select the lower doorway.");
-                    Assert.IsFalse(Hits(collider, door.Model, 1.25f), "The invisible upper doorway still intercepts clicks.");
-                    Assert.IsTrue(lot.IsBorderPassable(wall.TileBorder), "Lowering a wall must not block passage.");
+                    foreach(var mode in new[]{WallVisibility.Low,WallVisibility.Partially}) {
+                        view.SetWallVisibility(mode);
+                        yield return null;
+                        if(mode==WallVisibility.Low)Assert.IsTrue(wall.Lowered);
+                        Assert.IsFalse(wall.meshRenderer.enabled, "A plain wall must not cover the doorway's gap.");
+                        AssertDisplayedHeight(door.Model, 2.5f);
+                        AssertDoorImage(door.Model, wall);
+                        CollectionAssert.AreEqual(fullMeshes, VisibleMeshes(door.Model),
+                            "Lowered walls must leave the complete door standing.");
+                        Assert.IsTrue(collider.enabled, "The visible doorway must remain selectable.");
+                        Assert.IsTrue(Hits(collider, door.Model, .15f), "Cannot select the lower doorway.");
+                        Assert.IsTrue(Hits(collider, door.Model, 1.25f), "Cannot select the standing upper doorway.");
+                        Assert.AreEqual(fullCenter, collider.center);
+                        Assert.AreEqual(fullSize, collider.size);
+                        Assert.IsTrue(lot.IsBorderPassable(wall.TileBorder), "Lowering a wall must not block passage.");
+                    }
 
                     view.SetWallVisibility(WallVisibility.Full);
                     yield return null;
                     AssertDisplayedHeight(door.Model, 2.5f);
-                    AssertDoorImage(door.Model, wall, false);
+                    AssertDoorImage(door.Model, wall);
                     CollectionAssert.AreEqual(fullMeshes, VisibleMeshes(door.Model), "Full geometry did not return.");
                     Assert.AreEqual(fullCenter, collider.center);
                     Assert.AreEqual(fullSize, collider.size);
@@ -60,7 +66,7 @@ namespace ThePonies.Tests {
         }
 
         [UnityTest]
-        public IEnumerator MovingAndCancelingALoweredDoorRestoresItsWallAndSelection() {
+        public IEnumerator MovingAndCancelingADoorWithLoweredWallsRestoresItsWallAndFullSelection() {
             yield return OpenFreshCottage();
             var lot = PropertyController.Property;
             var view = WallVisibilityController.Instance;
@@ -77,7 +83,7 @@ namespace ThePonies.Tests {
                 ObjectRotation rotation = door.Rotation;
                 view.SetWallVisibility(WallVisibility.Low);
                 yield return null;
-                AssertDoorImage(door.Model, wall, true);
+                AssertDoorImage(door.Model, wall);
 
                 marker = Object.Instantiate(CatalogController.Instance.toolController.buyTool.buildMarkerPrefab);
                 marker.TilePosition = new Vector2Int(18, 16);
@@ -88,7 +94,7 @@ namespace ThePonies.Tests {
                 yield return null;
                 Assert.IsTrue(wall.meshRenderer.enabled, "Picking up the opening must reveal its old wall.");
                 AssertDisplayedHeight(door.Model, 2.5f);
-                AssertDoorImage(door.Model, null, false);
+                AssertDoorImage(door.Model, null);
                 CollectionAssert.IsSubsetOf(fullMeshes, VisibleMeshes(door.Model), "The move preview lost full geometry.");
                 Assert.AreEqual(fullCenter, collider.center);
                 Assert.AreEqual(fullSize, collider.size);
@@ -101,15 +107,15 @@ namespace ThePonies.Tests {
                 Assert.AreEqual(tile, door.TilePosition);
                 Assert.AreEqual(rotation, door.Rotation);
                 Assert.IsFalse(wall.meshRenderer.enabled);
-                AssertDisplayedHeight(door.Model, .3f);
-                AssertDoorImage(door.Model, wall, true);
+                AssertDisplayedHeight(door.Model, 2.5f);
+                AssertDoorImage(door.Model, wall);
                 Assert.IsTrue(Hits(collider, door.Model, .15f));
-                Assert.IsFalse(Hits(collider, door.Model, 1.25f));
+                Assert.IsTrue(Hits(collider, door.Model, 1.25f));
                 Assert.IsTrue(lot.IsBorderPassable(wall.TileBorder));
 
                 view.SetWallVisibility(WallVisibility.Full);
                 yield return null;
-                AssertDoorImage(door.Model, wall, false);
+                AssertDoorImage(door.Model, wall);
                 Assert.AreEqual(fullCenter, collider.center);
                 Assert.AreEqual(fullSize, collider.size);
             } finally {
@@ -189,15 +195,15 @@ namespace ThePonies.Tests {
             return collider.Raycast(ray, out _, 4);
         }
 
-        private static void AssertDoorImage(Transform model, Wall wall, bool lowered) {
+        private static void AssertDoorImage(Transform model, Wall wall) {
             var pixels = CaptureOpening(model, wall);
             AssertPixel(pixels, -.45f, .15f, true, "Left lower doorway post");
             AssertPixel(pixels, .45f, .15f, true, "Right lower doorway post");
             AssertPixel(pixels, 0, .016f, true, "The doorway threshold");
             AssertPixel(pixels, 0, .15f, false, "The passage above the threshold must remain open");
             AssertPixel(pixels, 0, 1.25f, false, "The central doorway must remain open");
-            AssertPixel(pixels, 0, 2.3f, !lowered, "The lintel must follow the wall height");
-            AssertPixel(pixels, -.45f, 1.25f, !lowered, "The upper jamb must follow the wall height");
+            AssertPixel(pixels, 0, 2.3f, true, "The door lintel must remain visible above lowered walls");
+            AssertPixel(pixels, -.45f, 1.25f, true, "The upper door jamb must remain visible above lowered walls");
         }
 
         // Render the actual enabled opening and wall meshes, including the wall behind the gap.

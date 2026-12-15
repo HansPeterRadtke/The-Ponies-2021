@@ -70,16 +70,19 @@ namespace Briar {
             {Pink,Rose,Blush,Green},
             {Pearl,Iris,Mauve,Coral}
         };
-        internal static int Colour(int preset,bool warm,CoatPaint paint,int field) {
+        internal static int Colour(int preset,bool warm,CoatPaint paint,int field,int appearance=0) {
             int custom=field==0?paint.coat:field==1?paint.mane:field==2?paint.stripe:paint.scarf;
-            return custom!=0 ? custom : Sets[preset==0 && !warm?6:preset,field];
+            if(custom!=0) return custom;
+            var original=OriginalPonies.Colours(appearance);
+            return original!=null ? original[field] : Sets[preset==0 && !warm?6:preset,field];
         }
-        internal static Color32[] Dyes(int preset,bool warm,CoatPaint paint) {
-            Color32 coat=RGB(Colour(preset,warm,paint,0));
-            Color32 mane=RGB(Colour(preset,warm,paint,1));
-            Color32 stripe=RGB(Colour(preset,warm,paint,2));
+        internal static Color32[] Dyes(int preset,bool warm,CoatPaint paint,int appearance=0) {
+            Color32 coat=RGB(Colour(preset,warm,paint,0,appearance));
+            Color32 mane=RGB(Colour(preset,warm,paint,1,appearance));
+            Color32 stripe=RGB(Colour(preset,warm,paint,2,appearance));
+            Color32 accent=appearance==OriginalPonies.Twilight ? RGB(Colour(preset,warm,paint,3,appearance)) : Color32.Lerp(stripe,RGB(Pearl),.27f);
             return new[]{coat,Color32.Lerp(coat,RGB(Indigo),.34f),mane,stripe,
-                Color32.Lerp(stripe,RGB(Pearl),.27f),RGB(Colour(preset,warm,paint,3)),
+                accent,RGB(Colour(preset,warm,paint,3,appearance)),
                 Color32.Lerp(coat,RGB(Pearl),.52f)};
         }
 

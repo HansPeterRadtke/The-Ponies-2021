@@ -32,6 +32,8 @@ namespace Briar {
         private readonly RawImage[] heads=new RawImage[8];
         private readonly Pony[] members=new Pony[8];
         private readonly Button[] outfits=new Button[6],dyes=new Button[6],tabs=new Button[4];
+        private readonly Button[] originalLooks=new Button[3];
+        private readonly int[] originalChoices=new int[3];
         private RectTransform diary,style;
         private Pony last;
         private float refresh;
@@ -138,16 +140,17 @@ namespace Briar {
         }
 
         private void RefreshMixer(HomeLife life) {
+            if(!OriginalPonies.CanTint(life.Appearance,channel))channel=0;
             int active=life.Colour(channel);
             for(int i=0;i<parts.Length;i++) {
                 bool on=i==channel;
-                Set(partButtons[i],parts[i],on?Gold:Tile,on?Deep:Cream);
+                Set(partButtons[i],i==3 && life.Appearance>0?"Accent":parts[i],on?Gold:Tile,on?Deep:Cream,OriginalPonies.CanTint(life.Appearance,i));
                 chip[i].color=Outfits.RGB(life.Colour(i));
             }
             for(int i=0;i<swatches.Length;i++)
                 Tint(swatches[i],Outfits.Swatches[i]==active?Gold:Tile);
             sample.color=Outfits.RGB(active);
-            code.text=parts[channel]+"     #"+active.ToString("X6");
+            code.text=(channel==3 && life.Appearance>0?"Accent":parts[channel])+"     #"+active.ToString("X6");
         }
 
         private void MakeBook() {
@@ -186,13 +189,25 @@ namespace Briar {
             var custom=B(style,"Mix colors","Mix colors",364,0,186,37,()=>{channel=0;Show(3);});
             Set(custom,"Mix colors",Gold,Deep);
             MakeMixer();
+            // The body race is part of the resident. Offer only the two original
+            // characters whose silhouette can be represented by that same race.
+            for(int i=0;i<originalLooks.Length;i++) {
+                int k=i;
+                originalLooks[i]=B(style,"Original appearance "+i," ",20+i*179,42,173,36,()=>{
+                    Actor.life.DressOriginal(originalChoices[k]);
+                });
+            }
             for(int i=0;i<6;i++) {
                 int k=i;
-                int x=20+(i%3)*179,y=i/3*48;
-                dyes[i]=B(style,"Palette "+i," ",x,42+y,173,43,()=>{if(k==Actor.life.Palette) Actor.life.ResetColours(); else Actor.life.Dress(k,Actor.life.Accessory);});
-                outfits[i]=B(style,"Wear "+i," ",x,186+y,173,43,()=>Actor.life.Dress(Actor.life.Palette,k));
+                int x=20+(i%3)*179,y=i/3*40;
+                dyes[i]=B(style,"Palette "+i," ",x,86+y,173,36,()=>{
+                    Actor.life.DressOriginal(0);
+                    if(k==Actor.life.Palette) Actor.life.ResetColours();
+                    else Actor.life.Dress(k,Actor.life.Accessory);
+                });
+                outfits[i]=B(style,"Wear "+i," ",x,204+y,173,36,()=>Actor.life.Dress(Actor.life.Palette,k));
             }
-            T(style,"Accessories",21,146,532,34,23,Gold);
+            T(style,"Accessories",21,169,532,30,23,Gold);
             T(style,"Temperament",21,291,532,33,23,Gold);
             B(style,"Previous trait","<",20,331,60,47,()=>Trait(-1));
             B(style,"Next trait",">",491,331,60,47,()=>Trait(1));
@@ -343,10 +358,23 @@ namespace Briar {
             } else {
                 personality.text=HomeLife.Names[(int)life.Nature];
                 bonus.text=HomeLife.Descriptions[(int)life.Nature];
-                styleName.text=(life.Paint.Custom?"Custom":Outfits.Colours[life.Palette])+"    /    "+Outfits.Hats[life.Accessory];
+                styleName.text=(life.Appearance>0?OriginalPonies.Names[life.Appearance]:
+                    life.Paint.Custom?"Custom":Outfits.Colours[life.Palette])+"    /    "+Outfits.Hats[life.Accessory];
+                originalChoices[0]=0;
+                int choice=1;
+                for(int i=1;i<OriginalPonies.Names.Length && choice<originalChoices.Length;i++)
+                    if(OriginalPonies.Compatible(i,a.race))originalChoices[choice++]=i;
+                for(int i=0;i<originalLooks.Length;i++) {
+                    bool available=i<choice;
+                    originalLooks[i].gameObject.SetActive(available);
+                    if(!available)continue;
+                    bool selected=life.Appearance==originalChoices[i];
+                    Set(originalLooks[i],OriginalPonies.Names[originalChoices[i]],selected?Mint:Tile,selected?Deep:Cream);
+                }
                 for(int i=0;i<6;i++) {
                     Set(outfits[i],Outfits.Hats[i],i==life.Accessory?Mint:Tile,i==life.Accessory?Deep:Cream);
-                    Set(dyes[i],Outfits.Colours[i],i==life.Palette?Mint:Tile,i==life.Palette?Deep:Cream);
+                    bool customPalette=life.Appearance==0 && i==life.Palette;
+                    Set(dyes[i],Outfits.Colours[i],customPalette?Mint:Tile,customPalette?Deep:Cream);
                 }
             }
         }

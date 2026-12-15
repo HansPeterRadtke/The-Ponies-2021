@@ -20,33 +20,45 @@ namespace ThePonies.Tests {
             var hud=HUDController.Instance;
             var rail=lot.GetComponent<HearthHud>();
             Button FindButton(string id)=>hud.GetComponentsInChildren<Button>(true).Single(b=>b.name==id);
-            Image Symbol(string id)=>FindButton(id).transform.Find("Symbol").GetComponent<Image>();
+            Sprite VisibleSprite(string id) {
+                var image=FindButton(id).image;
+                Assert.IsTrue(image.enabled && image.gameObject.activeInHierarchy,id+" must display its state on a visible image.");
+                Assert.Greater(image.color.a,0,id+" must not hide its state image.");
+                Assert.IsNotNull(image.sprite,id+" must have a visible state sprite.");
+                return image.sprite;
+            }
             Text FindText(string id)=>hud.GetComponentsInChildren<Text>(true).Single(t=>t.name==id);
 
+            FindButton("Cutaway").onClick.Invoke();
+            yield return null;
+            var upIdle=VisibleSprite("Walls up");
+            var downIdle=VisibleSprite("Walls down");
+            var roofIdle=VisibleSprite("Roof view");
+            var cutawaySelected=VisibleSprite("Cutaway");
             FindButton("Walls up").onClick.Invoke();
             yield return null;
             Assert.AreEqual(WallVisibility.Full,WallVisibilityController.Instance.wallVisibility);
-            Color selected=Symbol("Walls up").color;
-            Assert.AreNotEqual(selected,Symbol("Walls down").color);
+            Assert.AreNotSame(upIdle,VisibleSprite("Walls up"),"Selecting walls up must change the displayed bitmap.");
+            Assert.AreSame(downIdle,VisibleSprite("Walls down"));
             FindButton("Walls down").onClick.Invoke();
             yield return null;
             Assert.AreEqual(WallVisibility.Low,WallVisibilityController.Instance.wallVisibility);
-            Assert.AreEqual(selected,Symbol("Walls down").color);
-            Assert.AreNotEqual(selected,Symbol("Walls up").color);
+            Assert.AreNotSame(downIdle,VisibleSprite("Walls down"),"Selecting walls down must change the displayed bitmap.");
+            Assert.AreSame(upIdle,VisibleSprite("Walls up"),"The previous wall selection must return to its idle bitmap.");
             Assert.IsFalse(FindButton("Second floor").IsInteractable());
-            Color disabled=Symbol("Second floor").color;
-            Assert.AreEqual(disabled.r,disabled.g,.001f);
-            Assert.AreEqual(disabled.g,disabled.b,.001f);
-            Assert.Less(disabled.maxColorComponent,selected.maxColorComponent);
+            Assert.AreSame(Resources.Load<Sprite>("ClassicHud/floorup_disabled"),VisibleSprite("Second floor"),
+                "An unavailable floor must use the visible disabled artwork.");
 
             var landscape=lot.GetComponent<Landscape>();
             landscape.ShowRoofs(true);
             yield return null;
-            Assert.AreEqual(landscape.RoofsVisible,Symbol("Roof view").color==selected);
+            Assert.IsTrue(landscape.RoofsVisible);
+            Assert.AreNotSame(roofIdle,VisibleSprite("Roof view"));
             FindButton("Cutaway").onClick.Invoke();
             yield return null;
             Assert.IsFalse(landscape.RoofsVisible);
-            Assert.AreEqual(selected,Symbol("Cutaway").color);
+            Assert.AreSame(roofIdle,VisibleSprite("Roof view"));
+            Assert.AreSame(cutawaySelected,VisibleSprite("Cutaway"));
 
             actor.friends.Load(new[]{new Bond{other=peer.uuid.ToString(),affinity=25}});
             rail.OpenClassicTab(2);
@@ -92,7 +104,7 @@ namespace ThePonies.Tests {
         }
 
         [UnityTest]
-        public IEnumerator NeedDirectionsFollowTicksAndPauseFeedbackFollowsLiveMode() {
+        public IEnumerator NeedDirectionsAndManualPauseFeedbackFollowVisibleModes() {
             yield return OpenCottage();
             var lot=PropertyController.Property;
             var actor=HouseholdController.Instance.selectedPony;
@@ -132,9 +144,18 @@ namespace ThePonies.Tests {
                 Assert.IsTrue(paused.gameObject.activeSelf);
                 Assert.IsFalse(falling.enabled,"A paused need must not appear to be changing.");
                 Assert.IsFalse(rising.enabled);
+                hud.ActivatePanel((int)HudPanel.Options);
+                yield return null;
+                Assert.IsTrue(paused.gameObject.activeSelf,"A manual pause remains visible in Options, as in the original interface.");
+                clock.SetSpeed(1);
+                yield return null;
+                Assert.IsFalse(paused.gameObject.activeSelf,"Opening Options alone must not create the manual pause label.");
+                clock.SetSpeed(0);
+                yield return null;
+                Assert.IsTrue(paused.gameObject.activeSelf,"Pausing deliberately in Options must show the label.");
                 hud.ActivatePanel((int)HudPanel.Build);
                 yield return null;
-                Assert.IsFalse(paused.gameObject.activeSelf,"The automatic Build pause is not the Live pause overlay.");
+                Assert.IsFalse(paused.gameObject.activeSelf,"The automatic Build pause is not the manual pause overlay.");
             } finally { clock.SetSpeed(0); }
         }
 

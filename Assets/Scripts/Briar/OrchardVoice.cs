@@ -18,6 +18,9 @@ namespace Briar {
         }
         private static readonly Take[][] Banks = new Take[VoiceCount][];
         private Take[] bank;
+        private Take[][] original;
+        private int appearance = -1;
+        private static readonly Take[][][] OriginalBanks = new Take[7][][];
         private readonly int[] last = new int[Takes/3];
         private readonly System.Random random = new System.Random(Guid.NewGuid().GetHashCode());
         private AudioSource speech, effect;
@@ -86,6 +89,55 @@ namespace Briar {
             }
         }
 
+        public static int OriginalTakeCount(int character) {
+            var groups=LoadOriginal(character);
+            if(groups==null) return 0;
+            int count=0;
+            foreach(var group in groups) if(group!=null) count+=group.Length;
+            return count;
+        }
+        private static Take[][] LoadOriginal(int character) {
+            if(character<1 || character>=OriginalBanks.Length) return null;
+            if(OriginalBanks[character]!=null) return OriginalBanks[character];
+            var clips=OriginalPonyVoices.Load(character);
+            if(clips==null) return null;
+            var groups=new Take[clips.Length][];
+            for(int i=0;i<clips.Length;i++) {
+                if(clips[i]==null) continue;
+                groups[i]=new Take[clips[i].Length];
+                for(int j=0;j<clips[i].Length;j++) {
+                    var clip=clips[i][j];
+                    var pcm=new float[clip.samples];
+                    if(!clip.GetData(pcm,0)) continue;
+                    int step=Mathf.Max(1,clip.frequency/60);
+                    var env=new float[pcm.Length/step+1];
+                    for(int k=0;k<pcm.Length;k++) env[k/step]+=Mathf.Abs(pcm[k]);
+                    for(int k=0;k<env.Length;k++) env[k]=Mathf.Clamp01(env[k]*7.6f/step);
+                    groups[i][j]=new Take {clip=clip,mouth=env};
+                }
+            }
+            OriginalBanks[character]=groups;
+            return groups;
+        }
+        private void RefreshIdentity() {
+            if(!actor) return;
+            int selected=actor.life?.Appearance??0;
+            if(selected==appearance) return;
+            appearance=selected;
+            if(speech) speech.Stop();
+            held=false; take=null; Mouth=0;
+            for(int i=0;i<last.Length;i++) last[i]=-1;
+            bank=null; original=null;
+            if(selected==0) {
+                int index=actor.race==PonyRace.Pegasus?0:actor.race==PonyRace.Unicorn?2:1;
+                VoiceName=Names[index];
+                bank=Load(index);
+            } else {
+                VoiceName=OriginalPonyVoices.Name(selected);
+                original=LoadOriginal(selected);
+            }
+        }
+
         internal void InitHost(int n) {
             if(n<0 || n>=3) throw new ArgumentOutOfRangeException(nameof(n));
             speech=Soundscape.Channel(gameObject,36,2);
@@ -99,18 +151,28 @@ namespace Briar {
             actor=pony;
             speech=Soundscape.Channel(gameObject,32,2);
             effect=Soundscape.Channel(gameObject,96);
-            int index=pony.race==PonyRace.Pegasus?0:pony.race==PonyRace.Unicorn?2:1;
-            VoiceName=Names[index];
-            bank=Load(index);
-            for(int i=0;i<last.Length;i++) last[i]=-1;
+            RefreshIdentity();
         }
 
-        private void Say(Line kind,float level,bool preview=false) {
-            if(bank==null) return;
+        private bool Say(Line kind,float level,bool preview=false) {
+            RefreshIdentity();
             int group=(int)kind;
-            int variant=(last[group]+1+random.Next(last[group]<0?3:2))%3;
-            last[group]=variant;
-            take=bank[group*3+variant];
+            Take chosen;
+            if(appearance>0) {
+                var candidates=original?[group];
+                if(candidates==null || candidates.Length==0) return false;
+                int count=candidates.Length;
+                int variant=count==1 ? 0 : (last[group]+1+random.Next(last[group]<0?count:count-1))%count;
+                last[group]=variant;
+                chosen=candidates[variant];
+            } else {
+                if(bank==null) return false;
+                int variant=(last[group]+1+random.Next(last[group]<0?3:2))%3;
+                last[group]=variant;
+                chosen=bank[group*3+variant];
+            }
+            if(chosen==null || !chosen.clip) return false;
+            take=chosen;
             Tone=kind;
             audition=preview;
             held=false;
@@ -119,19 +181,25 @@ namespace Briar {
             ClassicSoundMix.SetSourceGain(speech,level);
             speech.mute=false;
             // Each bank already has its own vocal character. Keep formants and timing natural.
-            speech.pitch=.99f+.02f*(float)random.NextDouble();
+            speech.pitch=appearance>0 ? 1f : .99f+.02f*(float)random.NextDouble();
             speech.Play();
             LinesSpoken++;
+            return true;
         }
 
         internal void Counter(bool reply) {
             if(!Talking) Say(reply?Line.Trade:Line.Hello,.67f);
         }
         public bool Greet() {
+            RefreshIdentity();
             if(!actor || (actor.friends.speaking!=null && !actor.friends.speaking.canceled) ||
-               current=="singleBedSleep" || bank==null) return false;
-            Say(Line.Hello,.81f,true);
-            return true;
+               current=="singleBedSleep") return false;
+            if(Say(Line.Hello,.81f,true)) return true;
+            // This method is the explicit voice preview. Conversation and need
+            // actions never use these preview alternatives for missing lines.
+            if(appearance>0) return Say(Line.Answer,.81f,true) || Say(Line.Glad,.81f,true) ||
+                Say(Line.Admire,.81f,true) || Say(Line.Curious,.81f,true);
+            return false;
         }
 
         // At normal speed two longer lines are followed by two short reactions.
@@ -160,6 +228,7 @@ namespace Briar {
         }
 
         internal void Perform(string action,bool contact) {
+            RefreshIdentity();
             var talk=actor?actor.friends.speaking:null;
             // CancelAction can run while the simulation is paused. Do not wait
             // for the next game tick to clear friends.speaking and stop the clip.
